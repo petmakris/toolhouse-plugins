@@ -7688,8 +7688,8 @@ def machine_name(environ=None) -> str:
 
 
 def host_persona(host: str, environ=None) -> str:
-    """The persona an address is for: the first label of the host names a persona that is set up (`mandy.mac...` opens
-    Talk on Mandy, as `/p/mandy` does, and is installed as Mandy's own app). Any other host: none."""
+    """The persona an address is for: the first label of the host names a persona that is set up (`guide.desk...` opens
+    Talk on the persona `guide`, as `/p/guide` does, and is installed as its own app). Any other host: none."""
     label = (host or "").split(":")[0].split(".")[0].lower()
     return label if label and talk_personas.find(label, environ) else ""
 
