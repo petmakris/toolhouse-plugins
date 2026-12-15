@@ -1,0 +1,6 @@
+#!/bin/sh
+# Only `toolhouse release` pushes here, after the leak check.
+command -v @leakguard >/dev/null 2>&1 || { echo "pre-push: @leakguard is not on PATH. Push blocked." >&2; exit 1; }
+while read -r _l lsha _r rsha; do
+  case $lsha in *[!0]*) @leakguard push "$rsha" "$lsha" "$1" || exit 1 ;; esac
+done
