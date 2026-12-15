@@ -9,6 +9,11 @@
       "name": "fleet",
       "source": "./fleet",
       "description": "This computer's Claude Code sessions: the live list, named clusters of background sessions with a manager that steers them, what each member is doing read from its transcript, a Ghostty tab into any session, and which launch profile and skills each folder and account get, on a local page or from the CLI. Requires Python 3.9+."
+    },
+    {
+      "name": "icons",
+      "source": "./icons",
+      "description": "Find, choose, draw and embed icons and pictures from one shared library: `icons find`, `icons embed`, `icons export`, and a picker page. Requires uv and Python 3.9+."
     }
   ]
 }
