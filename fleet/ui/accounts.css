@@ -1,0 +1,118 @@
+/* Compare logins (accounts.js), its own tab. The page's own tokens only, light only. */
+#view-logins > * { min-width: 0; }
+.lg-intro { font-size: 14px; margin: 0; padding: 0 4px; color: var(--text); line-height: 1.5; }
+.lg-intro code { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+.ac-notes:empty { display: none; }
+.ac-notes { padding: 10px 16px 0; font-size: 13px; }
+.ac-notes p { margin: 0 0 4px; }
+.ac-body { padding: 4px 16px 16px; }
+.ac-group { margin-top: 14px; }
+.ac-ghead { display: flex; align-items: baseline; gap: 12px; }
+.ac-ghead h4 { margin: 0; font-size: 15px; }
+.ac-ghead .dim { font-size: 13px; }
+.ac-hint { margin: 2px 0 8px; font-size: 13px; }
+.ac-none { margin: 8px 0; font-size: 14px; }
+.ac-none.bad { color: var(--bad); }
+.ac-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.ac-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 14px; }
+.ac-table th, .ac-table td { padding: 7px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; white-space: nowrap; }
+.ac-table tbody tr:last-child > * { border-bottom: 0; }
+.ac-table thead th { position: sticky; top: 0; background: var(--chip); color: var(--text); font-size: 13px; font-weight: 600; white-space: normal; vertical-align: top; }
+.ac-acct { font-size: 15px; font-weight: 700; color: var(--text); }
+.ac-about { font-size: 12.5px; font-weight: 400; color: var(--text); margin-top: 1px; line-height: 1.3; }
+.ac-also { font-size: 11px; font-weight: 400; margin-top: 2px; }
+.ac-name { width: 30%; min-width: 150px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+/* the name column stays in place while the logins scroll sideways */
+.ac-table th.ac-name { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--line); }
+.ac-table thead th.ac-name { z-index: 2; background: var(--chip); }
+.ac-diff > th.ac-name { background: color-mix(in srgb, #ffe08a 22%, var(--card)); }
+.ac-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 12px; margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--chip); font-size: 13px; }
+.ac-leg { display: inline-flex; align-items: center; gap: 8px; }
+.ac-swipe { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.ac-wrap { position: relative; }
+.ac-scroll.ac-more { box-shadow: inset -18px 0 14px -14px rgb(0 0 0 / .25); }
+.ac-loading { display: flex; gap: 10px; align-items: center; }
+.ac-spin { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: ac-spin 0.9s linear infinite; flex: none; }
+@keyframes ac-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ac-spin { animation: none; } }
+.rm-empty { margin: 0; padding: 12px 16px; font-size: 13.5px; }
+.rm-item { display: block; }
+.cu-undo { border-style: dashed; border-color: var(--accent); color: var(--accent); }
+button.ac-unstage { cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
+button.ac-tag.ac-unstage::after { content: "\00D7"; font-size: 13px; margin-left: 2px; }
+.bar-tg { display: flex; gap: 14px; margin-top: 2px; }
+.linkish { border: 0; background: none; padding: 4px 0; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ac-t { font-weight: 600; }
+.ac-sub { font-size: 12px; }
+.ac-diff > th.ac-name { box-shadow: inset 4px 0 0 var(--warn), 1px 0 0 var(--line); }
+.ac-diff { background: color-mix(in srgb, #ffe08a 22%, var(--card)); }
+.ac-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; line-height: 20px; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--chip); color: var(--text); }
+.ac-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+.ac-ok::before { background: var(--ok); }
+.ac-mid::before { background: var(--accent); }
+.ac-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.ac-warn::before { background: var(--bad); }
+.ac-off { color: var(--dim); background: var(--card); }
+.ac-off::before { background: transparent; border: 1.5px solid var(--dim); width: 5px; height: 5px; }
+/* The clean-ups: suggestions card, label menus, staged cells and the bar (accounts.js). */
+.cu-say { font-size: 13px; }
+.cu-item { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.cu-item:last-child { border-bottom: 0; }
+.cu-item > :not(.cu-n) { grid-column: 2; }
+.cu-n { grid-row: 1 / span 3; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); font-weight: 800; font-size: 14px; }
+.cu-item h5 { margin: 0; font-size: 14.5px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.cu-item p { margin: 0; font-size: 13.5px; color: var(--dim); }
+.ac-rec { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line)); border-radius: 99px; padding: 0 8px; line-height: 20px; white-space: nowrap; }
+.ac-rec::before { content: "\2713"; }
+.cu-why { font-size: 13px; color: var(--text); background: color-mix(in srgb, var(--ok) 6%, var(--card)); border-left: 3px solid var(--ok); border-radius: 0 6px 6px 0; padding: 5px 10px; margin-top: 6px; }
+.cu-why b { color: var(--ok); }
+.cu-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
+.cu-pick { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--chip); padding: 10px 12px; }
+.cu-pick-h { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; margin-bottom: 6px; }
+.cu-pick-h .grow { flex: 1; }
+.cu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 14px; }
+.cu-list label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; min-height: 30px; cursor: pointer; }
+.cu-list input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
+.cu-keep { display: block; font-size: 11.5px; color: var(--dim); line-height: 1.2; }
+.cu-how { margin-top: 10px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--card); padding: 10px 12px; font-size: 13.5px; }
+.cu-how ol, .ac-how { margin: 4px 0 0; padding-left: 20px; font-size: 13.5px; }
+.cu-gone { list-style: none; margin: 6px 0 0; padding: 0; }
+.cu-gone li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 4px 0; font-size: 13.5px; }
+button.ac-tag { cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
+button.ac-tag::after { content: "\25BE"; font-size: 10px; margin-left: 2px; }
+button.ac-tag:hover { border-color: var(--accent); }
+button.ac-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ac-staged { color: var(--accent); border: 1.5px dashed var(--accent); background: var(--sel); }
+.ac-staged::before { background: var(--accent); }
+.ac-was { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
+.ac-cell .ac-staged + .ac-was { text-decoration: line-through; }
+.ac-menu { position: fixed; z-index: 60; width: 340px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 34px rgb(0 0 0 / .2); padding: 6px; }
+.ac-menu-h { font-size: 12px; color: var(--dim); padding: 4px 8px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; overflow-wrap: anywhere; }
+.ac-mi { display: block; width: 100%; text-align: left; border: 0; background: none; border-radius: 7px; padding: 8px 10px; cursor: pointer; color: var(--text); font: inherit; }
+button.ac-mi:hover, button.ac-mi:focus-visible { background: var(--sel); outline: none; }
+.ac-info { cursor: default; background: var(--chip); margin-bottom: 4px; }
+.ac-mi b { font-size: 13.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ac-l { display: block; font-size: 12.5px; color: var(--dim); margin-top: 2px; }
+.ac-why { color: var(--ok); }
+.ac-how-lead { margin: 4px 8px; font-size: 13px; font-weight: 600; }
+.ac-menu .ac-how { margin: 4px 8px 8px; }
+.ac-menu-btns { display: flex; justify-content: flex-end; padding: 4px; }
+#ac-bar li { margin-bottom: 4px; }
+#ac-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t b" "tg b" "ul b"; gap: 2px 14px; }
+#ac-bar .bar-t { grid-area: t; }
+#ac-bar .bar-tg { grid-area: tg; }
+#ac-bar > ul { grid-area: ul; }
+#ac-bar .bar-btns { grid-area: b; display: flex; gap: 8px; align-self: center; }
+#ac-bar .w, #ac-bar .u { display: block; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+#ac-bar .w b, #ac-bar .u b { color: var(--text); }
+body.ac-has-bar main { padding-bottom: max(240px, var(--ac-bar-room, 0px)); }
+@media (max-width: 700px) { #ac-bar { max-height: 38vh; } #ac-bar { grid-template-areas: "t t" "tg tg" "ul ul" "b b"; } #ac-bar.ac-folded { padding: 8px 12px; grid-template-areas: "t t" "tg b"; } #ac-bar .bar-btns { justify-content: flex-end; } .ac-name { width: 150px; } .linkish { min-height: 44px; } }
+@media (max-width: 900px) { button.ac-tag, .ac-mi { min-height: 44px; } .cu-list label { min-height: 44px; } }
+.ac-self { background: var(--chip); color: var(--text); }
+.ac-count-say { font-size: 13px; margin: 0 0 8px; }
+.rm-soon li { opacity: .6; }
+.rm-later { font-style: italic; font-size: 13px; }
+.ac-skel { display: grid; gap: 8px; margin-top: 10px; }
+.ac-skel-row { height: 34px; border-radius: 6px; background: linear-gradient(90deg, var(--chip), var(--line), var(--chip)); background-size: 200% 100%; animation: ac-sk 1.4s ease-in-out infinite; }
+@keyframes ac-sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ac-skel-row { animation: none; } }

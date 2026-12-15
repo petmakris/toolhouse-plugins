@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Fleet</title>
+<!-- Favicon: Lucide "users" (0.460.0, ISC) in white on the status line's cyan fleet square. -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http%3A//www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Crect%20width='24'%20height='24'%20rx='6'%20fill='%2300d7d7'/%3E%3Cg%20transform='translate%283.6%203.6%29%20scale%28.7%29'%20fill='none'%20stroke='%23fff'%20stroke-width='2.6'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='9'%20cy='7'%20r='4'/%3E%3Cpath%20d='M22%2021v-2a4%204%200%200%200-3-3.87'/%3E%3Cpath%20d='M16%203.13a4%204%200%200%201%200%207.75'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="/backdrop.css">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/skills.css">
+<link rel="stylesheet" href="/accounts.css">
+<link rel="stylesheet" href="/profiles.css">
+<link rel="stylesheet" href="/start.css">
+</head>
+<body class="bd bd-mist bd-soft">
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"></span><h1>Fleet</h1></div>
+  <div class="tabs" role="tablist" aria-label="Views">
+    <button type="button" role="tab" id="tab-clusters" aria-selected="true" aria-controls="view-clusters">Clusters</button>
+    <button type="button" role="tab" id="tab-sessions" aria-selected="false" aria-controls="view-sessions">Sessions</button>
+    <button type="button" role="tab" id="tab-profiles" aria-selected="false" aria-controls="view-profiles">Profiles</button>
+    <button type="button" role="tab" id="tab-logins" aria-selected="false" aria-controls="view-logins">Compare logins</button>
+    <button type="button" role="tab" id="tab-skills" aria-selected="false" aria-controls="view-skills">Skills</button>
+  </div>
+  <div class="status"><span id="stamp">loading</span></div>
+</header>
+<div id="notices" role="status"></div>
+<main id="views">
+  <section class="view" id="view-clusters" role="tabpanel" aria-labelledby="tab-clusters">
+    <div id="c-msg" role="status" class="toast"></div>
+    <div id="clusters"></div>
+  </section>
+  <section class="view" id="view-sessions" role="tabpanel" aria-labelledby="tab-sessions" hidden>
+    <div id="s-msg" role="status" class="toast"></div>
+    <section class="card">
+      <div class="card-head"><h3>Sessions</h3><span class="count" id="n-sessions"></span>
+        <span class="grow"></span><div id="s-filter" class="seg" role="group" aria-label="State"></div></div>
+      <div id="s-rows" class="s-list"></div>
+    </section>
+  </section>
+  <section class="view" id="view-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>
+    <div id="p-msg" role="status" class="h-msg toast"></div>
+    <div id="st-main" class="st-page"></div>
+    <div id="p-old" hidden>
+      <div class="p-back"><button type="button" class="act" id="p-back">Back to the overview</button></div>
+      <div class="p-layout">
+        <aside class="p-side" aria-label="Folders"><div class="p-side-head"><span id="p-where">Folders on this computer</span> <span class="count" id="n-profiles"></span></div><div id="p-tree"></div></aside>
+        <div id="p-main" class="p-main"></div>
+      </div>
+    </div>
+  </section>
+  <section class="view" id="view-logins" role="tabpanel" aria-labelledby="tab-logins" hidden>
+    <div id="lg-msg" role="status" class="h-msg toast"></div>
+    <p class="lg-intro">Each start command (<code>@claude</code>, <code>@claude-acme</code> and so on) signs in to its own <b>login</b>, and each login has its own tools. A <b>profile</b> belongs to a folder and can hide some of them. This page puts the logins side by side, so you can see what each has and clean up what does not work.</p>
+    <section class="card cu" id="cu-card" hidden>
+      <div class="card-head"><h3>Suggested clean-ups</h3><span class="count" id="cu-n"></span><span class="grow"></span>
+        <span class="dim cu-say">Each one is only staged until you press Save.</span></div>
+      <div id="cu-body"></div>
+    </section>
+    <section class="card" id="ac-card">
+      <div class="card-head"><h3>Your logins side by side</h3><span class="count" id="n-differ"></span>
+        <span class="grow"></span><div id="ac-only" class="seg" role="group" aria-label="Rows shown"></div>
+        <button class="act ic-btn" type="button" id="ac-refresh">Refresh</button></div>
+      <p id="ac-count-say" class="ac-count-say dim"></p>
+      <div id="ac-notes" role="status" class="ac-notes"></div>
+      <div id="ac-body" class="ac-body"></div>
+    </section>
+    <section class="card cu" id="cu-removed">
+      <div class="card-head"><h3>Removed by Fleet</h3><span class="count" id="rm-n"></span></div>
+      <div id="rm-body"></div>
+    </section>
+  </section>
+  <section class="view" id="view-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
+    <div id="sk-msg" role="status" class="h-msg toast"></div>
+    <section class="card" id="sk-main">
+      <div class="card-head"><h3>Skills</h3><span class="count" id="n-skills"></span>
+        <span class="grow"></span><button class="act ic-btn" type="button" id="sk-refresh">Refresh</button></div>
+      <div id="sk-notices" role="status"></div>
+      <form id="sk-bar" class="sk-bar" role="search">
+        <input id="sk-q" type="search" placeholder="Search every skill, file and rule" aria-label="Search every skill, file and rule" autocomplete="off">
+        <div class="sk-sel"><span class="w dim">Account</span><span id="sk-acct"></span></div>
+        <div class="sk-sel"><span class="w dim">Launch</span><span id="sk-launch"></span></div>
+        <div class="s-seg sk-machine" id="sk-machine" role="group" aria-label="Computer shown" hidden></div>
+        <div class="s-seg sk-mine" id="sk-mine" role="group" aria-label="Sources shown"></div>
+        <div class="s-seg sk-files" id="sk-files" role="group" aria-label="Files shown in each skill"></div>
+        <button class="act ic-btn" type="button" id="sk-open"></button>
+        <button class="act ic-btn" type="button" id="sk-close"></button>
+        <span id="sk-stat" class="dim sk-stat" aria-live="polite"></span>
+      </form>
+      <div id="sk-done" class="sk-done" role="status" hidden></div>
+      <div id="sk-pend" class="sk-pend" role="status" hidden></div>
+      <div class="sk-layout">
+        <div id="sk-tree" class="sk-tree" role="tree" aria-label="Skills"></div>
+        <aside id="sk-pane" class="sk-pane" aria-label="Reading pane"></aside>
+      </div>
+    </section>
+    <dialog id="sk-card" class="sk-card" aria-label="Skill row"></dialog>
+    <dialog id="sk-review" class="sk-review" aria-label="Review the changes before saving"></dialog>
+  </section>
+</main>
+<script src="/app.js"></script>
+<script src="/kit.js"></script>
+<script src="/profiles.js"></script>
+<script src="/start.js"></script>
+<script src="/skills.js"></script>
+<script src="/accounts.js"></script>
+</body>
+</html>
