@@ -1,0 +1,59 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["webcompanion>=1.16.1"]
+# ///
+"""Write the step-through page for a deck: the only place a deck is reviewed.
+
+    deck-steps DECK.html [--out PAGE.html]
+
+The page shows the live deck in present mode on the left and every press on the right, slide by slide:
+the slide opening, then each reveal named by the words it brings in. Clicking a step jumps the deck there;
+Back, Next and the arrow keys walk them. It reads the deck itself when it opens, so it never goes stale:
+write it once per deck. Default PAGE: <deck folder>/assets/steps.html. The page must be opened from the
+same place as the deck (the same folder tree, served together), or the browser will not let it read it.
+"""
+import argparse
+import html
+import json
+import os
+import sys
+from pathlib import Path
+
+from webcompanion.shared import read_static
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "steps.html"
+LOOKS = ('mist', 'haze', 'frost', 'snow', 'slate', 'storm', 'dusk', 'graphite', 'slate-night', 'abyss')
+
+
+def render(deck: Path, out: Path) -> str:
+    src = os.path.relpath(deck.resolve(), out.resolve().parent)
+    look = os.environ.get('CLAUDE_ANNOTATE_BACKDROP', 'mist')
+    title = deck.stem
+    return (TEMPLATE.read_text()
+            .replace('__BACKDROP_CSS__', read_static('backdrop.min.css'))
+            .replace('__BACKDROP__', look if look in LOOKS else 'mist')
+            .replace('__TITLE__', html.escape(title))
+            .replace('__DECK_SRC__', json.dumps(src.replace(os.sep, '/'))))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('deck', type=Path)
+    ap.add_argument('--out', type=Path)
+    a = ap.parse_args(argv)
+    deck = a.deck
+    if deck.is_dir():
+        deck = deck / f'{deck.name}.html'
+    if not deck.is_file():
+        print(f'deck-steps: no deck at {deck}', file=sys.stderr)
+        return 2
+    out = a.out or deck.parent / 'assets' / 'steps.html'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render(deck, out))
+    print(out.resolve())
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

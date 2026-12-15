@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>__BACKDROP_CSS__</style>
+<style>__SPOTLIGHT_CSS__</style>
+<style>
+/* The spotlight page: one screen at a time, as large as the page allows. The screen, its rings and its balloons are
+   drawn by spotlight.js and spotlight.css of the webcompanion package (the stage's screen board draws with the same
+   two files); this page adds the bars, the panel, the cards and the questions, whose answers collect in one block to
+   paste back. */
+:root {
+  --ink: #14202e; --dim: #3f4d5e; --faint: #5b6b80; --line: rgba(20, 32, 46, .10);
+  --navy: #13233a; --navy-edge: #2c4363; --navy-faint: #9fb4cb;
+  --ring: #f59e0b;
+  --yes: #2fa36b; --no: #d9534a; --accent: #3b5ba5;
+  --today: #1f7a45; --today-soft: #e3f3ea; --design: #9a5b00; --design-soft: #fbf0dc;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { font: 15px/1.5 var(--body); color: var(--ink); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; }
+button { font: inherit; cursor: pointer; }
+a { color: var(--accent); }
+code { font: .92em/1.4 var(--mono); }
+button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Top bar: the deck's name and the part's own title and line, in one band. */
+.top { flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-bottom: 1px solid var(--line); min-height: 64px; }
+.count { flex: none; font: 600 12px/1 var(--mono); color: var(--accent); background: rgba(59, 91, 165, .10); padding: 6px 8px; border-radius: 6px; }
+.heads { min-width: 0; flex: 1; }
+.kicker { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--faint); display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kicker a { color: inherit; text-decoration: none; }
+.chip { font-size: 10px; letter-spacing: .08em; border-radius: 4px; padding: 2px 6px; }
+.chip.today { background: var(--today-soft); color: var(--today); }
+.chip.design { background: var(--design-soft); color: var(--design); }
+.heads h1 { margin: 2px 0 0; font-size: 20px; line-height: 1.25; font-weight: 700; }
+.heads p { margin: 2px 0 0; font-size: 14px; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.screen-title { font-weight: 700; color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.answers-btn { flex: none; display: flex; align-items: center; gap: 8px; border: 1px solid var(--navy); background: var(--navy); color: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; }
+.answers-btn b { background: var(--ring); color: var(--navy); border-radius: 999px; min-width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: 12px; padding: 0 6px; }
+
+/* The stage: everything left over. The screen fills it; balloons float on it. */
+.stage { flex: 1; min-height: 0; --sl-navy: var(--navy); --sl-edge: var(--navy-edge); --sl-ring: var(--ring); --sl-faint: var(--faint); }
+.sl-bal code { font-size: .92em; }
+/* A part's long text, facts, examples and questions: a panel in the column kept free right of the screen. */
+.panel .sl-text { margin-left: 0; max-height: 60vh; overflow: auto; }
+.panel .sl-text p { margin: 0 0 8px; } .panel .sl-text p:last-child { margin: 0; }
+/* A question: toggle buttons, and a note that opens on its own button. */
+.ask { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0 30px; align-items: center; }
+.panel .ask, .card .ask { margin-left: 0; }
+.opt { border: 1px solid #4a5f7e; background: transparent; color: #e6eaf0; border-radius: 7px; padding: 4px 11px; font-size: 12.5px; font-weight: 600; }
+.opt:hover { background: #1e324f; }
+.opt.sel { background: #fff; color: var(--navy); border-color: #fff; }
+.opt.sel.yes { background: var(--yes); border-color: var(--yes); color: #fff; }
+.opt.sel.no { background: var(--no); border-color: var(--no); color: #fff; }
+.note-btn { border: 0; background: transparent; color: var(--navy-faint); font-size: 12px; padding: 4px 2px; text-decoration: underline; text-underline-offset: 2px; }
+.note { display: none; width: calc(100% - 30px); margin: 8px 0 0 30px; background: #0c1828; border: 1px solid var(--navy-edge); color: #fff; border-radius: 7px; padding: 6px 8px; font: 13px/1.4 var(--body); resize: vertical; min-height: 34px; }
+.panel .note, .card .note { width: 100%; margin-left: 0; }
+.note.open { display: block; }
+.q { font-weight: 600; margin-top: 14px; }
+.sl-bal .q { color: #fff; margin-top: 10px; }
+
+/* A part with no screen: one card, centred. */
+.card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(760px, calc(100% - 40px)); max-height: calc(100% - 32px); overflow: auto;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 26px 28px; box-shadow: 0 10px 40px rgba(20, 32, 46, .10); }
+.card h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; }
+.card p { margin: 0 0 10px; color: var(--dim); font-size: 15px; line-height: 1.5; }
+.card .sl-fact { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.card .sl-fact b { color: var(--navy); font-size: 30px; }
+.card .sl-fact span { color: #4a5868; }
+.card table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 4px 0 12px; }
+.card th { text-align: left; font-size: 12px; color: var(--faint); border-bottom: 1px solid #dce2ea; padding: 6px 8px; }
+.card td { border-bottom: 1px solid #eef1f5; padding: 8px; vertical-align: top; color: #26323f; }
+.card .opt { border-color: #b9c3d0; color: var(--navy); }
+.card .opt:hover { background: #eef2f7; }
+.card .opt.sel { background: var(--navy); color: #fff; border-color: var(--navy); }
+.card .opt.sel.yes { background: var(--yes); border-color: var(--yes); }
+.card .opt.sel.no { background: var(--no); border-color: var(--no); }
+.card .note { background: #f6f8fb; color: var(--ink); border-color: #c9d2de; }
+.card .note-btn { color: var(--accent); }
+.copybox { margin-top: 14px; background: #0f1b2b; color: #e6eaf0; border-radius: 10px; padding: 14px 16px; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; user-select: all; max-height: 44vh; overflow: auto; }
+.copyrow { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.copy { border: 0; background: var(--navy); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 600; font-size: 13px; }
+.copied { color: #1e7a4f; font-size: 13px; font-weight: 600; }
+
+/* Bottom bar: Previous, one dot per part (a gap between screens; orange while a question waits), Next. */
+.bot { flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 20px; border-top: 1px solid var(--line); }
+.nav { border: 1px solid #c9d2de; background: #fff; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 13px; color: var(--navy); }
+.nav.next { background: var(--navy); color: #fff; border-color: var(--navy); }
+.dots { flex: 1; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.dot { width: 22px; height: 6px; border-radius: 3px; border: 0; background: #c9d2de; padding: 0; }
+.dot.gap { margin-left: 8px; }
+.dot.pending { background: transparent; outline: 1.5px solid var(--ring); outline-offset: -1.5px; }
+.dot.done { background: var(--ring); outline: 0; }
+.dot.cur { background: var(--navy); outline: 0; }
+.hint { font-size: 12px; color: var(--faint); }
+
+/* The drawer: every answer so far, ready to paste back. */
+.drawer { position: fixed; right: 16px; top: 72px; width: 440px; max-width: calc(100% - 32px); background: #fff; border: 1px solid rgba(20, 32, 46, .12); border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(20, 32, 46, .25); padding: 18px 18px 16px; z-index: 10; }
+.drawer h3 { margin: 0 0 4px; font-size: 16px; }
+.drawer p { margin: 0; font-size: 13px; color: #4a5868; }
+.drawer .x { position: absolute; right: 10px; top: 8px; border: 0; background: transparent; font-size: 20px; color: var(--faint); }
+
+/* Narrow screens: a card is in the flow (the screen, its pins and the list of balloons are spotlight.css's). */
+.stage.sl-narrow .card { position: relative; left: auto; top: auto; transform: none; margin: 14px auto; }
+@media (max-width: 700px) {
+  .top { flex-wrap: wrap; padding: 8px 12px; } .heads h1 { font-size: 17px; } .hint { display: none; }
+  .bot { padding: 8px 12px; } .dots { display: none; }
+}
+</style>
+__EXTRA_CSS__
+</head>
+<body class="bd bd-__BACKDROP__">
+<header class="top bd-on">
+  <span class="count" id="count"></span>
+  <div class="heads">
+    <div class="kicker" id="kicker"></div>
+    <h1 id="title"></h1>
+    <p id="line"></p>
+  </div>
+  <button class="answers-btn" id="answersBtn" hidden>Answers <b id="ansCount">0</b></button>
+</header>
+<main class="stage" id="stage"></main>
+<footer class="bot bd-on">
+  <button class="nav" id="prev">← Previous</button>
+  <div class="dots" id="dots"></div>
+  <span class="hint">← → to move</span>
+  <button class="nav next" id="next">Next →</button>
+</footer>
+<aside class="drawer" id="drawer" hidden>
+  <button class="x" id="drawerX" aria-label="Close">×</button>
+  <h3>Your answers</h3>
+  <p>Copy this and paste it into the chat. Claude reads it as is.</p>
+  <div class="copybox" id="copybox"></div>
+  <div class="copyrow"><button class="copy" data-copy>Copy answers</button><span class="copied"></span></div>
+</aside>
+<script id="spec" type="application/json">__SPEC__</script>
+<script>__SPOTLIGHT_JS__</script>
+<script>
+(function () {
+  const SPEC = JSON.parse(document.getElementById('spec').textContent);
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), view = Spotlight.view(stage);
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const html = t => Array.isArray(t) ? t.map(x => `<p>${x}</p>`).join('') : (t ? `<p>${t}</p>` : '');
+  const line = t => Array.isArray(t) ? t.join(' ') : (t || '');
+  // A short text is the top bar's line; a long one (old specs carry paragraphs) goes into a panel beside the screen.
+  const plain = t => line(t).replace(/<[^>]+>/g, '');
+  const longText = st => plain(st.text).length > 170;
+
+  // One part per step, in the spec's order across every screen. The page ends with the answers when anything asks.
+  const parts = [];
+  SPEC.screens.forEach((s, si) => s.steps.forEach((st, k) => parts.push({ s, st, si, first: k === 0 })));
+  const asksOf = p => p.answers ? [] : (p.st.notes || []).filter(n => n.ask).map(n => n.ask).concat(p.st.asks || []);
+  const allAsks = () => parts.flatMap((p, i) => asksOf(p).map(a => ({ ...a, part: i })));
+  if (allAsks().length) parts.push({ answers: true });
+
+  const KEY = 'spotlight-answers:' + (SPEC.id || SPEC.title);
+  let ans = {};
+  try { ans = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  const answered = a => ans[a.id] && ((ans[a.id].v || []).length || ans[a.id].note);
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ans)); } catch (e) {} refresh(); };
+  let cur = 0;
+
+  function answerText() {
+    const lines = [`Answers · ${SPEC.tag ? SPEC.tag + ' · ' : ''}${SPEC.title}${SPEC.id ? ' (' + SPEC.id + ')' : ''}`], open = [];
+    allAsks().forEach(a => {
+      const r = ans[a.id];
+      if (!answered(a)) { open.push(a.id); return; }
+      let l = `${a.id} · ${a.label || a.q || a.id}: ${(r.v || []).length ? r.v.join(', ').toLowerCase() : 'no pick'}`;
+      if (r.note) l += ` · note: "${r.note}"`;
+      lines.push(l);
+    });
+    if (open.length) lines.push(`Not answered: ${open.join(', ')}`);
+    return lines.join('\n');
+  }
+
+  function askHTML(a) {
+    const r = ans[a.id] || {};
+    const opts = a.options || (a.kind === 'yesno' || !a.kind ? ['Yes', 'No'] : []);
+    const btns = opts.map(o => {
+      const tone = o === 'Yes' ? ' yes' : o === 'No' ? ' no' : '';
+      return `<button class="opt${tone}${(r.v || []).includes(o) ? ' sel' : ''}" data-ask="${esc(a.id)}" data-kind="${esc(a.kind || 'yesno')}" data-opt="${esc(o)}">${esc(o)}</button>`;
+    }).join('');
+    return (a.q ? `<div class="q">${a.q}</div>` : '') +
+      `<div class="ask">${btns}<button class="note-btn" data-note="${esc(a.id)}">${r.note ? 'Edit note' : 'Add a note'}</button></div>` +
+      `<textarea class="note${r.note ? ' open' : ''}" data-noteof="${esc(a.id)}" rows="1" placeholder="Your note">${esc(r.note || '')}</textarea>`;
+  }
+
+  const sayer = st => (st.notes || []).find(n => plain(n.title) === plain(st.title));
+
+  function header(p) {
+    $('count').textContent = `${cur + 1} / ${parts.length}`;
+    if (p.answers) {
+      $('kicker').textContent = SPEC.tag || SPEC.title;
+      $('title').textContent = 'Paste your answers back to Claude';
+      $('line').textContent = 'Every answer from every part, in one block.';
+      return;
+    }
+    const s = p.s, bits = [];
+    const said = sayer(p.st), tag = SPEC.tag || (said ? '' : SPEC.title);
+    if (tag) bits.push(SPEC.link ? `<a href="${esc(SPEC.link)}" target="_blank" rel="noopener">${esc(tag)}</a>` : esc(tag));
+    if (s.label) bits.push(esc(s.label));
+    let k = bits.join(' · ');
+    if (s.phase) k += ` <span class="chip ${s.phase}">${s.phase === 'design' ? 'Design' : 'Today'}</span>`;
+    if (s.title && !said) k += ` <span class="screen-title">${s.title}</span>`;
+    $('kicker').innerHTML = k;
+    // a balloon that says the part's title says it alone: the bar then names the screen
+    $('title').innerHTML = said ? s.title || SPEC.title : p.st.title;
+    $('line').innerHTML = longText(p.st) || (said && said.text) ? '' : line(p.st.text);
+  }
+
+  function render() {
+    const p = parts[cur];
+    header(p);
+    if (history.replaceState) history.replaceState(null, '', '#part-' + (cur + 1));
+    if (p.answers) renderCard({ answers: true });
+    else if (p.s.card || (!p.s.src && !p.s.html && !p.s.image)) renderCard(p.st);
+    else renderScreen(p);
+    refresh();
+  }
+
+  function renderCard(st) {
+    const c = document.createElement('div'); c.className = 'card';
+    let h = '';
+    if (st.answers) h = `<h2>Your answers</h2><p>Copy them and paste them into the chat.</p><div class="copybox" data-copybox></div><div class="copyrow"><button class="copy" data-copy>Copy answers</button><span class="copied"></span></div>`;
+    else {
+      h = `<h2>${st.title}</h2>` + html(st.body || st.text) + Spotlight.facts(st);
+      (st.asks || []).forEach(a => { h += askHTML(a); });
+    }
+    c.innerHTML = h; view.show({}); stage.appendChild(c);
+  }
+
+  // The screen with its rings and balloons; a part with long text, facts, examples or questions keeps a column for its
+  // panel right of the screen. A lone balloon carries the part's number, several carry their place among them.
+  function renderScreen(p) {
+    const s = p.s, st = p.st, panelNeeded = longText(st) || (st.facts && st.facts.length) || (st.examples && st.examples.length) || (st.asks && st.asks.length);
+    const reserve = panelNeeded ? Math.min(360, stage.clientWidth * 0.3) : 0, own = sayer(st);
+    const notes = (st.notes || []).map((n, i, all) => ({ ...n, n: n.n || (all.length > 1 ? i + 1 : cur + 1),
+      text: n === own && longText(st) ? null : n.text, more: n.ask ? askHTML(n.ask) : '' }));
+    const at = view.show({ screen: s, url: s.src || s.image, notes, rings: [{ boxes: st.boxes, focus: st.focus }], reserve,
+      source: [s.source, SPEC.footer].filter(Boolean).join(' · ') });
+    if (!at || !panelNeeded) return;
+    const el = panel(st);
+    if (at.narrow) { at.list.appendChild(el); return; }
+    at.layer.parentNode.appendChild(el);
+    Object.assign(el.style, { width: reserve - 24 + 'px', maxWidth: 'none', left: stage.clientWidth - reserve + 8 + 'px' });
+    el.style.top = Math.max(8, Math.min(at.frame.y, stage.clientHeight - el.offsetHeight - 8)) + 'px';
+    el.classList.add('sl-on');
+  }
+
+  function panel(st) {
+    const el = document.createElement('div'); el.className = 'sl-bal panel';
+    el.innerHTML = (longText(st) ? `<div class="sl-text">${html(st.text)}</div>` : '') + Spotlight.facts(st) + (st.asks || []).map(askHTML).join('');
+    return el;
+  }
+
+  function refresh() {
+    const asks = allAsks();
+    $('answersBtn').hidden = !asks.length;
+    $('ansCount').textContent = `${asks.filter(answered).length} / ${asks.length}`;
+    const t = answerText();
+    document.querySelectorAll('#copybox,[data-copybox]').forEach(e => { e.textContent = t; });
+    const dots = $('dots'); dots.innerHTML = '';
+    parts.forEach((p, i) => {
+      const mine = asks.filter(a => a.part === i);
+      const d = document.createElement('button');
+      d.className = 'dot' + (mine.length ? (mine.every(answered) ? ' done' : ' pending') : '') + (i === cur ? ' cur' : '')
+        + (i && !p.answers && p.first ? ' gap' : '');
+      d.title = p.answers ? 'Answers' : p.st.title.replace(/<[^>]+>/g, '');
+      d.setAttribute('aria-label', `Part ${i + 1}`);
+      d.onclick = () => go(i); dots.appendChild(d);
+    });
+  }
+
+  document.addEventListener('click', e => {
+    const o = e.target.closest('.opt');
+    if (o) {
+      const id = o.dataset.ask, kind = o.dataset.kind, v = o.dataset.opt;
+      const r = ans[id] || (ans[id] = { v: [], note: '' });
+      if (kind === 'multi') r.v = r.v.includes(v) ? r.v.filter(x => x !== v) : r.v.concat(v);
+      else r.v = r.v[0] === v ? [] : [v];
+      o.parentElement.querySelectorAll('.opt').forEach(b => b.classList.toggle('sel', r.v.includes(b.dataset.opt)));
+      save(); return;
+    }
+    const n = e.target.closest('.note-btn');
+    if (n) { const ta = n.parentElement.parentElement.querySelector(`[data-noteof="${CSS.escape(n.dataset.note)}"]`); if (ta) { ta.classList.add('open'); ta.focus(); } return; }
+    const c = e.target.closest('[data-copy]');
+    if (c) {
+      const done = () => { const s = c.nextElementSibling; s.textContent = 'Copied'; setTimeout(() => { s.textContent = ''; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(answerText()).then(done, () => {}); return;
+    }
+  });
+  document.addEventListener('input', e => {
+    const id = e.target.dataset && e.target.dataset.noteof; if (!id) return;
+    (ans[id] || (ans[id] = { v: [], note: '' })).note = e.target.value.trim(); save();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') go(cur + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(cur - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(parts.length - 1);
+    else if (e.key === 'Escape') $('drawer').hidden = true;
+  });
+  const go = i => { cur = Math.max(0, Math.min(parts.length - 1, i)); render(); };
+  $('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1);
+  $('answersBtn').onclick = () => { $('drawer').hidden = !$('drawer').hidden; };
+  $('drawerX').onclick = () => { $('drawer').hidden = true; };
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 80); });
+  const m = location.hash.match(/part-(\d+)/); if (m) cur = Math.min(parts.length - 1, Math.max(0, +m[1] - 1));
+  window.spotlightPage = { go, count: parts.length, current: () => cur };
+  const start = () => render();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(start, start); else start();
+})();
+</script>
+</body>
+</html>

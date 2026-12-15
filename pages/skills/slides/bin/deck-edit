@@ -1,0 +1,149 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["webcompanion>=1.16.1"]
+# ///
+"""Edit a deck's text in place, in the browser, through webcompanion.
+
+    deck-edit open DECK.html      the editor's address: the deck stepped as in the step-through page, where
+                                  every text marked data-edit="<key>" changes on a double-click
+    deck-edit apply DECK.html     write the saved edits into the deck: <deck folder>/edits.json and the deck itself
+    deck-edit keys DECK.html      list the deck's editable texts, key and words
+
+A save in the editor is an item `edit:<key>` of the deck's webcompanion session (kind `deck`, slug the deck's
+name) and an event that wakes the Claude session that ran `open`. That session runs `apply`, which puts the new
+words in `edits.json` (key -> html, the record a generated deck's build reads back) and into every element of
+the deck with that data-edit key, then answers the event with `webcompanion ack`.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+from webcompanion import api as wc
+from webcompanion import devdomains
+
+KIND = 'deck'
+STATIC = Path(__file__).resolve().parent.parent / 'templates' / 'edit'
+STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local' / 'state')) / 'slides' / 'edit-static'
+VOID = {'br', 'img', 'hr', 'input', 'meta', 'link', 'source', 'wbr', 'area', 'col', 'embed', 'track', 'param', 'base'}
+
+
+def deck_path(arg: Path) -> Path:
+    deck = arg / f'{arg.name}.html' if arg.is_dir() else arg
+    if not deck.is_file():
+        raise SystemExit(f'deck-edit: no deck at {deck}')
+    return deck.resolve()
+
+
+def session(deck: Path) -> dict:
+    row = wc.create_or_attach(KIND, str(deck.parent), title=f'Edit · {deck.stem}', slug=deck.stem)
+    return row
+
+
+def element_span(doc: str, attr_at: int):
+    """(start, inner_start, inner_end, end) of the element whose start tag holds the attribute at `attr_at`."""
+    start = doc.rfind('<', 0, attr_at)
+    m = re.match(r'<([a-zA-Z][a-zA-Z0-9-]*)', doc[start:])
+    if not m:
+        return None
+    tag = m.group(1).lower()
+    inner_start = doc.index('>', attr_at) + 1
+    if tag in VOID:
+        return None
+    depth, pos = 1, inner_start
+    pat = re.compile(r'<(/?)%s\b[^>]*>' % re.escape(tag), re.I)
+    while depth:
+        t = pat.search(doc, pos)
+        if not t:
+            return None
+        depth += -1 if t.group(1) else (0 if t.group(0).endswith('/>') else 1)
+        pos = t.end()
+        if depth == 0:
+            return start, inner_start, t.start(), t.end()
+    return None
+
+
+def patch(doc: str, edits: dict) -> tuple[str, list]:
+    """The deck with each element marked data-edit="<key>" holding edits[key]; and the keys it changed."""
+    changed = []
+    for key, html in edits.items():
+        needle = re.compile(r'\sdata-edit="%s"' % re.escape(key))
+        pos = 0
+        while True:
+            m = needle.search(doc, pos)
+            if not m:
+                break
+            span = element_span(doc, m.start())
+            if not span:
+                pos = m.end()
+                continue
+            _, a, b, _ = span
+            if doc[a:b] != html:
+                doc = doc[:a] + html + doc[b:]
+                changed.append(key)
+            pos = a + len(html)
+    return doc, sorted(set(changed))
+
+
+def keys(doc: str) -> list:
+    out = []
+    for m in re.finditer(r'\sdata-edit="([^"]+)"', doc):
+        span = element_span(doc, m.start())
+        words = re.sub(r'<[^>]+>', '', doc[span[1]:span[2]]) if span else ''
+        out.append((m.group(1), re.sub(r'\s+', ' ', words).strip()))
+    return out
+
+
+def cmd_open(deck: Path) -> int:
+    row = session(deck)
+    sid = row['sid']
+    # The page's files are copied, not served from the plugin: the plugin's install path moves on every update.
+    STATE.mkdir(parents=True, exist_ok=True)
+    for f in STATIC.iterdir():
+        shutil.copyfile(f, STATE / f.name)
+    wc.register_assets(sid, str(STATE), 'edit.js', kind=KIND)
+    wc.register_mount(sid, 'deck', str(deck.parent), kind=KIND)
+    wc.put_item(sid, 'config', {'deck': deck.name})
+    listener = wc.wake_to(sid, kind=KIND)
+    base = devdomains.webcompanion_url(shutil.which('@devdomains') or '@devdomains') or wc._base_url(wc.load_config())
+    print(f'{base.rstrip("/")}/s/{sid}/')
+    if listener.get('note'):
+        print(f'deck-edit: {listener["note"]}', file=sys.stderr)
+    return 0
+
+
+def cmd_apply(deck: Path) -> int:
+    row = session(deck)
+    items = wc.get_items(row['sid'], kind=KIND)
+    saved = {a[len('edit:'):]: (v.get('body') or {}).get('html', '') for a, v in items.items() if a.startswith('edit:')}
+    record = deck.parent / 'edits.json'
+    edits = json.loads(record.read_text()) if record.is_file() else {}
+    edits.update(saved)
+    record.write_text(json.dumps(edits, indent=1, ensure_ascii=False) + '\n')
+    doc, changed = patch(deck.read_text(), edits)
+    deck.write_text(doc)
+    print(json.dumps({'sid': row['sid'], 'saved': sorted(saved), 'changed_in_deck': changed, 'record': str(record)}))
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('what', choices=['open', 'apply', 'keys'])
+    ap.add_argument('deck', type=Path)
+    a = ap.parse_args(argv)
+    deck = deck_path(a.deck)
+    if a.what == 'open':
+        return cmd_open(deck)
+    if a.what == 'apply':
+        return cmd_apply(deck)
+    for k, w in keys(deck.read_text()):
+        print(f'{k}\t{w}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Print a deck's words slide by slide, the way a person in the room meets them.
+
+deck-text DECK.html            every slide: title, then the words each press adds and the caption said there
+deck-text DECK.html --slides 2,3
+
+Read through the slides skill's reader (reader.py), which counts steps as framework/deck.js does. Used by the
+cold-reader pass (references/audience-pass.md): a reviewer agent reads this, never the HTML, so it sees only what the
+audience sees. A caption (`.say`) is printed as "Says".
+"""
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import reader  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("deck")
+    ap.add_argument("--slides", default="")
+    a = ap.parse_args()
+    want = set()
+    for part in filter(None, a.slides.split(",")):
+        lo, _, hi = part.partition("-")
+        want.update(range(int(lo), int(hi or lo) + 1))
+    try:
+        deck = reader.read(Path(a.deck).read_text())
+    except reader.ReadError as err:
+        print(f"deck-text: {err}", file=sys.stderr)
+        return 2
+    for sl in deck["slides"]:
+        if want and sl["n"] not in want:
+            continue
+        print(f"=== Slide {sl['n']}" + (f" ({sl['id']})" if sl["id"] else "") + (f": {sl['title']}" if sl["titled"] else ""))
+        for st in sl["steps"]:
+            k = st["step"]
+            label = "On screen" if k == 0 else f"Press {k} adds"
+            if st["adds"]:
+                print(f"  {label}: " + " | ".join(st["adds"]))
+            if st["removes"]:
+                print(f"  Press {k} removes: " + " | ".join(st["removes"]))
+            if st["caption"]:
+                print(f"    Says: {st['caption']}")
+        print()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
