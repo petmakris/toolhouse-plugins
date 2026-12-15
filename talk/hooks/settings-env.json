@@ -1,0 +1,15 @@
+{
+  "talk_port": "TALK_PORT",
+  "talk_url_base": "TALK_URL_BASE",
+  "talk_stage_base": "TALK_STAGE_BASE",
+  "talk_speech": "TALK_SPEECH",
+  "talk_language": "TALK_LANGUAGE",
+  "talk_voice": "TALK_VOICE",
+  "talk_azure_region": "TALK_AZURE_REGION",
+  "talk_front": "TALK_FRONT",
+  "talk_personas": "TALK_PERSONAS",
+  "talk_front_model": "TALK_FRONT_MODEL",
+  "talk_local_stt_model": "TALK_LOCAL_STT_MODEL",
+  "talk_local_threads": "TALK_LOCAL_THREADS",
+  "talk_local_prompt": "TALK_LOCAL_PROMPT"
+}

@@ -1,0 +1,98 @@
+{
+  "name": "talk",
+  "version": "0.4.42",
+  "description": "Claude shares its screen with you: it finds things, shows them on live boards while it speaks, and you ask out loud for more (/talk). Also puts live views of your work in front of you (/stage). Requires Python 3.9+ on PATH and uv; /talk runs under Python 3.11+ (uv fetches it) and needs an Azure Speech key. /stage and /talk also need the separately-installed webcompanion daemon (pipx install webcompanion && webcompanion install-service).",
+  "author": {
+    "name": "Petros Makris"
+  },
+  "userConfig": {
+    "talk_port": {
+      "type": "number",
+      "title": "Talk server port",
+      "description": "The local port of the /talk server.",
+      "default": 8766,
+      "min": 1024,
+      "max": 65535
+    },
+    "talk_url_base": {
+      "type": "string",
+      "title": "Talk page address",
+      "description": "The https address (scheme and host) where a browser reaches the /talk page. Empty: the server's own local address."
+    },
+    "talk_stage_base": {
+      "type": "string",
+      "title": "Talk stage address",
+      "description": "The address (scheme and host) where a browser reaches the webcompanion daemon for the talk page's stage. Empty: the daemon's own."
+    },
+    "talk_speech": {
+      "type": "string",
+      "title": "Talk speech engine",
+      "description": "Who hears and speaks on a /talk call: azure (Azure Speech, needs a key) or local (faster-whisper and Piper on this computer).",
+      "default": "azure",
+      "options": [
+        "azure",
+        "local"
+      ]
+    },
+    "talk_language": {
+      "type": "string",
+      "title": "Talk language",
+      "description": "The language a /talk page listens for first: auto detects it, en is English, el is Greek. The page can switch.",
+      "default": "auto",
+      "options": [
+        "auto",
+        "en",
+        "el"
+      ]
+    },
+    "talk_voice": {
+      "type": "string",
+      "title": "Talk voice",
+      "description": "The voice that speaks on a /talk call: an Azure neural voice, or a Piper voice with the local engine. Empty: the engine's own default."
+    },
+    "talk_azure_region": {
+      "type": "string",
+      "title": "Azure Speech region",
+      "description": "The Azure region of the speech key. AZURE_SPEECH_REGION, when set, wins.",
+      "default": "westeurope"
+    },
+    "talk_front": {
+      "type": "boolean",
+      "title": "Talk front desk",
+      "description": "Whether, in a note Talk answers itself, each line first goes to a quick Claude that answers it or starts and steers the long work in the background.",
+      "default": true
+    },
+    "talk_front_model": {
+      "type": "string",
+      "title": "Talk front desk model",
+      "description": "The model of the front desk.",
+      "default": "claude-opus-5-5"
+    },
+    "talk_local_stt_model": {
+      "type": "string",
+      "title": "Local speech model",
+      "description": "The Whisper model the local engine hears with: tiny, base, small, medium or large-v3. Bigger hears better and is slower.",
+      "default": "small"
+    },
+    "talk_local_threads": {
+      "type": "number",
+      "title": "Local speech threads",
+      "description": "The CPU threads the local engine uses.",
+      "default": 8,
+      "min": 1,
+      "max": 64
+    },
+    "talk_local_prompt": {
+      "type": "string",
+      "title": "Words the local engine expects",
+      "description": "Names and words Whisper should expect on a call, comma-separated, so it does not mishear them.",
+      "default": ""
+    },
+    "talk_personas": {
+      "type": "string",
+      "title": "Talk personas",
+      "description": "Named answerers a new note on the /talk page can be given to instead of Claude: id=address pairs separated by spaces, such as guide=http://127.0.0.1:7400. Each address is a service that offers GET /persona and POST /ask. Empty: none.",
+      "default": ""
+    }
+  }
+}
