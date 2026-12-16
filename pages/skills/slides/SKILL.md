@@ -198,14 +198,16 @@ reviewed: never a canvas, never a sheet of PNG frames. **Read
 
 **Editing text in place.** When the user wants to change a deck's words themselves ("let me edit the
 captions"), run `bin/deck-edit open DECK.html` and give the address it prints: the deck stepped as on the
-step-through page, served by webcompanion, where every element the deck marks `data-edit="<key>"` (a slide's
-title, a caption) changes on a double-click; Enter saves, Escape puts the old words back. Each save wakes this
+step-through page, served by webcompanion, where every text of the slides changes on a double-click (a title, a
+caption, a table cell, a label in a diagram's box; not source code, words drawn in an SVG, or words that share an element
+with a picture: put those in a `<span>` of their own); Enter saves, Escape puts the old words back. Each save wakes this
 session with a `WEBCOMPANION_EVENT` (kind `deck`): run `bin/deck-edit apply DECK.html`, which writes every saved
-edit into `<deck folder>/edits.json` (key to html) and into the deck, then rebuild a generated deck (its build
-must read `edits.json` back last), run the theme's adapt step and the layout check, and `webcompanion ack` the
+edit into `<deck folder>/edits.json` (key to html) and into the deck, then rebuild a generated deck, run the theme's adapt step and the layout check, and `webcompanion ack` the
 event. The user's words are theirs: never reword them, only report a layout problem they cause.
-`bin/deck-edit keys DECK.html` lists what is editable. Key titles `<slide id>.title` and captions
-`<slide id>.say.<n>`.
+`open` gives every text its `data-edit` key. **A generated deck runs `bin/deck-edit mark DECK.html` right after its build**,
+before the theme's adapt step: it sets the same keys on every build and writes the words of `edits.json` back, and names
+the edits whose source words have changed since. `bin/deck-edit keys DECK.html` lists the keys: `<slide id>.title`,
+`<slide id>.say.<step>`, `<slide id>.txt.<hash>` for the rest.
 
 **Captions and narration.** A deck can carry, for each step, the words said there: a caption, `class="say say0"`
 for the slide as it opens and `class="say frag" data-frag="k"` for step `k`, its words in a `<span data-edit="<slide id>.say.<k>">`

@@ -1,5 +1,5 @@
 // The deck editor: the step-through view of a deck, served by webcompanion (`bin/deck-edit open`), in which every
-// text the deck marks `data-edit="<key>"` (each slide's title, each caption) can be changed in place.
+// text the deck marks `data-edit="<key>"` (`deck-edit open` marks every text) can be changed in place.
 // Double-click the text, type, then Enter or a click elsewhere saves; Escape puts the old words back.
 // A save writes the item `edit:<key>` ({key, html, text}) and queues an event on it, which wakes the Claude
 // session that opened the editor: it writes the words into the deck's source (`deck-edit apply`) and rebuilds.
@@ -43,9 +43,9 @@
 
   const root = document.querySelector('[data-wc-root]') || document.body;
   document.head.insertAdjacentHTML('beforeend', '<style>' + css + '</style>');
-  root.innerHTML = `<div class="stage"><div class="box"><iframe id="f" title="The deck, in present mode"></iframe></div></div>
+  root.innerHTML = `<div class="stage"><div class="box"><iframe id="f" title="The deck, in present mode" allow="fullscreen 'none'"></iframe></div></div>
     <aside><h1 id="t">Deck</h1>
-    <p>Double-click a title or a caption to change it. Enter saves, Escape puts the old words back. Claude writes each save into the deck.</p>
+    <p>Double-click any text to change it. Enter saves, Escape puts the old words back. Claude writes each save into the deck.</p>
     <div class="status" id="st">No edits yet.</div>
     <div class="nav"><button id="prev">&#9664; Back</button><button id="next">Next &#9654;</button></div>
     <div id="steps"></div></aside>`;
@@ -107,13 +107,21 @@
       e.preventDefault(); e.stopPropagation();
       edit(el);
     }, true);
+    // a link's words are edited like any other: the first click of the double-click must not follow it
+    doc.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (a && (a.closest('[data-edit]') || a.querySelector('[data-edit]'))) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
   }
   function edit(el) {
-    const before = el.innerHTML;
+    const before = el.innerHTML, sel = el.ownerDocument.getSelection();
+    // plain words are selected whole; with code, a line break or a link inside, only the word that was double-clicked is,
+    // so typing never wipes the parts around it
+    let range = el.children.length && sel.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    if (!range) { range = el.ownerDocument.createRange(); range.selectNodeContents(el); if (el.children.length) range.collapse(false); }
     el.contentEditable = 'true';
     el.focus();
-    const sel = el.ownerDocument.getSelection(), range = el.ownerDocument.createRange();
-    range.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(range);
+    sel.removeAllRanges(); sel.addRange(range);
     const stop = e => e.stopPropagation();
     const done = async (keep) => {
       el.removeEventListener('blur', onBlur); el.removeEventListener('keydown', onKey);

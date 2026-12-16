@@ -6,7 +6,9 @@
 """Edit a deck's text in place, in the browser, through webcompanion.
 
     deck-edit open DECK.html      the editor's address: the deck stepped as in the step-through page, where
-                                  every text marked data-edit="<key>" changes on a double-click
+                                  every text changes on a double-click (it marks the deck first)
+    deck-edit mark DECK.html      give every text of the slides a data-edit="<key>", then put the words of
+                                  edits.json back: the step a generated deck runs right after its build
     deck-edit apply DECK.html     write the saved edits into the deck: <deck folder>/edits.json and the deck itself
     deck-edit keys DECK.html      list the deck's editable texts, key and words
 
@@ -16,11 +18,14 @@ words in `edits.json` (key -> html, the record a generated deck's build reads ba
 the deck with that data-edit key, then answers the event with `webcompanion ack`.
 """
 import argparse
+import hashlib
+import html
 import json
 import os
 import re
 import shutil
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 from webcompanion import api as wc
@@ -30,6 +35,11 @@ KIND = 'deck'
 STATIC = Path(__file__).resolve().parent.parent / 'templates' / 'edit'
 STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local' / 'state')) / 'slides' / 'edit-static'
 VOID = {'br', 'img', 'hr', 'input', 'meta', 'link', 'source', 'wbr', 'area', 'col', 'embed', 'track', 'param', 'base'}
+# A text is the smallest element that holds words and nothing but these inside it.
+INLINE = {'a', 'abbr', 'b', 'br', 'code', 'em', 'i', 'kbd', 'mark', 's', 'small', 'span', 'strong', 'sub', 'sup', 'u', 'wbr'}
+# Never marked: drawings, source code (deck-code colours it), controls, and the page numbers deck.js writes.
+SKIP = {'svg', 'math', 'pre', 'script', 'style', 'button', 'select', 'textarea', 'iframe', 'video', 'audio', 'canvas'}
+SKIP_CLASS = {'pg', 'num'}
 
 
 def deck_path(arg: Path) -> Path:
@@ -70,7 +80,7 @@ def element_span(doc: str, attr_at: int):
 def patch(doc: str, edits: dict) -> tuple[str, list]:
     """The deck with each element marked data-edit="<key>" holding edits[key]; and the keys it changed."""
     changed = []
-    for key, html in edits.items():
+    for key, words in edits.items():
         needle = re.compile(r'\sdata-edit="%s"' % re.escape(key))
         pos = 0
         while True:
@@ -82,11 +92,106 @@ def patch(doc: str, edits: dict) -> tuple[str, list]:
                 pos = m.end()
                 continue
             _, a, b, _ = span
-            if doc[a:b] != html:
-                doc = doc[:a] + html + doc[b:]
+            if doc[a:b] != words:
+                doc = doc[:a] + words + doc[b:]
                 changed.append(key)
-            pos = a + len(html)
+            pos = a + len(words)
     return doc, sorted(set(changed))
+
+
+class _Tree(HTMLParser):
+    """The deck's elements with where each one starts and ends in the source."""
+
+    def __init__(self, doc: str):
+        super().__init__(convert_charrefs=False)
+        self.lines = [0]
+        for line in doc.split('\n'):
+            self.lines.append(self.lines[-1] + len(line) + 1)
+        self.root = self.cur = {'tag': '', 'attrs': {}, 'kids': [], 'words': False, 'up': None}
+        self.feed(doc)
+        self.close()
+
+    def _at(self) -> int:
+        line, col = self.getpos()
+        return self.lines[line - 1] + col
+
+    def handle_starttag(self, tag, attrs, closed=False):
+        node = {'tag': tag, 'attrs': dict(attrs), 'kids': [], 'words': False, 'up': self.cur,
+                'inner': self._at() + len(self.get_starttag_text()), 'end': None}
+        self.cur['kids'].append(node)
+        if tag not in VOID and not closed:
+            self.cur = node
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs, True)
+
+    def handle_endtag(self, tag):
+        node = self.cur
+        while node['up'] and node['tag'] != tag:
+            node = node['up']
+        if node['up']:
+            node['end'] = self._at()
+            self.cur = node['up']
+
+    def handle_data(self, data):
+        if re.search(r'\w', data):
+            self.cur['words'] = True
+
+
+def _classes(node: dict) -> set:
+    return set((node['attrs'].get('class') or '').split())
+
+
+def _plain(node: dict) -> bool:
+    """Only inline elements inside, none of them marked already or revealed on its own."""
+    return all(k['tag'] in INLINE and 'data-edit' not in k['attrs'] and 'frag' not in _classes(k) and _plain(k)
+               for k in node['kids'])
+
+
+def mark(doc: str) -> tuple[str, list]:
+    """The deck with a data-edit key on every text of its slides that has none; and the new keys.
+
+    A title's key is `<slide>.title` and a caption's `<slide>.say.<step>`. Any other text's is `<slide>.txt.<hash of its
+    words>`, so a generated deck gives a text the same key on every build, whatever is added around it.
+    """
+    used = set(re.findall(r'\sdata-edit="([^"]+)"', doc))
+    puts = []
+
+    def key(node: dict, slide: str) -> str:
+        cls = _classes(node)
+        if cls & {'title', 'ctitle'}:
+            base = f'{slide}.title'
+        elif 'say' in cls:
+            base = f'{slide}.say.{node["attrs"].get("data-frag") or 0}'
+        else:
+            words = html.unescape(re.sub(r'<[^>]+>', ' ', doc[node['inner']:node['end']]))
+            base = f'{slide}.txt.{hashlib.sha1(" ".join(words.split()).encode()).hexdigest()[:8]}'
+        name, n = base, 1
+        while name in used:
+            n += 1
+            name = f'{base}-{n}'
+        used.add(name)
+        return name
+
+    count = 0
+
+    def walk(node: dict, slide):
+        nonlocal count
+        if node['tag'] in SKIP or 'data-edit' in node['attrs'] or _classes(node) & SKIP_CLASS:
+            return
+        if 'slide' in _classes(node):
+            count += 1
+            slide = node['attrs'].get('id') or f'slide-{count}'
+        elif slide and node['words'] and node['end'] is not None and _plain(node):
+            puts.append((node['inner'] - 1, key(node, slide)))
+            return
+        for kid in node['kids']:
+            walk(kid, slide)
+
+    walk(_Tree(doc).root, None)
+    for at, name in sorted(puts, reverse=True):
+        doc = f'{doc[:at]} data-edit="{html.escape(name)}"{doc[at:]}'
+    return doc, [name for _, name in sorted(puts)]
 
 
 def keys(doc: str) -> list:
@@ -98,7 +203,34 @@ def keys(doc: str) -> list:
     return out
 
 
+def saved_words(deck: Path) -> dict:
+    record = deck.parent / 'edits.json'
+    return json.loads(record.read_text()) if record.is_file() else {}
+
+
+def mark_deck(deck: Path) -> dict:
+    """Mark the deck file and put the recorded words back; `lost` names the edits whose text is no longer there."""
+    old = deck.read_text()
+    doc, new = mark(old)
+    edits = saved_words(deck)
+    doc, changed = patch(doc, edits)
+    if doc != old:
+        deck.write_text(doc)
+    there = {k for k, _ in keys(doc)}
+    return {'marked': len(new), 'edits_written': changed, 'lost': sorted(k for k in edits if k not in there)}
+
+
+def cmd_mark(deck: Path) -> int:
+    out = mark_deck(deck)
+    print(json.dumps(out))
+    if out['lost']:
+        print('deck-edit: the words under these edits changed in the source, so they were not written: '
+              + ', '.join(out['lost']), file=sys.stderr)
+    return 0
+
+
 def cmd_open(deck: Path) -> int:
+    mark_deck(deck)
     row = session(deck)
     sid = row['sid']
     # The page's files are copied, not served from the plugin: the plugin's install path moves on every update.
@@ -121,7 +253,7 @@ def cmd_apply(deck: Path) -> int:
     items = wc.get_items(row['sid'], kind=KIND)
     saved = {a[len('edit:'):]: (v.get('body') or {}).get('html', '') for a, v in items.items() if a.startswith('edit:')}
     record = deck.parent / 'edits.json'
-    edits = json.loads(record.read_text()) if record.is_file() else {}
+    edits = saved_words(deck)
     edits.update(saved)
     record.write_text(json.dumps(edits, indent=1, ensure_ascii=False) + '\n')
     doc, changed = patch(deck.read_text(), edits)
@@ -132,12 +264,14 @@ def cmd_apply(deck: Path) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('what', choices=['open', 'apply', 'keys'])
+    ap.add_argument('what', choices=['open', 'mark', 'apply', 'keys'])
     ap.add_argument('deck', type=Path)
     a = ap.parse_args(argv)
     deck = deck_path(a.deck)
     if a.what == 'open':
         return cmd_open(deck)
+    if a.what == 'mark':
+        return cmd_mark(deck)
     if a.what == 'apply':
         return cmd_apply(deck)
     for k, w in keys(deck.read_text()):
