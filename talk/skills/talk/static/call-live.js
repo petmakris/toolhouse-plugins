@@ -6,6 +6,7 @@
 // words as a turn, the answer stops; when they are nothing (a cough, "mm-hm", the voice's own echo) it simply goes on. A spoken
 // command ("pause", "again") acts at the same moment. One page listens per call and one call per browser: the others park.
 const LIVE = {chunk: 2048, preMs: 400, minRms: 0.012, startMs: 160, startOverMs: 320, overGain: 1.8, minSpeechMs: 350,
+              resumeMs: 200,   // sound this long ends a pause; a shorter click, a breath or a noise burst never restarts the wait
               floorMs: 8000, maxMs: 60000, hardMs: 420000, armedMs: 6000, sleepMs: 600000,
               flatRms: 0.0005, flatMs: 10000};   // a stream flat at zero this long is a muted or dead microphone, not a quiet room
 const liveQueue = [];
@@ -179,10 +180,15 @@ function liveChunk(d) {
   }
   l.chunks.push(d); l.ms += ms;
   if (lvl >= thr * 0.7) {
-    l.voiced += ms; l.quiet = 0; l.lastVoice = now; l.kept = false;
+    l.voiced += ms; l.lastVoice = now; l.blip = (l.blip || 0) + ms;
     if (lipFaceNow(now)) l.facedMs += ms;
     if (lipSees(now)) l.mouthMs += ms;
-  } else l.quiet += ms;
+    // The pause ends only when the sound lasts: a phone's gain lifting the room between words must not restart the wait each time.
+    if (!l.quiet || l.blip >= LIVE.resumeMs) {
+      if (l.quiet) { l.resumes = (l.resumes || 0) + 1; l.longestQuiet = Math.max(l.longestQuiet || 0, l.quiet); }
+      l.quiet = 0; l.kept = false;
+    } else l.quiet += ms;
+  } else { l.blip = 0; l.quiet += ms; }
   // Speech the camera held back (a face with a shut mouth) interrupts once the mouth moves or the face goes.
   if (l.gated && !l.resting && !lipShutNow(now)) { l.gated = false; holdFor(l); }
   if (!l.floorTaken && l.voiced >= LIVE.minSpeechMs) {   // a cough never takes the floor from another call
@@ -239,6 +245,7 @@ function speechStarts() {
              ctx: {sampleRate: l.rate},
              over: () => (held && !l.resting ? {interrupted: held.id, at: heardAt()} : {})};   // so the server can tell the voice's own echo
   { const p = l.piece; p.timer = setInterval(() => sendPieces(p), PIECE_MS); } l.voiced = l.loud; l.quiet = 0; l.loud = 0; l.floorTaken = false;
+  l.blip = 0; l.resumes = 0; l.longestQuiet = 0;
   l.lastVoice = performance.now();
   l.mouthMs = lipSees(l.lastVoice) ? l.voiced : 0;
   l.facedMs = lipFaceNow(l.lastVoice) ? l.voiced : 0;
@@ -262,7 +269,9 @@ function speechEnds() {
   const voiced = l.voiced, mouthMs = l.mouthMs || 0, facedMs = l.facedMs || 0;
   const piece = l.piece; l.piece = null;
   if (piece) { clearInterval(piece.timer); sendPieces(piece); u.piece = piece; }
-  tl("mic.end", {voiced, ms: l.ms, over: u.over, held: held ? {paused: held.paused} : null});
+  tl("mic.end", {voiced, ms: l.ms, quiet: Math.round(l.quiet), longestQuiet: Math.round(Math.max(l.longestQuiet || 0, l.quiet)),
+                 resumes: l.resumes || 0, over: u.over, held: held ? {paused: held.paused} : null});
+  l.blip = 0; l.resumes = 0; l.longestQuiet = 0;
   l.speech = false; l.kept = false; l.chunks = []; l.ms = 0; l.voiced = 0; l.quiet = 0; l.mouthMs = 0; l.facedMs = 0; l.gated = false;
   paintRing();
   if (voiced < LIVE.minSpeechMs) { dropPieces(piece); settle(); return; }   // a click or a breath: nothing to send

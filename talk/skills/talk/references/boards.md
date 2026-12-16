@@ -1,4 +1,4 @@
-# Board details: map, sequence, compare, flowchart, screen, depth, world, code, and moving attention
+# Board details: map, sequence, compare, flowchart, screen, build-up, depth, world, code, and moving attention
 
 The core guide (`SKILL.md`) says which board to pick and shows one example each. This file holds every field and every rule of how a board draws. The full spec fields are in `$SKILL_DIR/../../docs/block-kinds/sequence.md` and `flowchart.md`, and `webcompanion draw guide` prints the map spec.
 
@@ -166,6 +166,20 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 - Each part comes in with the sentence that says its title (more than half of its words), so say the titles.
 - `[[point: part 3]]` (the parts are numbered in the spec's order) or `[[point: part "Press Create"]]` lights one.
 - It is the way to show a site that refuses to be framed (Jira, Confluence, GitHub): its screenshots, never the page.
+
+## Build-up
+
+- A build-up explains code by rebuilding it one piece at a time: each step says why a piece is needed, then shows it. It is the board for a change (a PR, a branch, code an agent wrote) or a proposed solution that a person should follow piece by piece. The `build-up` skill says how to order the pieces and write the causes.
+- Its source is a spec in `--code`, made and checked before the call: `webcompanion buildup pieces BASE..HEAD --full` lists the numbered pieces, the spec orders them, and `webcompanion buildup check SPEC` must pass. The spec's format is webcompanion's `docs/buildup.md`. A built file (`webcompanion buildup build SPEC`) is shown as it is.
+- `[[show buildup: limit.json | Daily limit]]` puts the board up at its first frame: the first file as it was, with nothing lit. A spec with errors is refused with a `board:` line that holds the checker's first error.
+- The board shows the title with a dot for each step, the cause, the `then` line under it, the tabs A, B, C (a file each, with its place and "change 2 of 3 here"), the code, and on the last frame the line that says every changed line is in one step.
+- Only points move it; its sentences never step it. `[[point: step 3]]` moves it to step 3, tab A. `[[point: step 3 B]]` to tab B. `[[point: step 3 B lines 10-12]]` also marks lines by the number on screen. `[[point: rest]]` shows the files left to the end, and `[[point: before]]` the first frame.
+- One answer is one step. The first answer puts the board up and gives step 1. Each later answer starts with `[[walk]]` and a point, and opens no new board:
+
+  `[[walk]] [[point: step 2]] The service has nothing called limits yet. It is given a limit policy, which knows each client's limit. [[point: step 2 B]] The check itself comes in step 4.`
+
+- Say the cause and the `then` line word for word, a code name as words (`LimitPolicy` is "limit policy"), then one or two sentences of your own on the code. While the voice says a sentence the board already shows, the reader strip under the stage stays empty.
+- The board's own Back and Next, its tabs and its dots move it by hand. On a stage with no call the arrow keys do too.
 
 ## Depth
 

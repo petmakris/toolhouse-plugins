@@ -127,7 +127,7 @@ First ask whether the turn has anything for the eye. Then pick the board from wh
 | rules that exist in the thing being explained: its own decision, branches or states (a login's checks, a state machine), never a decision tree you make up | flowchart | a table hides the arrows |
 | how much, how long, how many: sizes, costs, waits, a quantity through a pipeline | bars | a table lists numbers and hides their size |
 | what happens to commits or to a tree: a rebase, a merge, a split, a delete | graph | a table cannot show a shape changing |
-| code, or an edit you made | code, change | never describe it in a table |
+| code, or an edit you made | code, change; a change or a proposed solution a person should follow piece by piece, cause before code: buildup | never describe it in a table |
 | how a mechanism, loop or piece of code works | code board with `[[point: lines A-B]]` for the lines, or a sequence for its steps | a how or why question about code is never board-less |
 | which of several options to choose, or how three things differ | the verdict first, then one concrete case through each option as a sequence with compare, or bars when one measure decides | a table of options is read aloud cell by cell and teaches nothing the voice did not |
 | the state of the user's work: PRs, tickets, risks, a week | what blocks what as a flowchart, how much as bars, then only the one or two items to act on | a table of every item is the list they already have |
@@ -195,6 +195,7 @@ Board tags are taken out of the speech and drawn on the stage beside the convers
 | change | after you edit a file, instead of describing the edit | `[[show change: talk/talk.py \| What I changed]]` |
 | table | two to four short measures of three or more things (at most 4 by 4 cells of 1 to 3 words), with nothing connecting them, and you say the verdict, never the cells. Last resort | `[[show table \| Ports]]` a markdown table `[[/show]]` |
 | page | a page you made or a link: a file in `--code`, an address, or `session:<kind>/<slug>` | `[[show page: docs/walkthrough.html \| Report data walkthrough]]` |
+| buildup | code rebuilt one piece at a time, each step's cause before its code, from a spec `webcompanion buildup check` passes (`references/boards.md`, "Build-up") | `[[show buildup: limit.json \| Daily limit]]` |
 | screen | a screenshot annotated part by part (the one way to do it), from a spotlight spec in `--code` | `[[show screen: docs/spotlight.json \| Filing a request]]` |
 | depth | a big domain or a whole system, read by zooming: one picture whose every part opens into its own picture. Stay on it and move attention with go, spot, trace and find | `[[show depth: docs/tour/depth.json \| The tour]]` |
 | world | one stage for the whole call: entities that morph between forms, grow, open live pages and hold whole Zoomables. Keep it for every question of the call | `[[show world: docs/tour/world.json \| The system]]` |
@@ -204,11 +205,10 @@ Every field of every board, how each one draws, and the rules for Mermaid, paths
 ### One world for the whole call: which form, which tag (every tag in `references/boards.md`, "World")
 1. "Explain this big domain, system or repo": a world of entities with children; start in `flow`; `[[go: ID]]` into parts; an entity that is a whole Zoomable (`"media": {"kind": "zoomable"}`) for the deep levels, reached as `[[go: ID/node]]`.
 2. "How does this screen or page work": one `page` entity; `[[open: ID]]` it, `[[spot: ID#part]]` its `data-part`s in reading order, `[[open: ID /route]]` to walk through its views, `[[note: KEY | text]]` what matters, `[[go: ID#part]]` to zoom in.
-3. "What is in this list, compare these things": start in `table`, then `[[morph: flow]]` or `[[morph: hub ID]]` once relations matter.
-4. "Who depends on X": `[[morph: hub X]]`.
-5. "What changed": `[[compare: KEY before | KEY after]]`, and `[[trace: A > B > C]]` along the path the change touches.
-6. "How did it evolve": `[[time: LABEL]]`.
-7. Always one world per call, never a new board for a new question: `[[grow: ID | name | from OTHER | label]]` what the question adds, `[[morph: FORM]]` when it changes the angle, `[[go: ID]]` when it changes the depth.
+3. "What is in this list, compare these things": start in `table`, then `[[morph: flow]]` or `[[morph: hub ID]]` once relations matter. "Who depends on X": `[[morph: hub X]]`.
+4. "What changed": `[[compare: KEY before | KEY after]]`, and `[[trace: A > B > C]]` along the path the change touches.
+5. "How did it evolve": `[[time: LABEL]]`.
+6. Always one world per call, never a new board for a new question: `[[grow: ID | name | from OTHER | label]]` what the question adds, `[[morph: FORM]]` when it changes the angle, `[[go: ID]]` when it changes the depth.
 
 A spec is the inner object only, never annotate's `{"id", "kind", "spec"}` wrapper. A spec the tool refuses is not shown, and a `board:` line quotes why. A call draws no Mermaid: write the JSON spec.
 

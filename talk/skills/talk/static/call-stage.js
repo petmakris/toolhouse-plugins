@@ -289,12 +289,14 @@ function paintReader() {
   // (once the stage has listed its boards that list is the truth; before it, a board in the conversation is)
   const holds = !!frontBoard || (stageViews ? stageList.some(v => String(v.name) !== KEY_POINTS_VIEW) : view.entries.some(x => x.who === "board"));
   const keeps = !!e && !!CFG.stageUrl && holds && !(e.cues || []).some(c => c.kind === "front");
-  const mode = !e ? "off" : onBoard || keeps ? (active && subtitles !== false ? "strip" : "off") : "text";
+  let mode = !e ? "off" : onBoard || keeps ? (active && subtitles !== false ? "strip" : "off") : "text";
   // following off, the board in front is not one this answer put up (the reader picked it, or an older answer's): the strip's
   // sentence is of another answer than the board over it, so it is named and dimmed until Back to the voice (also while following,
   // when this answer has no board and the stage stays on an earlier one)
   const foreign = mode === "strip" && (!follow || keeps) && !!frontBoard && !!e && !(e.cues || []).some(c => c.view === frontBoard);
   const j = k < 0 ? -1 : rSents.findIndex(s => k >= s.first && k <= s.last);
+  // a build-up's cause and `then` line are on the board already: while the voice says one, the strip is empty
+  if (mode === "strip" && j >= 0 && onBoardSentence(rSents[j].el.textContent)) mode = "off";
   const paint = `${mode}|${active}|${k}|${sig}|${foreign ? 1 : 0}`;
   if (paint === rPaint) return;
   const [was, wasOn] = rPaint.split("|"), movedSentence = !rPaint.startsWith(`${mode}|${active}|`) || rSents[j]?.el.className.indexOf("cur") < 0;
@@ -316,6 +318,19 @@ function paintReader() {
   // an answer read in full goes back to its first sentence when it ends (a pause keeps its place: it stays active)
   if (mode === "text" && !active && (was !== "text" || (wasOn === "true" && audio.ended))) readerEl.scrollTop = 0;
   if (mode === "strip" && active && k >= 0) keepWordInStrip(readerEl, rWords[k]);
+}
+// A sentence as the words it says: no case, no punctuation, no backticks, and a code name split into words
+// (`LimitPolicy` is "limit policy"), so a sentence read aloud matches the one the board shows.
+function sayWords(text) {
+  return String(text || "").replace(/`/g, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).join(" ");
+}
+// Whether the sentence is one the board in front shows itself (a build-up's `says`, from its board entry).
+function onBoardSentence(text) {
+  if (!frontBoard) return false;
+  const board = [...view.entries].reverse().find(x => x.who === "board" && x.view === frontBoard && Array.isArray(x.says));
+  const want = board && sayWords(text);
+  return !!want && board.says.some(s => sayWords(s) === want);
 }
 // The strip shows one sentence in a box of three lines: a longer one scrolls so the word being said stays in it.
 function keepWordInStrip(box, word) {

@@ -6,7 +6,7 @@ inside the world is opened, scrolled and clicked. When something looks wrong (a 
 not follow the voice), nobody can see which of them did what. Each part records what it did, always, and this module keeps
 the log in the call's notes folder as `postmortem.jsonl` (one entry per line, capped, the oldest dropped).
 
-The entries and the query are the wire format of the `@petmakris/postmortem` library (github.com/petmakris/postmortem, its
+The entries and the query are the wire format of the `@petmakris/postmortem` library (npmjs.com/package/@petmakris/postmortem, its
 README, "Wire format"): this file is the Python side of it, for Talk's server, which is Python. The browser half of the
 library (the recorder, the relay up out of the stage's frame and the world's, the batching, the Report a problem control) is
 served to the call page and vendored in the stage at one version; the page's batches arrive at POST /api/postmortem/ingest and

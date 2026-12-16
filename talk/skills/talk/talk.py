@@ -5,7 +5,7 @@
 #   "azure-cognitiveservices-speech>=1.40,<2",
 #   "faster-whisper>=1.1,<2; sys_platform == 'linux'",
 #   "piper-tts>=1.3,<2; sys_platform == 'linux'",
-#   "webcompanion>=1.16.1",
+#   "webcompanion>=1.17.0",
 # ]
 # ///
 """talk: a spoken conversation with a Claude Code session, one turn at a time.
@@ -367,13 +367,20 @@ def stage_view(item: dict) -> tuple[str, dict, str]:
                   "lines": item["lines"], "highlight": item["highlight"], "lang": item["lang"]}
     elif item["kind"] == "change":
         source = {k: item[k] for k in CHANGE_FIELDS}
-    elif item["kind"] in STEPPED_KINDS or item["kind"] in ("depth", "world"):
+    elif item["kind"] in STEPPED_KINDS or item["kind"] in ("depth", "world", "buildup"):
         source = item["visual"]
     elif item["kind"] == "page":
         source = item["source"]
     else:
         source = {"type": "inline", "format": item["kind"], "body": item["body"]}
     return name, source, title
+
+
+def buildup_sentences(source: dict) -> list[str]:
+    """The sentences a build-up board shows (each step's cause and `then` line, one sentence each), so the call page's
+    reader strip stays empty while the voice says one that is already on the board."""
+    texts = [t for step in source["built"].get("steps") or [] for t in (step.get("why"), step.get("then")) if t]
+    return [one for t in texts for one in re.split(r"(?<=[.!?])\s+", t.strip()) if one]
 
 
 BOARD_TEXT_MAX = 1500   # a board's words kept for the page's search: enough for a table or a chart, never a whole file
@@ -796,10 +803,10 @@ class GrowingAudio:
             await fut
 
 
-BOARD_KINDS = ("code", "change", "diagram", "table", "sequence", "flowchart", "map", "bars", "graph", "scene", "page", "screen", "depth", "world")
+BOARD_KINDS = ("code", "change", "diagram", "table", "sequence", "flowchart", "map", "bars", "graph", "scene", "page", "screen", "depth", "world", "buildup")
 VISUAL_KINDS = ("sequence", "flowchart", "map", "bars", "graph")  # drawn by the shared tools from a JSON spec; any other body is Mermaid
 STEPPED_KINDS = VISUAL_KINDS + ("scene", "screen")  # come in with the sentences that name their parts unless verbs reveal them
-LINE_KINDS = ("code", "change", "page", "screen", "depth", "world")  # one-line tags: their source is named on the tag, so no body follows
+LINE_KINDS = ("code", "change", "page", "screen", "depth", "world", "buildup")  # one-line tags: their source is named on the tag, so no body follows
 KIND_ALIASES = {"mermaid": "diagram", "flow": "diagram", "chart": "bars",
                 "grid": "table", "diff": "change", "edit": "change", "file": "page", "url": "page"}
 CHANGE_FIELDS = ("type", "format", "path", "rev", "hunks", "added", "removed", "more", "lang")
@@ -1021,6 +1028,9 @@ _POINT_TARGET = re.compile(
     r"|(?P<mode>before|after|both|merged)"
     r"|(?P<outcome>outcome)"
     r"|parts?\s+(?P<part>[^\s:\[\]][^:\[\]]*?))\s*\Z", re.IGNORECASE)
+# A point at a build-up board: a step and its tab, with lines by their number on screen; or the frame before or the rest.
+_BUILDUP_POINT = re.compile(r"(?:step\s+(?P<step>\d+)(?:\s+(?P<tab>[A-Ea-e]))?(?:\s+lines?\s+(?P<a>\d+)(?:\s*[-–]\s*(?P<b>\d+))?)?"
+                            r"|(?P<edge>rest|before))", re.IGNORECASE)
 # What a point can name, by the board it points at: a miss on a board lists only these.
 POINT_FORMS_BY_KIND = {
     "code": "line N or lines A-B",
@@ -1035,6 +1045,7 @@ POINT_FORMS_BY_KIND = {
     "map": "box ID, zone N or route N",
     "scene": "part ID",
     "screen": "part N or part ID",
+    "buildup": "step N, step N B, step N B lines A-B, before or rest",
     "depth": "node ID, or ID, ID for several, or all",
     "world": "ID, ID#part or ID/node, or out, or all",
 }
@@ -1367,6 +1378,8 @@ def scene_model(item: dict) -> stage_scene.SceneModel | None:
         return stage_scene.parts_model(item["visual"]["parts"])
     if kind == "screen":
         return stage_model.screen_model(item["visual"])
+    if kind == "buildup":
+        return stage_model.buildup_model(item["visual"])
     if kind == "depth":
         return stage_model.depth_model(item["visual"])
     if kind == "world":
@@ -1806,7 +1819,8 @@ class Board:
             self.spill += self.close_block()
             cue, n = self.new_cue(), len(self.items)
             add = {"code": self.add_code, "change": self.add_change, "page": self.add_page,
-                   "screen": self.add_screen, "depth": self.add_depth, "world": self.add_world}[kind]
+                   "screen": self.add_screen, "depth": self.add_depth, "world": self.add_world,
+                   "buildup": self.add_buildup}[kind]
             try:
                 add(rest, title)
             except Exception as err:  # noqa: BLE001  one bad board never costs the others of the answer
@@ -1999,6 +2013,8 @@ class Board:
             return
         named = re.match(r"nodes?\s+(?P<ids>\S.*)\Z", raw.strip(), re.IGNORECASE | re.DOTALL)
         if named and self.world_go(title, named["ids"], say):
+            return
+        if self.point_buildup(title, raw, say):
             return
         m = _POINT_TARGET.fullmatch(raw.strip())
         if m and m["node"]:
@@ -2222,6 +2238,38 @@ class Board:
             return
         self.cues.append({"kind": "frame", "view": item["view"],
                           "verb": stage_scene.Verb("focus", keys=["node:" + i for i in ids])})
+
+    def point_buildup(self, title: str, raw: str, say: str) -> bool:
+        """[[point: step 3]], [[point: step 3 B]], [[point: step 3 B lines 10-12]], [[point: rest]] or [[point: before]]
+        at a build-up board: a cue whose focus is that frame, or the lines it shows by their number on screen. True when
+        the point was a build-up's, shown or refused."""
+        if say != "point":
+            return False
+        item = self.find(title)
+        if item is None or item["kind"] != "buildup":
+            return False
+        name = item.get("title") or "buildup"
+        m = _BUILDUP_POINT.fullmatch(raw.strip())
+        if not m:
+            self.problem(f'point not shown: could not read "{raw.strip()}"; "{name}" is a build-up, use '
+                         f'{POINT_FORMS_BY_KIND["buildup"]}')
+            return True
+        frames = {f["id"]: f for f in stage_model.buildup_frames(item["visual"])}
+        fid = m["edge"].lower() if m["edge"] else m["step"] + ("" if (m["tab"] or "a").lower() == "a" else m["tab"].lower())
+        if fid not in frames:
+            steps = len(item["visual"]["built"].get("steps") or [])
+            self.problem(f'point not shown: "{name}" has no {raw.strip()}; it has {steps} steps')
+            return True
+        keys = [f"part:{fid}"]
+        if m["a"]:
+            a, b = sorted((int(m["a"]), int(m["b"] or m["a"])))
+            lines = [n for n in frames[fid]["lines"] if a <= n <= b]
+            if not lines:
+                self.problem(f'point not shown: no line {a}-{b} is on screen at {raw.strip().split(" line")[0]} of "{name}"')
+                return True
+            keys = [f"part:{fid}.{n}" for n in lines]
+        self.cues.append({"kind": "frame", "view": item["view"], "verb": stage_scene.Verb("focus", keys=keys)})
+        return True
 
     def point_part(self, item: dict, name: str, m: re.Match) -> None:
         """A point at a scene's part, by its id or its name."""
@@ -2621,6 +2669,22 @@ class Board:
             self.problem(f"screen not shown, {err}")
             return
         self.add({"kind": "screen", "title": title or src.get("title") or Path(spec.strip()).stem,
+                  "visual": src, "ident": spec.strip()})
+
+    def add_buildup(self, spec: str, title: str) -> None:
+        """[[show buildup: <spec or built file in the code folder> | title]]: code rebuilt piece by piece, the cause
+        before each piece. A spec is checked each time it is shown; one with errors is refused with the checker's first
+        error. The board comes up at its first frame, and [[point: step 3 B]] moves it."""
+        try:
+            if not spec.strip():
+                raise stage_model.SourceError("expected a build-up spec or built file in the code folder")
+            if not self.code_dir:
+                raise stage_model.SourceError(f"talk was started without --code: {spec.strip()}")
+            src = stage_model.parse_source("buildup:" + spec.strip(), self.code_dir)
+        except stage_model.SourceError as err:
+            self.problem(f"buildup not shown, {err}")
+            return
+        self.add({"kind": "buildup", "title": title or src.get("title") or Path(spec.strip()).stem,
                   "visual": src, "ident": spec.strip()})
 
     def add_depth(self, spec: str, title: str) -> None:
@@ -3316,7 +3380,8 @@ class Call:
         """Board's hook: every item it adds is listed in the conversation, with its view and answer."""
         item["answer"] = self.answer_no
         self.add("board", item.get("title") or item["kind"], view=item["view"], kind=item["kind"],
-                 answer=item["answer"], search=board_text(item), **({"repair": True} if self.repairing else {}))
+                 answer=item["answer"], search=board_text(item), **({"repair": True} if self.repairing else {}),
+                 **({"says": buildup_sentences(item["visual"])} if item["kind"] == "buildup" else {}))
 
     def view_name(self, title: str, kind: str, ident: str = "") -> str:
         """The stage view for a board: the same title (compared as fold() compares it, the way a point

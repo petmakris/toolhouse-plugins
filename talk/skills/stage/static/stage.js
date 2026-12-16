@@ -118,6 +118,7 @@ const ICON_PATHS = {
   screen: '<rect x="1.5" y="2" width="13" height="9" rx="1.4"/><path d="M6 14h4M8 11v3"/><rect x="4" y="4.5" width="4" height="3" rx=".6"/>',
   depth: '<rect x="1.5" y="1.5" width="13" height="13" rx="1.8"/><rect x="4" y="4" width="8" height="8" rx="1.2"/><rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".7"/>',
   world: '<circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c-2.2 2-2.2 11 0 13M8 1.5c2.2 2 2.2 11 0 13"/>',
+  buildup: '<path d="M2 13.5h4.5M2 10h7.5M2 6.5h10M2 3h12"/>',
   scene: '<rect x="1.5" y="2.5" width="5.5" height="5" rx="1.2"/><rect x="9" y="2.5" width="5.5" height="5" rx="1.2"/><rect x="1.5" y="10" width="13" height="3.5" rx="1.2"/>',
 };
 const icon = (kind) => `<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[kind] || ICON_PATHS.page}</svg>`;
@@ -233,6 +234,7 @@ function metaText(src) {
     const t = String(src.tool || "");
     return names[t] || (t ? t[0].toUpperCase() + t.slice(1) : "Visual");
   }
+  if (src.format === "buildup") return `Build-up · ${(src.built?.steps || []).length} steps · ${src.spec}`;
   if (src.format === "screen") {
     const n = (src.screens || []).reduce((a, s) => a + (s.steps || []).length, 0);
     return `Screen · ${wdn("meta.parts", n)} · ${src.spec}`;
@@ -270,6 +272,8 @@ async function copyText(text) {
 function hasSteps(v) {
   // a world is moved by the voice and by zooming, never by a step control: "Step 2 of 4" was a counter on it
   if (v.body.source?.format === "world") return false;
+  // a build-up has its own Back and Next under its code, which step it frame by frame
+  if (v.body.source?.format === "buildup") return false;
   const all = [v.body.scene, ...Object.values(v.body.scenes || {})].filter(Boolean);
   return all.some((sc) => (sc.steps || 0) > 1);
 }
@@ -889,6 +893,14 @@ function renderInline(v, seq) {
       if (!current()) return;
       if (window.DOMPurify) paintScene(v, box, src); else note(box, wd("note.scene"), retryLibs);
     });
+  } else if (src.format === "buildup") {
+    // Code rebuilt piece by piece (webcompanion's buildup.js draws a frame): the voice's points pick the frame, and the
+    // board's own Back, Next, tabs and dots move it by hand.
+    box.className = "visual buildup";
+    box.addEventListener("click", (e) => tapBuildup(v, box, e));
+    const draw = () => { if (!current()) return; paintBuildup(v, box, v.buildupKey, false); paintFrame(v, box); };
+    if (globalThis.Buildup) draw(); else buildupReady().then((B) => (B ? draw() : note(box, wd("note.buildup"), retryLibs)));
+    if (!window.hljs) libsReady().then(() => { if (window.hljs && globalThis.Buildup) draw(); });
   } else if (src.format === "screen") {
     // An annotated screenshot: one screen at a time, a balloon on the part being said (screenboard.js).
     const imageUrl = (path) => `${WC.api.BASE}mounts/${encodeURIComponent(src.mount)}/` +
@@ -1663,6 +1675,8 @@ if (!embedded) document.addEventListener("keydown", (e) => {
   if (!["ArrowLeft", "ArrowRight"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   const at = document.activeElement;
   if (at && at.closest("input, textarea, select, [contenteditable], .boards")) return;
+  const front = views.get(selectedName()), bu = front?.pane?.querySelector(".visual.buildup");
+  if (bu && stepBuildup(front, bu, e.key === "ArrowLeft" ? -1 : 1)) { e.preventDefault(); return; }  // a build-up steps first
   const btn = root.querySelector(e.key === "ArrowLeft" ? ".navbtn.prev" : ".navbtn.next");
   if (!btn || btn.disabled) return;
   e.preventDefault();
@@ -2039,6 +2053,12 @@ function paintFrame(v, box, animate = false) {
   const { scene, n } = on;
   paintAttention(v, box, scene, n, !!animate && v.applied === n - 1, attEnv(v));
   if (box.classList.contains("depthb")) { paintDepth(v, scene, n, animate); v.applied = n; stepText(v, scene, n); return; }
+  if (box.classList.contains("buildup")) {
+    const at = buildupAt(scene, n);
+    if (at) paintBuildup(v, box, at.key, !!animate && v.applied === n - 1, at.lines);
+    v.applied = n;
+    return;
+  }
   if (box.classList.contains("worldb")) { syncWorld(v, scene, n, !!animate && v.applied === n - 1); v.applied = n; stepText(v, scene, n); return; }
   if (v.applied !== n && selectedName() === v.body.name) closePop();   // a frame for another step: its popup is of the one before
   if (box.classList.contains("sandboxed")) {
@@ -2086,6 +2106,56 @@ function paintFrame(v, box, animate = false) {
   const back = v.pane.querySelector(".stepback"), next = v.pane.querySelector(".stepnext");
   if (back) back.disabled = n <= 0;
   if (next) next.disabled = n >= scene.rest;
+}
+
+// ---- A build-up board ------------------------------------------------------------------------
+// buildup.js is webcompanion's (the daemon serves it beside the stage's files), loaded when the first build-up is drawn.
+let buildupP = null;
+function buildupReady() {
+  buildupP ||= import("./buildup.js").then(() => globalThis.Buildup || null, () => { buildupP = null; return null; });
+  return buildupP;
+}
+// The frame a scene is on at n: the last point at a build-up part up to n. `part:2b` is the frame step:2b, `part:2b.14`
+// its line 14 (the lines of one frame pointed at together are lit as one range).
+function buildupAt(scene, n) {
+  for (let i = Math.min(n, scene.frames.length - 1); i >= 0; i--) {
+    const keys = (scene.frames[i].focus || []).filter((k) => k.startsWith("part:")).map((k) => k.slice(5));
+    if (!keys.length) continue;
+    const id = keys[0].split(".")[0];
+    const nums = keys.filter((k) => k.startsWith(id + ".")).map((k) => +k.slice(id.length + 1));
+    const key = id === "before" || id === "rest" ? id : "step:" + id;
+    return { key, lines: nums.length ? [Math.min(...nums), Math.max(...nums)] : null };
+  }
+  return null;
+}
+function paintBuildup(v, box, key, motion, lines = null) {
+  const B = globalThis.Buildup;
+  if (!B) return;
+  const built = v.body.source.built, list = B.frames(built);
+  if (!list.some((f) => f.key === key)) key = list[0]?.key;
+  const scroll = box.querySelector(".bu-code")?.scrollTop || 0, same = key === v.buildupKey;
+  box.innerHTML = B.html(built, key, { paint: highlightLines, motion: motion && !reduced(), lines, controls: true });
+  if (same) { const code = box.querySelector(".bu-code"); if (code) code.scrollTop = scroll; }
+  v.buildupKey = key;
+  pm("buildup.frame", { view: v.body.name, key, lines }, { answer: v.answer, n: v.frame });
+}
+// One frame on or back; false at either end, so the arrow keys go on to the next board.
+function stepBuildup(v, box, by) {
+  const B = globalThis.Buildup;
+  if (!B) return false;
+  const list = B.frames(v.body.source.built), at = list.findIndex((f) => f.key === v.buildupKey);
+  const to = Math.max(0, at) + by;
+  if (to < 0 || to >= list.length) return false;
+  paintBuildup(v, box, list[to].key, by > 0);
+  return true;
+}
+function tapBuildup(v, box, e) {
+  const go = e.target.closest("[data-bu-frame]"), by = e.target.closest("[data-bu-step]");
+  if (go) paintBuildup(v, box, go.dataset.buFrame, false);
+  else if (by && !by.disabled) stepBuildup(v, box, +by.dataset.buStep);
+  else return;
+  const again = box.querySelector(go ? `[data-bu-frame="${go.dataset.buFrame}"]` : `[data-bu-step="${by.dataset.buStep}"]`);
+  if (again && !again.disabled) again.focus();
 }
 
 // The part being said is exposed as the current one (aria-current), so a screen reader can find it; nothing is drawn for it.

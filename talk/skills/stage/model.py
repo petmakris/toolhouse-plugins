@@ -493,6 +493,8 @@ def parse_source(raw: str, cwd: Path, stdin_text: str | None = None) -> dict:
         return change_source(cwd, raw[len("change:"):])
     if raw.startswith("screen:"):
         return screen_source(cwd, raw[len("screen:"):])
+    if raw.startswith("buildup:"):
+        return buildup_source(cwd, raw[len("buildup:"):])
     if raw.startswith("depth:"):
         return depth_source(cwd, raw[len("depth:"):])
     if raw.startswith("world:"):
@@ -596,6 +598,50 @@ def screen_scene(source: dict, title: str) -> dict:
     m = screen_model(source)
     built, _ = scene.compile_scene(m, [[scene.Verb("focus", keys=[k])] for k in m.keys], title)
     return built
+
+
+def buildup_source(cwd: Path, raw: str) -> dict:
+    """A build-up (webcompanion's `buildup`) as a board: a spec, checked each time it is shown, or a built file. The
+    view holds the built file, which carries no repository path; buildup.js draws one frame of it at a time. A spec
+    with errors is refused with the checker's first error."""
+    from webcompanion import buildup  # the package's own checker, so the board and `webcompanion buildup` never disagree
+    rel = raw.strip()
+    if not rel:
+        raise SourceError("expected buildup:<path to a build-up spec or built file in the project>")
+    path = _inside(cwd, rel)
+    if not path.is_file():
+        raise SourceError(f"no such build-up in the project: {rel}")
+    try:
+        built = buildup.built_from(path)
+    except buildup.Stop as e:
+        raise SourceError(f"buildup:{rel}: {e}") from None
+    return {"type": "inline", "format": "buildup", "spec": path.relative_to(cwd.resolve()).as_posix(),
+            "title": built.get("title") or path.stem, "built": built}
+
+
+def buildup_frames(source: dict) -> list[dict]:
+    """A build-up's frames as buildup.js counts them: {id, step, tab, lines}. The id is the frame's key without
+    `step:` (before, 1, 1b, 2, rest), and `lines` the numbers its rows show, for a point at lines."""
+    built = source["built"]
+    out = [{"id": "before", "step": 0, "tab": 0, "lines": []}] if built.get("before") else []
+    for i, step in enumerate(built.get("steps") or [], 1):
+        for t, file in enumerate(step.get("files") or []):
+            out.append({"id": f"{i}{chr(97 + t) if t else ''}", "step": i, "tab": t,
+                        "lines": sorted({r[1] for r in file.get("lines") or [] if r[0] != "~" and r[1] is not None})})
+    if built.get("rest"):
+        out.append({"id": "rest", "step": len(built.get("steps") or []) + 1, "tab": 0, "lines": []})
+    return out
+
+
+def buildup_model(source: dict) -> scene.SceneModel:
+    """A build-up's scene model: one part per frame (`part:1`, `part:1b`, `part:rest`) and one per line a frame
+    shows (`part:1b.12`, inside its frame). The parts have no names, so a sentence never steps the board; only
+    [[point: step 3 B]] does. The stage draws the frame of the part being said."""
+    parts = []
+    for f in buildup_frames(source):
+        parts.append({"id": f["id"]})
+        parts += [{"id": f"{f['id']}.{n}", "parent": f["id"]} for n in f["lines"]]
+    return scene.parts_model(parts)
 
 
 def depth_source(cwd: Path, raw: str) -> dict:

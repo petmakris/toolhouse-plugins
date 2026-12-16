@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["webcompanion>=1.16.1"]
+# dependencies = ["webcompanion>=1.17.0"]
 # ///
 """The stage: named live views on one webcompanion page per project.
 
@@ -11,6 +11,7 @@
 <source>: a project file (path[#fragment]), http(s)://..., session:<kind>/<slug>,
 code:<path>:<a>-<b>[ highlight x[-y]], change:<path>[ since <rev>] (what changed, read from git),
 screen:<spotlight.json> (a screen explained part by part),
+buildup:<spec or built file> (code rebuilt piece by piece, the cause before each piece),
 depth:<manifest.json> (a canvas manifest with a `depth` key, read by zooming),
 world:<world.json> (a world of entities the voice moves through: morph, open, grow, fly),
 or table:- / sequence:- / flowchart:- / map:- / bars:- / graph:- / diagram:- with the body on stdin. The stage draws no
