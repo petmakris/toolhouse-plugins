@@ -55,7 +55,7 @@ Errors:
 - A file with a tab and no entry in `places`.
 - Over 5 tabs in a step. Over 25 lit lines in a tab. Over 30 words in `why` or in `then`. A label or a place over 8 words.
 
-Warnings: over 12 steps, over 3 tabs, over 20 lit lines in a step, over 22 words in `why` or `then`, more than half of the changed lines shown in a change of over 100 lines, a `why` that opens with "This adds", "Now we", "Then we", "Update" or "First I", and a lit line that uses a name a later step makes when `then` does not name it.
+Warnings: over 12 steps, over 3 tabs, over 20 lit lines in a step, a tab that draws over 22 rows with its folds (a slide holds no more), over 22 words in `why` or `then`, more than half of the changed lines shown in a change of over 100 lines, a `why` that opens with "This adds", "Now we", "Then we", "Update" or "First I", and a lit line that uses a name a later step makes when `then` does not name it.
 
 It prints errors, then warnings, then one line:
 
