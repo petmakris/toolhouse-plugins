@@ -53,9 +53,10 @@ Errors:
 - `same` with no member of the group in the step's `take`.
 - "step 7" in a sentence when there is no step 7.
 - A file with a tab and no entry in `places`.
+- A step's `name` over 40 characters.
 - Over 5 tabs in a step. Over 25 lit lines in a tab. Over 30 words in `why` or in `then`. A label or a place over 8 words.
 
-Warnings: over 12 steps, over 3 tabs, over 20 lit lines in a step, a tab that draws over 22 rows with its folds (a slide holds no more), over 22 words in `why` or `then`, more than half of the changed lines shown in a change of over 100 lines, a `why` that opens with "This adds", "Now we", "Then we", "Update" or "First I", and a lit line that uses a name a later step makes when `then` does not name it.
+Warnings: a step with no `name`, an editor section over 1,500,000 bytes (it names the largest file), over 12 steps, over 3 tabs, over 20 lit lines in a step, a tab that draws over 22 rows with its folds (a slide holds no more), over 22 words in `why` or `then`, more than half of the changed lines shown in a change of over 100 lines, a `why` that opens with "This adds", "Now we", "Then we", "Update" or "First I", and a lit line that uses a name a later step makes when `then` does not name it.
 
 It prints errors, then warnings, then one line:
 
@@ -87,6 +88,7 @@ The check proves that no changed line is missing, doubled or invented. It does n
       "show": [{"take": ["3"]}]
     },
     {
+      "name": "Where the limit comes from",
       "why": "The service has nothing called `limits` yet.",
       "then": "It is given a `LimitPolicy`, which knows each client's limit.",
       "from": "code",
@@ -113,6 +115,7 @@ The check proves that no changed line is missing, doubled or invented. It does n
 | `fold` | Lines that belong to this step and stay hidden, each with a label of at most 8 words. |
 | `look` | Unchanged lines, by their number in the final file, that stay visible. |
 | `same` | Groups whose other members belong to this step. One member stands in this step's `take`. |
+| `name` | Optional. What the step does, at most 40 characters, such as "Where the limit comes from". The editor's bar shows it beside the step numbers; without it the bar says "Step 2". |
 | `from` | Where the cause comes from, required: `code`, `inferred` (the sentence says "probably"), or `{"quote", "at"}` with `at` one of `message`, `request`, `base:<path>` or `head:<path>`. A quote is found across line breaks and comment marks. |
 | `rest` | One sentence for the remainder. The command fills the list. |
 
@@ -137,7 +140,13 @@ For code that is not written yet, the finished files go into a folder, such as `
     "same": [{"change": "household → group", "files": [{"path": "…", "lines": 4}]}]
   }],
   "rest": {"say": "…", "files": [{"path": "CHANGELOG.md", "class": "changelog", "lines": 3}]},
-  "counts": {"shown": 130, "folded": 138, "same": 0, "rest": 22, "files": 10}
+  "counts": {"shown": 130, "folded": 138, "same": 0, "rest": 22, "files": 10},
+  "editor": {
+    "files": [{"path": "src/orders/OrderService.java", "place": "orders · …", "new": false, "gone": false, "before": ["line", "line"]}],
+    "steps": [{"name": "The call", "moves": [{"file": 0, "at": 20, "take": 0, "put": ["        limits.check(order);"]}]}],
+    "rest": [{"file": 0, "at": 3, "take": 1, "put": ["line"]}],
+    "names": [{"name": "LimitPolicy", "step": 2}]
+  }
 }
 ```
 
@@ -153,6 +162,20 @@ A row is `[kind, number, text, note]`:
 
 Numbers are those of the final file, or of the old file for a deleted line, so they match the editor. Every jump in the numbers has a fold row. `before` is the first tab as it stood before the change, or null when that file is new.
 
+### The editor section
+
+`editor` holds the whole files and the moves that rebuild the change in them. The rows above stay for the slides and the text.
+
+| Key | Meaning |
+|---|---|
+| `files` | Each file that a step shows, in the order the steps first show it: its path, its place, `new`, `gone` (the change removes it) and `before`, its lines as they were (empty for a new file). A file that only `rest` or a `same` group touches is not here. |
+| `steps` | One entry for each step: its `name` when the spec gives one, and its `moves`. |
+| A move | `{file, at, take, put}`: in file `file` as it is now, at line `at` (from 1), take away `take` lines and put the lines `put` there. An insert has `take` 0, a deletion an empty `put`, an edit both. Inside a step the moves follow the step's tabs, then the lines of each file from the top. |
+| `rest` | The moves of the lines that no step shows. |
+| `names` | A name that a step makes and another step uses: the name and the step that makes it. |
+
+The files after step k are `before` with the moves of steps 1 to k applied in order. After the last step and `rest`, each file equals the new file, line for line. A fold has no effect here: every line of a step comes in. Over 1,500,000 bytes as JSON, `build` leaves `editor` out, and a place draws the rows. A built file without `editor`, as every built file before 1.18.0, is drawn as before.
+
 ## The renderer
 
 `webcompanion/shared/static/buildup.js` and `buildup.css` draw a built file in every place. `buildup.js` is a classic script with no dependency and no DOM access. It sets `globalThis.Buildup`, so a browser, a module and node all load it. Python reaches both files with `webcompanion.shared.read_static("buildup.js")`, and the daemon serves them beside any session's own files.
@@ -166,3 +189,52 @@ Numbers are those of the final file, or of the old file for a deleted line, so t
 | `Buildup.keyOf(built, step, tab)` | The key of step 3, tab B (`step:3b`), or null. |
 
 A frame shows the title with a dot for each step and "Step 3 of 6", the cause and its `then` line, the tabs A, B, C with the file's name, its place, "change 2 of 3 here" and its counts, the code, and on the last frame the end line. The first frame, `before`, shows the first file as it was, with nothing lit. `rest` lists the files at the end with their class and line count. `buildup.css` reads the stage's colour tokens (`--panel`, `--ink`, `--code-bg`, `--add-bg`, ...) and falls back to their light values.
+
+## The editor
+
+`webcompanion/shared/static/buildup-editor.js` and `buildup-editor.css` play the `editor` section: the whole file as it was, and the change typed into it step by step. `buildup-editor.js` is a classic script with no dependency; it sets `globalThis.BuildupEditor`, and only `mount` touches the page.
+
+```js
+const ed = BuildupEditor.mount(box, built, {
+  paint: (lines, lang) => [...html],   // one HTML string a line, as for buildup.js; without it the text is escaped
+  words: (key, vars) => "text",        // every word the editor shows; BuildupEditor.words() is the English table
+  reduced: () => false,                // true: no motion
+  on: (event) => {},                   // {step, steps, phase, say} on every change of phase
+  end: element,                        // stands at the right end of the tab row
+});
+```
+
+`mount` returns null for a built file without `editor`. The box gets three rows: the tabs (41 px), the code, and the bar (90 px).
+
+| Part | What it shows |
+|---|---|
+| Tabs | A tab for each file the story has touched, with its place and its count of new lines, or "removed". |
+| Code | 20 px a line. Only the rows in view and 40 on each side are in the page. Lines of the step on screen are green with a +, lines of earlier steps have a soft tint and "step 1" in the margin. A name used before the step that makes it has a red wavy underline, "not defined yet: step 2"; when that step ends it turns into a short green underline and goes. |
+| Minimap | 76 px at the right edge: the whole file, the changed lines in colour, the view. A press goes there. |
+| Reason card | A dark card over the last lines of the code, 18 px above the bar, at most 560 px wide: "Step 2 of 5 · the file", `why`, `then`, and the hint to continue. The code under it does not move. |
+| Bar | The step numbers, the step's name and the one-line reason; then ‹, the main button, ›, ↺, what comes next, "Stop at" (each reason or every move) and the speed (1× or ½×). A press on the one-line reason opens the card again; Escape closes it. After the last step it shows the end line. The box's `--bue-room` length keeps the bar's right end free. |
+
+A step plays so: the reason waits on the card; after Continue the view travels to each move's place, the place pulses, and the lines come in one by one. An edit inside a line is typed between its common start and end. A deletion is tinted red for 400 ms, then its gap closes. A scroll, the minimap or a tab during the typing pauses it. ½× doubles every time.
+
+| Call | Does |
+|---|---|
+| `ed.do(action, n)` | `main`, `next`, `back`, `replay`, `step` (with n), `pause`: the same as a press. False when it does nothing in this phase. |
+| `ed.show(step, [a, b], path)` | The board with `step` in, lines a to b of the file lit. |
+| `ed.word(step, at, len)` | Lights the word at that place in the reason's text (`why`, a space, `then`). |
+| `ed.keys({space, arrows})` | Whether the editor takes Space and ← → itself. Both are on at first. Keys in a field with text, and Space on a focused button, are left alone. |
+| `ed.state()`, `ed.destroy()` | The phase, the step and the file on screen; and the end of all motion and listeners. |
+| `BuildupEditor.after(editor, k)` | The files after step k; past the last step also `rest`. Node runs it too. |
+| `BuildupEditor.reduce(state, action, n)` | The controller, below. |
+
+The controller has one phase at a time. A press, a key and a call of `do` all go through `reduce`; no phase moves on by itself except `code`, which ends in `done`.
+
+| Phase | On screen | The main button | `main` leads to |
+|---|---|---|---|
+| `before` | The files as they were | Play step 1 | `reason` of step 1 |
+| `reason` | The reason card | Continue | `code` |
+| `code` | Lines come in | Pause | `paused` |
+| `held` | "Every move" waits | The next move, such as "Add 22 lines" | `code`, which plays that move |
+| `paused` | The code as far as it came | Resume | `code`, back at the place |
+| `done` | The step is in | Play step 3, or Play again | the next `reason`, or step 1's |
+
+`next` puts the rest of the step in at once and opens the next reason. `back` takes the step on screen out. `replay` plays the step again from its reason. `step` plays from that step.
