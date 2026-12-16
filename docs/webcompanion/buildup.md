@@ -33,7 +33,7 @@ How a diff is cut:
 - A moved, binary or mode-only file is one piece with no lines. It must be placed too.
 - Numbers run from 1 in diff order.
 
-Classes: code, test, config, migration, docs, changelog, version, lock, generated. A class decides only what may go to `rest`.
+Classes: code, test, config, migration, translation, docs, changelog, version, lock, generated. A translation is a text file under a folder such as `locales/` or `i18n/`; a file under `docs/` is a document. A class decides only what may go to `rest`.
 
 ### `check`
 
@@ -42,7 +42,7 @@ Every changed line of the diff is a key: file, side and number. `take`, `fold`, 
 The command places some lines itself:
 
 - Blank lines and imports fold into the first step that shows their file. When no step shows it, they go to `rest`.
-- With `rest` in the spec, every other unplaced piece of class docs, changelog, version, lock or generated goes there. So does an edit of only whitespace, except in files where indentation has meaning (Python, YAML, Makefile).
+- With `rest` in the spec, every other unplaced piece of class docs, translation, changelog, version, lock or generated goes there. So does an edit of only whitespace, except in files where indentation has meaning (Python, YAML, Makefile). A step then shows the text of one language, and the other languages are listed at the end.
 
 Errors:
 
