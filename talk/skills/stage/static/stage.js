@@ -898,9 +898,14 @@ function renderInline(v, seq) {
     // board's own Back, Next, tabs and dots move it by hand.
     box.className = "visual buildup";
     box.addEventListener("click", (e) => tapBuildup(v, box, e));
-    const draw = () => { if (!current()) return; paintBuildup(v, box, v.buildupKey, false); paintFrame(v, box); };
-    if (globalThis.Buildup) draw(); else buildupReady().then((B) => (B ? draw() : note(box, wd("note.buildup"), retryLibs)));
-    if (!window.hljs) libsReady().then(() => { if (window.hljs && globalThis.Buildup) draw(); });
+    // drawn into the box at once when buildup.js is loaded (the box is not in the page yet), else when it arrives
+    const draw = (now) => {
+      if (!now && !current()) return;
+      paintBuildup(v, box, v.buildupKey, false);
+      if (now) requestAnimationFrame(() => { if (current()) paintFrame(v, box); }); else paintFrame(v, box);
+    };
+    if (globalThis.Buildup) draw(true); else buildupReady().then((B) => (B ? draw(false) : note(box, wd("note.buildup"), retryLibs)));
+    if (!window.hljs) libsReady().then(() => { if (window.hljs && globalThis.Buildup) draw(false); });
   } else if (src.format === "screen") {
     // An annotated screenshot: one screen at a time, a balloon on the part being said (screenboard.js).
     const imageUrl = (path) => `${WC.api.BASE}mounts/${encodeURIComponent(src.mount)}/` +
