@@ -85,7 +85,7 @@ stays a `pre.code`.
 ```
 
 ```bash
-WC="uv run -q --no-project --with webcompanion>=1.17.0 webcompanion"
+WC="uv run -q --no-project --with webcompanion>=1.18.0 webcompanion"
 $WC buildup check limit.json && $WC buildup build limit.json -o limit.built.json
 "$SLIDES/bin/deck-buildup" talk.html
 ```

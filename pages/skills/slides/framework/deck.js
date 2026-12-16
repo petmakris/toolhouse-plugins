@@ -223,8 +223,10 @@
     for (let s = 0; s <= N; s++) {
       sl.classList.add('scrubbing');
       applyFragsAt(p.k, s);
-      // a deck rule can out-rank .scrubbing with its own !important transition: end any that started
-      sl.getAnimations({ subtree: true }).forEach(a => { if (a.transitionProperty) a.finish(); });
+      // a deck rule can out-rank .scrubbing with its own !important transition: end any that started.
+      // A CSS animation a step starts (a build-up's added lines grow in) is ended too, so each state
+      // is read finished, never at its first frame.
+      sl.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch (err) { /* an endless one */ } });
       vals.push(els.map(e => { const cs = getComputedStyle(e); return SR_PROPS.map(q => cs.getPropertyValue(q)); }));
       sl.classList.remove('scrubbing');
       // the deck's own transition timing for reaching state s keeps its staggers inside the step
@@ -256,6 +258,15 @@
       for (let k = 0; k < N; k++) {
         if (same(vals[k][j], vals[k + 1][j], qs)) continue;
         const [w0, w1] = srWindow(N, k), t = tim[k + 1][j], T = span[k];
+        // a part with no transition changes at once in present mode, so it changes at one point here
+        // too: where the step counts as shown (the end of its window, where scrolling stops). Frames
+        // stacked in one place (a build-up's steps) never show through each other while the reader scrolls
+        if (!t) {
+          const at = Math.max(last, w1 - 0.001);
+          kf.push(frame(k, at), frame(k + 1, at + 0.0005));
+          last = at + 0.0005;
+          continue;
+        }
         let a = t && T ? w0 + (w1 - w0) * t[0] / T : w0, b = t && T ? w0 + (w1 - w0) * t[1] / T : w1;
         a = Math.max(a, last); b = Math.min(1, Math.max(b, a + 0.001));
         kf.push(frame(k, a, 'ease-in-out'), frame(k + 1, b));

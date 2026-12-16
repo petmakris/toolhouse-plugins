@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.9"
-# dependencies = ["webcompanion>=1.17.0"]
+# dependencies = ["webcompanion>=1.18.0"]
 # ///
 """Show a build-up in a deck: one reveal per frame, drawn as on the stage.
 
@@ -57,6 +57,8 @@ WHY_CHARS, THEN_CHARS = 90, 115
 DECK_CSS = """
 .slide>.buildup{position:absolute;inset:16px;display:grid;z-index:1}
 .buildup>.bu-frame{grid-area:1/1;min-height:0;display:flex;flex-direction:column}
+/* a step replaces the frame before it at once: a fade would show two code frames through each other */
+.buildup>.bu-frame.frag{transition:none!important}
 .buildup .bu-board{flex:1;min-height:0;--bu-panel:var(--paper,#fff);--bu-ink:var(--ink);--bu-muted:var(--mute);
   --bu-line:var(--rule);--bu-alt:var(--panel);--bu-acc:var(--accent);--bu-on-acc:#fff;
   --bu-good:color-mix(in srgb,var(--positive) 55%,var(--ink));--bu-bad:var(--wrong);
