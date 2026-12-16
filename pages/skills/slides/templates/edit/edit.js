@@ -62,6 +62,7 @@
   window.addEventListener('message', e => {
     if (e.source !== f.contentWindow || !e.data || typeof e.data.type !== 'string') return;
     for (const w of waiting.slice()) if (w.type === e.data.type && w.ok(e.data)) { waiting.splice(waiting.indexOf(w), 1); w.done(e.data); }
+    if (e.data.type === 'deck:at') stand(e.data.slide, e.data.step);
   });
   function expect(type, ok, ms) {
     return new Promise((done, fail) => {
@@ -190,6 +191,26 @@
     try { await toStep(steps[n].slide, steps[n].k); cur = n; mark(); } catch (err) { say(err.message, 'bad'); }
     busy = false;
   }
+  // The address holds the step on screen (#slide-5-step-3), whoever moved the deck, so a refresh or a copied link opens there.
+  let placed = false;   // not before the list is built and the address has been read
+  function place() {
+    const m = /^#slide-(\d+)(?:-step-(\d+))?$/.exec(location.hash);
+    if (!m) return -1;
+    const n = steps.findIndex(x => x.slide === +m[1] && x.k === +(m[2] || 0));
+    return n >= 0 ? n : steps.findIndex(x => x.slide === +m[1]);   // a step the slide no longer has: the slide's start
+  }
+  function stand(slide, k) {
+    const n = placed ? steps.findIndex(x => x.slide === slide && x.k === k) : -1;
+    if (n < 0) return;
+    cur = n; mark();
+    history.replaceState(history.state, '', '#slide-' + slide + (k ? '-step-' + k : ''));
+  }
+  async function start() {
+    const n = place();
+    placed = true;
+    if (n > 0) await go(n);
+  }
+  window.addEventListener('hashchange', () => { const n = place(); if (n >= 0 && n !== cur) go(n); });
   document.getElementById('next').onclick = () => go(cur + 1);
   document.getElementById('prev').onclick = () => go(cur - 1);
   document.addEventListener('keydown', e => {
@@ -202,5 +223,5 @@
     document.getElementById('t').textContent = r.body.deck.replace(/\.html$/, '');
     document.title = r.body.deck.replace(/\.html$/, '') + ' · edit';
     return load(1).then(info).then(i => { INFO = i; }, () => {});
-  }).then(build).catch(err => say('The editor could not start: ' + err.message, 'bad'));
+  }).then(build).then(start).catch(err => say('The editor could not start: ' + err.message, 'bad'));
 })();

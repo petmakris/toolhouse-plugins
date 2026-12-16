@@ -206,7 +206,8 @@ edit into `<deck folder>/edits.json` (key to html) and into the deck, then rebui
 event. The user's words are theirs: never reword them, only report a layout problem they cause.
 `open` gives every text its `data-edit` key. **A generated deck runs `bin/deck-edit mark DECK.html` right after its build**,
 before the theme's adapt step: it sets the same keys on every build and writes the words of `edits.json` back, and names
-the edits whose source words have changed since. `bin/deck-edit keys DECK.html` lists the keys: `<slide id>.title`,
+the edits whose source words have changed since. The address holds the step on screen (`#slide-5-step-3`), here and on the
+step-through page, so a refresh stays there and a link can point at one step. `bin/deck-edit keys DECK.html` lists the keys: `<slide id>.title`,
 `<slide id>.say.<step>`, `<slide id>.txt.<hash>` for the rest.
 
 **Captions and narration.** A deck can carry, for each step, the words said there: a caption, `class="say say0"`
