@@ -56,3 +56,36 @@ map already shows, a table.
   <img src="data:image/png;base64,…" style="width:1000px;display:block">
   <div style="position:absolute;left:748px;top:27px;width:210px;height:38px;border:3px solid var(--wrong);border-radius:8px"></div></div>
 ```
+
+## R2 · Build-up
+
+**For** any slide that would show code: a change, a feature's code or a proposed solution. One short quoted block
+stays a `pre.code`.
+
+**Shape**
+
+1. **One spec, the real diff.** Cut the change with `webcompanion buildup pieces BASE..HEAD`, write the spec, and run
+   `webcompanion buildup check` until it passes: every changed line stands in exactly one step. A proposal is cut
+   from its folder with `pieces --proposed DIR`.
+2. **Cause, then code.** Each step opens with why the piece is needed, in the room's words. The `then` line says what
+   the piece is. Tests come right after the behaviour they prove.
+3. **Signature level.** Fold bodies that the story does not need. A fold keeps a label of at most 8 words.
+4. **Slides of the build-up.** `webcompanion buildup build` writes the built file beside the deck. Each slide shows a
+   run of steps (`data-steps`), about four, so no frame scrolls. `bin/deck-buildup` refuses a frame that does not fit.
+5. **Nothing else on the slide.** The board carries the title, the step count, the sentences and the end line.
+6. **Reveals:** one keypress per frame, written by `bin/deck-buildup`.
+
+**Never** on this slide: a whole file's diff, code typed into the slide by hand, a legend, a second reveal order.
+
+**Worked example:** the shop's daily limit for each client, in two slides of a deck.
+
+```html
+<section class="slide" id="limit-1"><div class="buildup" data-spec="limit.built.json" data-steps="1-3"></div></section>
+<section class="slide" id="limit-2"><div class="buildup" data-spec="limit.built.json" data-steps="4-6"></div></section>
+```
+
+```bash
+WC="uv run -q --no-project --with webcompanion>=1.17.0 webcompanion"
+$WC buildup check limit.json && $WC buildup build limit.json -o limit.built.json
+"$SLIDES/bin/deck-buildup" talk.html
+```

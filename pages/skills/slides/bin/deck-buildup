@@ -1,0 +1,346 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["webcompanion>=1.17.0"]
+# ///
+"""Show a build-up in a deck: one reveal per frame, drawn as on the stage.
+
+    deck-buildup DECK.html            fill every build-up box, in place
+    deck-buildup DECK.html --check    exit 1 if a box is empty or older than its built file
+
+A build-up box is an empty div on a slide of its own, naming a built file (`webcompanion buildup build SPEC`) beside
+the deck, and optionally the steps this slide shows:
+
+    <section class="slide"><div class="buildup" data-spec="limit.built.json" data-steps="1-4"></div></section>
+
+Each frame of the build-up (the file as it was, then each step and each of its tabs, then the rest of the change) is
+written into the box as plain HTML. The first frame shows when the slide does; every later one is a reveal
+(`.frag` with `data-frag` and `data-out`), so one keypress is one frame. The last frame has no `data-out`, so the
+scrolling view and the PDF show the end state. Add `dark` to the box's class for a dark board.
+
+The frames are drawn by webcompanion's buildup.js, the renderer the stage uses, and coloured by Shiki through
+deck-code's highlighter. Its look, buildup.css, goes into the deck between `<!-- buildup:css -->` markers. A frame
+taller than the slide is refused with its step named: fold more in the spec, or show fewer steps on the slide.
+Run it again after the built file changes. Needs node on PATH.
+"""
+import argparse
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent
+HIGHLIGHT = SKILL / "framework" / "code.mjs"
+DECK_CODE = SKILL / "bin" / "deck-code"
+BOX = re.compile(r'<div\b[^>]*\bclass="(?:[^"]*\s)?buildup(?:\s[^"]*)?"[^>]*>')
+DIV = re.compile(r"<div\b|</div>")
+COMMENT = re.compile(r"<!--.*?-->", re.S)
+CSS = re.compile(r"<!-- buildup:css -->.*?<!-- /buildup:css -->", re.S)
+SHEBANG = {"python": "python", "node": "javascript", "bash": "bash", "sh": "bash", "zsh": "bash"}
+NAMED = {"dockerfile": "dockerfile", "makefile": "makefile"}
+
+# How a slide fits a frame, in px at 1280 x 720 (buildup.css with the deck's sizes below), measured in Chromium with
+# the default theme. The box stands 16 px inside the slide. A line of the cause holds about 90 characters, a line of
+# `then` about 115.
+HEIGHT = 720 - 2 * 16
+PART = {"board": 2, "head": 46, "why": 22, "why_line": 26.6, "then_line": 21, "then": 4, "tabs": 62, "code": 22,
+        "row": 19.5, "same": 30, "foot": 51, "rest": 8, "rest_row": 34.2}
+WHY_CHARS, THEN_CHARS = 90, 115
+
+# The deck's own look for the board: the theme's tokens instead of the stage's, a dark board with .dark, Shiki's
+# colours (--cl on paper, --cd on dark), and the lines that come in growing on a step forward while presenting.
+DECK_CSS = """
+.slide>.buildup{position:absolute;inset:16px;display:grid;z-index:1}
+.buildup>.bu-frame{grid-area:1/1;min-height:0;display:flex;flex-direction:column}
+.buildup .bu-board{flex:1;min-height:0;--bu-panel:var(--paper,#fff);--bu-ink:var(--ink);--bu-muted:var(--mute);
+  --bu-line:var(--rule);--bu-alt:var(--panel);--bu-acc:var(--accent);--bu-on-acc:#fff;
+  --bu-good:color-mix(in srgb,var(--positive) 55%,var(--ink));--bu-bad:var(--wrong);
+  --bu-add:color-mix(in srgb,var(--positive) 20%,var(--paper,#fff));--bu-del:color-mix(in srgb,var(--wrong) 13%,var(--paper,#fff));
+  --bu-code:color-mix(in srgb,var(--panel) 45%,var(--paper,#fff));--bu-code-ink:var(--ink);--bu-faint:var(--faint);
+  --bu-code-line:var(--rule);--bu-sans:var(--body);--bu-mono:var(--mono)}
+.buildup .bu-board button{cursor:default;pointer-events:none}
+.buildup .bu-nm,.buildup .bu-pl{line-height:1.4}
+.buildup .bu-why{padding:18px 24px 4px;font-size:19px;line-height:1.4}
+.buildup .bu-then{font-size:14px;line-height:1.5;margin-top:4px}
+.buildup .bu-code{font-size:13px;line-height:1.5}
+.buildup .bu-foot{margin-top:auto}
+.buildup .bu-tx span[style]{color:var(--cl)}
+.buildup.dark .bu-board,:root[data-theme="dark"] .buildup .bu-board{--bu-panel:var(--dark);--bu-ink:var(--on-dark);
+  --bu-muted:var(--on-dark-mute);--bu-line:var(--dark-rule);--bu-alt:var(--dark-ghost);--bu-code:var(--dark-raised);
+  --bu-code-ink:var(--on-dark);--bu-faint:var(--on-dark-mute);--bu-code-line:var(--dark-rule);--bu-good:var(--positive);
+  --bu-add:color-mix(in srgb,var(--positive) 22%,var(--dark-raised));--bu-del:color-mix(in srgb,var(--wrong) 34%,var(--dark-raised))}
+.buildup.dark .bu-tx span[style],:root[data-theme="dark"] .buildup .bu-tx span[style]{color:var(--cd)}
+body.present .buildup .frag-current .bu-add{animation:bu-grow .55s ease-out both}
+body.present .buildup .frag-current .bu-del .bu-tx{animation:bu-leave 1.1s ease-in 1.4s both}
+@media (prefers-reduced-motion:reduce){body.present .buildup .frag-current .bu-add,
+  body.present .buildup .frag-current .bu-del .bu-tx{animation:none}}
+"""
+
+# buildup.js under node: every frame's HTML, painted with the lines deck-code's highlighter coloured
+RENDER = r"""
+const fs = require("fs");
+const { js, built, painted } = JSON.parse(fs.readFileSync(0, "utf8"));
+new Function(js)();
+const B = globalThis.Buildup;
+const out = B.frames(built).map((f) => ({ ...f, html: B.html(built, f.key, { paint: () => painted[f.key] || null }) }));
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+class BuildupError(Exception):
+    pass
+
+
+def load_deck_code():
+    loader = importlib.machinery.SourceFileLoader("deck_code", str(DECK_CODE))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("deck_code", loader))
+    loader.exec_module(module)
+    return module
+
+
+def attr(tag, name):
+    m = re.search(rf'\b{name}="([^"]*)"', tag)
+    return m.group(1).strip() if m else ""
+
+
+def boxes(page):
+    """Each build-up box: (start, end of its opening tag, end of the box, the opening tag)."""
+    hidden = [m.span() for m in COMMENT.finditer(page)]
+    found = []
+    for m in BOX.finditer(page):
+        if any(a <= m.start() < b for a, b in hidden):
+            continue
+        depth = 1
+        for d in DIV.finditer(page, m.end()):
+            depth += 1 if d.group(0) == "<div" else -1
+            if not depth:
+                found.append((m.start(), m.end(), d.end(), m.group(0)))
+                break
+        else:
+            raise BuildupError(f"the build-up box at character {m.start()} has no closing </div>")
+    return found
+
+
+def frames_of(built):
+    """The frames, as buildup.js counts them: before, step:1, step:1b, ..., rest."""
+    out = [("before", 0, None)] if built.get("before") else []
+    for i, step in enumerate(built["steps"], 1):
+        for t, _ in enumerate(step["files"]):
+            out.append((f"step:{i}{chr(97 + t) if t else ''}", i, t))
+    if built.get("rest"):
+        out.append(("rest", len(built["steps"]) + 1, None))
+    return out
+
+
+def rows_of(built, key, step, tab):
+    if key == "before":
+        return built["before"]
+    if key == "rest":
+        return []
+    return built["steps"][step - 1]["files"][tab]["lines"]
+
+
+def path_of(built, key, step, tab):
+    first = built["steps"][0]["files"][0]["path"]
+    return first if key == "before" else built["steps"][step - 1]["files"][tab]["path"] if key != "rest" else ""
+
+
+def lang_of(path, built, known):
+    """Shiki's name for a file's language: by its name, else by the first line of a script with no extension."""
+    name = path.rsplit("/", 1)[-1].lower()
+    if name in NAMED:
+        return NAMED[name]
+    ext = name.rsplit(".", 1)[-1] if "." in name else ""
+    if ext:
+        return ext if ext in known else None
+    rows = (built.get("before") or []) + [r for s in built["steps"] for f in s["files"] if f["path"] == path for r in f["lines"]]
+    first = next((r[2] for r in rows if r[1] == 1 and r[0] in "+= " and str(r[2]).startswith("#!")), "")
+    word = re.search(r"\b(python|node|bash|zsh|sh)\d*\b", first)
+    return SHEBANG[word.group(1)] if word else None
+
+
+def which_steps(spec, total, where):
+    if not spec:
+        return 1, total
+    m = re.fullmatch(r"(\d+)(?:-(\d+))?", spec)
+    lo, hi = (int(m.group(1)), int(m.group(2) or m.group(1))) if m else (0, 0)
+    if not 1 <= lo <= hi <= total:
+        raise BuildupError(f'{where}: data-steps="{spec}" is not a range of its {total} steps')
+    return lo, hi
+
+
+def lines_for(text, chars):
+    return max(1, -(-len(text or "") // chars))
+
+
+def height(built, key, step, tab, last):
+    """About how tall a frame stands, and how many code rows it has."""
+    h = PART["board"] + PART["head"] + (PART["foot"] if last else 0)
+    if key == "rest":
+        rest = built["rest"]
+        return h + PART["why"] + lines_for(rest.get("say"), WHY_CHARS) * PART["why_line"] + PART["rest"] + \
+            len(rest.get("files", [])) * PART["rest_row"], 0
+    rows = len(rows_of(built, key, step, tab))
+    if key != "before":
+        s = built["steps"][step - 1]
+        h += PART["why"] + lines_for(s.get("why"), WHY_CHARS) * PART["why_line"]
+        if s.get("then"):
+            h += PART["then"] + lines_for(s["then"], THEN_CHARS) * PART["then_line"]
+        h += PART["same"] * len(s.get("same") or [])
+    return h + PART["tabs"] + PART["code"] + rows * PART["row"], rows
+
+
+def label(key):
+    if key in ("before", "rest"):
+        return "the frame before the change" if key == "before" else "the rest of the change"
+    m = re.fullmatch(r"step:(\d+)([a-z]?)", key)
+    return f"step {m.group(1)} {(m.group(2) or 'a').upper()}"
+
+
+def paint_all(jobs, deck_code):
+    """Shiki's colours for every tab, through deck-code's highlighter: {frame key: [HTML of each line]}."""
+    blocks = [j for j in jobs if j["lang"]]
+    if not blocks:
+        return {}
+    ran = subprocess.run(["node", str(HIGHLIGHT)], input=json.dumps([{"lang": j["lang"], "text": j["text"]} for j in blocks]),
+                         capture_output=True, text=True)
+    if ran.returncode:
+        raise BuildupError(f"the highlighter failed: {ran.stderr.strip()}")
+    out = {}
+    for job, lines in zip(blocks, json.loads(ran.stdout)):
+        if len(lines) == job["count"]:
+            out[job["key"]] = ["".join(deck_code.token(*t) for t in line) for line in lines]
+    return out
+
+
+def render(built, painted, js):
+    ran = subprocess.run(["node", "-e", RENDER], input=json.dumps({"js": js, "built": built, "painted": painted}),
+                         capture_output=True, text=True)
+    if ran.returncode:
+        raise BuildupError(f"buildup.js failed: {ran.stderr.strip()}")
+    return json.loads(ran.stdout)
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def read_built(deck, tag, where):
+    name = attr(tag, "data-spec")
+    if not name:
+        raise BuildupError(f"{where}: no data-spec")
+    path = (deck.parent / name).resolve()
+    try:
+        text = path.read_text(encoding="utf-8")
+        built = json.loads(text)
+    except (OSError, ValueError) as err:
+        raise BuildupError(f"{where}: {name}: {err}") from None
+    steps = built.get("steps") if isinstance(built, dict) else None
+    if not steps or not all(isinstance(s, dict) and "files" in s for s in steps):
+        raise BuildupError(f"{where}: {name} is not a built file; run webcompanion buildup build {name}")
+    return built, text
+
+
+def fill(page, deck, statics=None):
+    """The page with every build-up box filled, and how many there are."""
+    found = boxes(page)
+    if not found:
+        return page, 0
+    if shutil.which("node") is None:
+        raise BuildupError("node is not on PATH, and it draws the frames")
+    if statics is None:
+        from webcompanion.shared import read_static
+        statics = {"js": read_static("buildup.js"), "css": read_static("buildup.css")}
+    deck_code = load_deck_code()
+    known = set(json.loads(deck_code.LANGS.read_text())["languages"])
+    out, at = [], 0
+    for n, (start, open_end, end, tag) in enumerate(found, 1):
+        where = f"build-up box {n}"
+        built, text = read_built(deck, tag, where)
+        total = len(built["steps"])
+        lo, hi = which_steps(attr(tag, "data-steps"), total, where)
+        keys = [f for f in frames_of(built) if lo <= f[1] <= hi or (f[0] == "before" and lo == 1) or (f[0] == "rest" and hi == total)]
+        last_key = frames_of(built)[-1][0]
+        too_tall = []
+        for key, step, tab in keys:
+            h, rows = height(built, key, step, tab, key == last_key)
+            if h > HEIGHT:
+                spare = int((HEIGHT - (h - rows * PART["row"])) // PART["row"])
+                too_tall.append(f"{label(key)} has {rows} code rows and the slide holds {max(spare, 0)}")
+        if too_tall:
+            raise BuildupError(f"{where} ({attr(tag, 'data-spec')}): " + "; ".join(too_tall) +
+                               ". Fold more in the spec, or show fewer steps on this slide (data-steps).")
+        jobs = []
+        for key, step, tab in keys:
+            rows = rows_of(built, key, step, tab)
+            if rows:
+                texts = ["" if r[0] == "~" else str(r[2]) for r in rows]
+                jobs.append({"key": key, "lang": lang_of(path_of(built, key, step, tab), built, known),
+                             "text": "\n".join(texts), "count": len(texts)})
+        drawn = {f["key"]: f["html"] for f in render(built, paint_all(jobs, deck_code), statics["js"])}
+        frames = []
+        for i, (key, _, _) in enumerate(keys):
+            cls = "bu-frame" + (" frag" if i else "")
+            reveal = (f' data-frag="{i}"' if i else "") + (f' data-out="{i + 1}"' if i < len(keys) - 1 else "")
+            frames.append(f'<div class="{cls}"{reveal} data-bu="{key}">{drawn[key]}</div>')
+        stamped = re.sub(r'\sdata-built="[^"]*"', "", tag)
+        stamped = stamped[:-1] + f' data-built="{digest(text)}">'
+        out += [page[at:start], stamped, "\n", "\n".join(frames), "\n</div>"]
+        at = end
+    page = "".join(out) + page[at:]
+    return with_css(page, statics["css"]), len(found)
+
+
+def with_css(page, css):
+    block = ("<!-- buildup:css -->\n<!-- the look of a build-up (webcompanion's buildup.css and the deck's own rules), "
+             "written by deck-buildup -->\n<style>\n" + css.rstrip() + "\n" + DECK_CSS.strip() + "\n</style>\n<!-- /buildup:css -->")
+    if CSS.search(page):
+        return CSS.sub(lambda _: block, page, count=1)
+    head = page.find("</head>")
+    if head < 0:
+        raise BuildupError("the deck has no </head> for the build-up's look")
+    return page[:head] + block + "\n" + page[head:]
+
+
+def stale(page, deck):
+    """The boxes that are empty or were filled from another version of their built file."""
+    out = []
+    for n, (_, open_end, end, tag) in enumerate(boxes(page), 1):
+        where = f"build-up box {n}"
+        _, text = read_built(deck, tag, where)
+        if attr(tag, "data-built") != digest(text) or 'class="bu-frame' not in page[open_end:end]:
+            out.append(f"{where} ({attr(tag, 'data-spec')})")
+    if out and not CSS.search(page):
+        out.append("the build-up's look (the buildup:css block)")
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("deck", type=Path)
+    ap.add_argument("--check", action="store_true", help="change nothing; exit 1 if a box is empty or older than its built file")
+    a = ap.parse_args(argv)
+    try:
+        page = a.deck.read_text(encoding="utf-8")
+        if a.check:
+            old = stale(page, a.deck)
+            for what in old:
+                print(f"deck-buildup: {a.deck}: {what} is not drawn from its built file; run deck-buildup {a.deck}", file=sys.stderr)
+            return int(bool(old))
+        filled, count = fill(page, a.deck)
+    except (BuildupError, OSError) as err:
+        print(f"deck-buildup: {err}", file=sys.stderr)
+        return 2
+    if filled != page:
+        a.deck.write_text(filled, encoding="utf-8")
+    print(f"{a.deck}: {count} build-up{'' if count == 1 else 's'} drawn")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

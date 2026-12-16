@@ -403,6 +403,28 @@ The diagram scales to the slide; give it the full content width. One diagram per
 
 ---
 
+## Build-up: a code change rebuilt step by step (`.buildup`)
+The board the stage draws for a build-up: the title with "Step 3 of 12", the cause sentence, its `then` line, the file
+tabs A, B, C with each file's place, then the code with lines that come in lit, lines that leave struck, folds and
+"step 1" marks. Write an empty box naming a built file (`webcompanion buildup build SPEC`) beside the deck, on a slide
+of its own, then run `bin/deck-buildup DECK.html`. It writes every frame into the box as plain HTML and the board's look
+between `<!-- buildup:css -->` markers, so nothing is loaded while presenting.
+```html
+<section class="slide" id="limit-1"><div class="buildup" data-spec="limit.built.json" data-steps="1-4"></div></section>
+<section class="slide" id="limit-2"><div class="buildup dark" data-spec="limit.built.json" data-steps="5-8"></div></section>
+```
+- **Reveals.** The first frame shows with the slide. Each later frame is a `.frag` with `data-frag` and `data-out`, so
+  one keypress is one frame: the file as it was, each step, each further tab of a step, the rest of the change. The
+  last frame keeps no `data-out`, so the scrolling view and the PDF show the end state. Put no other reveal on the slide.
+- **`data-steps`** picks the steps one slide shows. The frame before the change goes with step 1, the rest of the change
+  with the last step. A slide does not scroll: a frame with more code rows than fit is refused with its step named,
+  and the spec folds more or the slide shows fewer steps.
+- **`dark`** draws a dark board. Without it the board is paper.
+- **`--check`** exits 1 when a box is empty or was drawn from another version of its built file.
+
+Tokens: `--paper --panel --ink --mute --faint --rule --accent --positive --wrong --body --mono`, and for `dark`
+`--dark --dark-raised --dark-ghost --dark-rule --on-dark --on-dark-mute`.
+
 ## Visual components (framework 3.9.0)
 
 Theme-neutral building blocks, in the `COMPONENTS` section of `framework/deck.css` (and a small block in

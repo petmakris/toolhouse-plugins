@@ -77,8 +77,8 @@ the same way.
 2. **Check and build** (Pillow makes the thumbnails):
 
    ```bash
-   uv run -q --with "webcompanion>=1.16.1" webcompanion-canvas check canvas.json
-   uv run -q --with "webcompanion>=1.16.1" webcompanion-canvas build canvas.json --out ~/Outbox/<name>
+   uv run -q --with "webcompanion>=1.17.0" webcompanion-canvas check canvas.json
+   uv run -q --with "webcompanion>=1.17.0" webcompanion-canvas build canvas.json --out ~/Outbox/<name>
    ```
 
    `--out` gets `index.html`, the images and `thumbs/`. Without it, the manifest's folder does.
@@ -96,7 +96,7 @@ the same way.
 
 Any canvas built with a `session` can be answered by the Claude Code session the person attaches;
 `/journey` is the same thing for an app's journey canvas, plus Re-run. `C` below is
-`uv run -q --with "webcompanion>=1.16.1" webcompanion-canvas`; every command prints JSON.
+`uv run -q --with "webcompanion>=1.17.0" webcompanion-canvas`; every command prints JSON.
 
 - `/canvas attach` with no slug: `C list` (each canvas built on this machine, who is attached, batches
   waiting, its link) and ask nothing more.
@@ -143,8 +143,8 @@ leaf's plate. Pictures first, text last.
    words hidden), `tools/depth_e2e_check.py`, and look yourself at the root and two deep scenes at 1440 and 390 px.
 
 ```bash
-uv run -q --with "webcompanion>=1.16.1" webcompanion-canvas check zoomable.json
-uv run -q --with "webcompanion>=1.16.1" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
+uv run -q --with "webcompanion>=1.17.0" webcompanion-canvas check zoomable.json
+uv run -q --with "webcompanion>=1.17.0" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
 uv run -q --script "$SKILL_DIR/../../tools/depth_check.py" ~/Outbox/<name>/index.html --from DEEP-A --to DEEP-B --text-hidden
 ```
 
@@ -157,4 +157,4 @@ The page: one surface for every board at one size, 4 to 6 to a line under each g
 the boards use the `@petmakris/pan-zoom` library: by default (A) two fingers move any way, ⌘ + two fingers up zoom in round the pointer, a drag moves (Ctrl + wheel or a pinch also zooms), and a button in the top right corner chooses another way (A to F, kept per browser); Fit all and 100 %
 are buttons, the view is remembered, a toggle shows one shot label alone. A click on a shot opens
 nothing; a tall shot shows its first screen, marked with an arrow. A project that cannot reach this repo vendors the empty page from
-`uv run -q --with "webcompanion>=1.16.1" webcompanion-canvas template -o viewer.html` and puts its data in itself.
+`uv run -q --with "webcompanion>=1.17.0" webcompanion-canvas template -o viewer.html` and puts its data in itself.

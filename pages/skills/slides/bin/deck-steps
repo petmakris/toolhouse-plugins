@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["webcompanion>=1.16.1"]
+# dependencies = ["webcompanion>=1.17.0"]
 # ///
 """Write the step-through page for a deck: the only place a deck is reviewed.
 

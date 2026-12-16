@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["webcompanion>=1.16.1"]
+# dependencies = ["webcompanion>=1.17.0"]
 # ///
 """Edit a deck's text in place, in the browser, through webcompanion.
 
