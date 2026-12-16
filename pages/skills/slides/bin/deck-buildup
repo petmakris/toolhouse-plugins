@@ -69,6 +69,8 @@ DECK_CSS = """
 .buildup .bu-then{font-size:14px;line-height:1.5;margin-top:4px}
 .buildup .bu-code{font-size:13px;line-height:1.5}
 .buildup .bu-foot{margin-top:auto}
+.buildup .bu-rest{columns:2;column-gap:32px}
+.buildup .bu-rest li{break-inside:avoid}
 .buildup .bu-tx span[style]{color:var(--cl)}
 .buildup.dark .bu-board,:root[data-theme="dark"] .buildup .bu-board{--bu-panel:var(--dark);--bu-ink:var(--on-dark);
   --bu-muted:var(--on-dark-mute);--bu-line:var(--dark-rule);--bu-alt:var(--dark-ghost);--bu-code:var(--dark-raised);
@@ -183,8 +185,9 @@ def height(built, key, step, tab, last):
     h = PART["board"] + PART["head"] + (PART["foot"] if last else 0)
     if key == "rest":
         rest = built["rest"]
+        # the deck draws the list in two columns
         return h + PART["why"] + lines_for(rest.get("say"), WHY_CHARS) * PART["why_line"] + PART["rest"] + \
-            len(rest.get("files", [])) * PART["rest_row"], 0
+            -(-len(rest.get("files", [])) // 2) * PART["rest_row"], 0
     rows = len(rows_of(built, key, step, tab))
     if key != "before":
         s = built["steps"][step - 1]
@@ -269,7 +272,11 @@ def fill(page, deck, statics=None):
         too_tall = []
         for key, step, tab in keys:
             h, rows = height(built, key, step, tab, key == last_key)
-            if h > HEIGHT:
+            if h > HEIGHT and key == "rest":
+                files = len(built["rest"]["files"])
+                spare = int((HEIGHT - (h - -(-files // 2) * PART["rest_row"])) // PART["rest_row"]) * 2
+                too_tall.append(f"{label(key)} lists {files} files and the slide holds {max(spare, 0)}")
+            elif h > HEIGHT:
                 spare = int((HEIGHT - (h - rows * PART["row"])) // PART["row"])
                 too_tall.append(f"{label(key)} has {rows} code rows and the slide holds {max(spare, 0)}")
         if too_tall:

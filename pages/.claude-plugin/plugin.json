@@ -1,6 +1,6 @@
 {
   "name": "pages",
-  "version": "0.3.28",
+  "version": "0.3.29",
   "description": "Read Claude's long answers in a browser and comment on any block; Claude rewrites that block in place (/annotate). Also explains a user interface part by part as one HTML page (/spotlight), builds and reviews slide decks (/slides), draws a feature's data flow (/dataflow), shows one Java object filled with real values (/specimen), shows a set of screenshots as one canvas that pans and zooms (/canvas, /journey) and gives you one drawing pad at a fixed link (/draw). Requires Python 3.9+ on PATH and uv; most skills also need the separately-installed webcompanion daemon (run /annotate-doctor to check or install it). /slides does not use the daemon.",
   "author": {
     "name": "Petros Makris"
