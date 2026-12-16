@@ -39,7 +39,7 @@ svg{display:block;flex:none}
 .app[data-live][data-state="idle"] .frame{--ring:var(--good)}
 .app[data-live][data-state="idle"] .frame::before{opacity:.7;animation:none;background:var(--ring)}
 .stage{position:relative;height:100%;overflow:hidden;background:transparent;display:grid;grid-template-rows:minmax(0,1fr) auto}
-.stage>.stagewrap,.stage>.nostage{grid-row:1;grid-column:1}
+.stage>.stagewrap,.stage>.nostage,.stage>.wpill{grid-row:1;grid-column:1}
 /* the reader: the answer being said on the stage */
 /* The answer being said, in large type: each sentence appears as it is said and the word being said is lit.
    When the voice reaches a board, the board takes the stage and the sentence stays under it on one strip. */

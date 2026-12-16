@@ -5,7 +5,7 @@
 #   "azure-cognitiveservices-speech>=1.40,<2",
 #   "faster-whisper>=1.1,<2; sys_platform == 'linux'",
 #   "piper-tts>=1.3,<2; sys_platform == 'linux'",
-#   "webcompanion>=1.17.0",
+#   "webcompanion>=1.18.0",
 # ]
 # ///
 """talk: a spoken conversation with a Claude Code session, one turn at a time.
@@ -105,6 +105,31 @@ HANDED_BACK_TEXT = "A session is listening again and answers this call."
 STAGE_TOUCH_S = 300.0  # a polling call page touches its stage this often, far inside the daemon's idle expiry
 STAGE_SETTLE_S = 5.0  # how long a reply waits for its stage shows, so their problems reach it
 DEFAULT_TOPIC = "New session"   # the topic of an item the page starts (a session on screen; its folder is still notes/); the page then calls it by its first words (Call.name)
+ATTACH_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}   # the pictures a message may carry
+ATTACH_MAX_BYTES = 15 * 1024 * 1024
+ATTACH_MAX_PER_MESSAGE = 6
+ATTACH_NAME = re.compile(r"\d{4}-[a-z0-9-]{1,40}\.(png|jpg|gif|webp)")
+
+
+def image_type(data: bytes) -> str | None:
+    """The picture type of these bytes by their first bytes, never by what the sender called them; None when not a picture."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def attachment_note(paths: list[str]) -> str:
+    """The words that tell Claude a message carries pictures: each is a file it opens with Read."""
+    head = f"[The user attached {'an image' if len(paths) == 1 else str(len(paths)) + ' images'}. Open with Read to see it:"
+    return "\n".join([head] + [f"- {p}" for p in paths]) + "]"
+
+
 MAX_RECORDING_BYTES = 20 * 1024 * 1024  # a little over ten minutes of 16 kHz speech: all a recording sent in pieces may hold (LISTENER_MAX_BYTES)
 MAX_TEXT_CHARS = 20000  # the words of one message, typed or kept in the field
 IDLE_EXIT_S = 5 * 60  # the server exits after this long with no call open
@@ -383,6 +408,20 @@ def buildup_sentences(source: dict) -> list[str]:
     return [one for t in texts for one in re.split(r"(?<=[.!?])\s+", t.strip()) if one]
 
 
+def build_screen_line(build: dict) -> str:
+    """The line a session reads with a question asked while a build-up is in front."""
+    return f"On screen: build-up {build['title']}, step {build['step']} of {build['steps']}"
+
+
+def build_query(q) -> dict | None:
+    """A recording's `build` query value, `{"view": ..., "step": ...}` as JSON: the build-up in front when it was said."""
+    try:
+        out = json.loads(q.get("build") or "null")
+    except ValueError:
+        return None
+    return out if isinstance(out, dict) else None
+
+
 BOARD_TEXT_MAX = 1500   # a board's words kept for the page's search: enough for a table or a chart, never a whole file
 _SPEC_STRUCTURE = {"id", "tone", "role", "kind", "type", "from", "to", "reply_to", "arrow", "scale", "decimal", "phase",
                    "shape", "x", "y", "col", "row", "lang", "same", "mode", "activate", "check"}
@@ -613,6 +652,21 @@ def plain_shown(text: str) -> str:
 
 _MD_LINK_TO = re.compile(r"(?<!!)\[([^\]\[]+)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _MD_LINE = re.compile(r"[ \t]*(?:(#{1,6})[ \t]+|([-*+\u2022])[ \t]+|(\d{1,3})[.)][ \t]+)?")
+
+
+def shown_places(written: str, shown: str) -> list[list[int]]:
+    """Where each character of `shown` stands in `written`, as runs [start in shown, how far written is ahead]: a place k
+    of shown is k plus the shift of the last run that starts at or before k. Every character of `shown` is one of
+    `written`'s that survived (plain_shown only takes out), so each is matched to the next equal character."""
+    runs: list[list[int]] = []
+    j = 0
+    for i, ch in enumerate(shown):
+        while j < len(written) and written[j] != ch:
+            j += 1
+        if not runs or runs[-1][1] != j - i:
+            runs.append([i, j - i])
+        j += 1
+    return runs
 
 
 def md_marks(written: str, shown: str) -> dict | None:
@@ -3403,16 +3457,39 @@ class Call:
 
     # -- turns --------------------------------------------------------------
 
+    @property
+    def attach_dir(self) -> Path:
+        """Where the pictures a message carried are kept: in the note's folder, beside its transcript."""
+        return Path(self.note_dir or self.out_dir) / "attachments"
+
+    def keep_image(self, data: bytes, name: str) -> str | None:
+        """Keep a picture sent with a message; its stored name, or None when the bytes are no picture."""
+        kind = image_type(data)
+        if kind is None or len(data) > ATTACH_MAX_BYTES:
+            return None
+        stem = re.sub(r"[^a-z0-9]+", "-", Path(name or "image").stem.lower()).strip("-")[:30] or "image"
+        with self._add_lock:
+            self.attach_dir.mkdir(parents=True, exist_ok=True)
+            n = len(list(self.attach_dir.iterdir())) + 1
+            stored = f"{n:04d}-{stem}{ATTACH_TYPES[kind]}"
+            (self.attach_dir / stored).write_bytes(data)
+        return stored
+
     def offer(self, text: str, typed: bool, interrupted: dict | None = None, live: bool = False,
               answering: str | None = None, replaces: int | None = None, refine: bool = False,
-              meeting: dict | None = None, problem: dict | None = None, via: str | None = None) -> dict:
+              meeting: dict | None = None, problem: dict | None = None, via: str | None = None,
+              images: list[str] | None = None, build: dict | None = None) -> dict:
         """What the user said becomes a turn. `answering`: the [[say back]] question it answers. The
         guesses picked since the last turn go with it (`picks`), so Claude knows what they guessed.
         `replaces`: the entry of a question still in flight that this is a correction of (see `replace`): the
         question is set aside, and the session is told to answer this one alone. `via`: "button" when the page's Next
-        button sent it, so the session sees a press, not typed words."""
+        button sent it, so the session sees a press, not typed words. `build`: the page's {view, step} while a build-up is in
+        front; the turn carries {title, step, steps} and the line the session reads ("On screen: build-up T, step 3 of 5")."""
         self.turn_count += 1
         extra = {"interrupted": interrupted} if interrupted else {}
+        shown = self.build_on_screen(build)
+        if shown:
+            extra["build"] = shown
         if answering:
             extra["answering"] = answering
         if via:  # "button": the turn is a press of the page's › or its ▶ playing on, not words the user typed
@@ -3423,13 +3500,21 @@ class Call:
         replaced = self.replace(replaces) if replaces is not None else None
         if replaced:
             extra["replaces"] = replaces
+        paths = [str(self.attach_dir / n) for n in images or []]
+        if paths:   # the page shows the pictures by name; Claude is told their files
+            extra["images"] = list(images)
         entry = self.add("you", text, typed=typed, **extra)
         self.pm.record("server", "turn.received", {"turn": f"t{self.turn_count}", "entry": entry["id"], "words": len(text.split()), "typed": typed,
                                                    "live": live or None, "problem": bool(problem) or None, "while_working": bool(self.turns.working) or None,
                                                    "text": text[:160]}, answer=self.answer_no or None)
-        said = {"who": "you", "text": problem_text(problem, problem.get("note", "")) if problem else text, **{k: v for k, v in extra.items() if k != "replaces"}}
+        said = {"who": "you", "text": problem_text(problem, problem.get("note", "")) if problem else text, **{k: v for k, v in extra.items() if k not in ("replaces", "images")}}
+        if paths:
+            said["images"] = paths
+            said["text"] = (said["text"] + "\n\n" if said["text"] else "") + attachment_note(paths)
         if problem:
             said["problem"] = problem
+        if shown:
+            said["on_screen"] = build_screen_line(shown)
         if refine:
             said["refine"] = True
             self.refining = True
@@ -4634,6 +4719,69 @@ class Call:
         self.changed()
         return True
 
+    # -- the voice of a build-up's steps --------------------------------------------
+
+    def buildup_item(self, view: str) -> dict | None:
+        """The build-up board this call holds under stage view `view`, the latest one shown; None when there is none."""
+        return next((i for i in reversed(self.board.items) if i.get("view") == view and i["kind"] == "buildup"), None)
+
+    async def build_part(self, view: str, step: int) -> dict:
+        """The entry that reads step `step` (from 1) of build-up `view` aloud, made from the spec's own sentences with no Claude
+        turn: its text is the step's `why`, a space, and its `then`, word for word, so a place in the text is a place in the
+        reason the board shows (`stage:build-word`). Made once; a second ask gives the same entry. The next step's entry is
+        made ahead, so the next reason is read with no wait. Nothing plays it here: the page plays it while the stage is at
+        that reason (call-build.js). A question from the user leaves the made steps in place: a build-up is no narration.
+        Raises CallError for a view the call holds no build-up under, or a step it does not have."""
+        item = self.buildup_item(view)
+        if item is None:
+            raise CallError(f"no build-up board {view!r} in this call")
+        steps = (item.get("visual") or {}).get("built", {}).get("steps") or []
+        if isinstance(step, bool) or not isinstance(step, int) or not 1 <= step <= len(steps):
+            raise CallError(f"build-up {view!r} has no step {step}: it has {len(steps)} steps")
+        entry = await self.build_entry(item, view, step, steps)
+        if step < len(steps):
+            await self.build_entry(item, view, step + 1, steps, ahead=True)
+        return entry
+
+    async def build_entry(self, item: dict, view: str, step: int, steps: list[dict], ahead: bool = False) -> dict:
+        """The entry of one step, made when this call holds none yet. The entries are the record, so a server that took the
+        call over after a restart never makes a step twice. A step made ahead carries `ahead: true` until the page asks for it:
+        the reader has not reached that reason, so the page leaves it out of the conversation (turnsOf in call-shell.js)."""
+        async with self.answer_lock:
+            made = next((e for e in reversed(self.entries) if (e.get("build") or {}).get("view") == view
+                         and e["build"].get("step") == step), None)
+            if made is not None:
+                if not ahead and made.pop("ahead", None):
+                    made["shown_at"] = time.time()   # the list puts the step where the reader reached it (paintConvo)
+                    self.changed()
+                return made
+            why, then = str(steps[step - 1].get("why") or "").strip(), str(steps[step - 1].get("then") or "").strip()
+            written = f"{why} {then}" if then else why
+            text = plain_shown(written)
+            build = {"view": view, "step": step, "steps": len(steps)}
+            if text != written:
+                build["at"] = shown_places(written, text)
+            entry = self.add("claude", text, audio=None, speech="pending", cues=[], words=[], speech_started=None,
+                             speech_estimate=None, marks=md_marks(written, text), starts=sentence_starts(text),
+                             build=build, **({"ahead": True} if ahead else {}))
+        self.pm.record("server", "build.part", {"entry": entry["id"], "view": view, "step": step, "steps": len(steps)},
+                       answer=self.answer_number(entry))
+        background(self.speak(entry, self.voice))
+        self.changed()
+        return entry
+
+    def build_on_screen(self, build) -> dict | None:
+        """What a question said while a build-up is in front carries: {title, step, steps}, from the page's {view, step}. None
+        when the page sent none, or names no build-up of this call."""
+        if not isinstance(build, dict):
+            return None
+        item = self.buildup_item(str(build.get("view") or ""))
+        step = build.get("step")
+        if item is None or isinstance(step, bool) or not isinstance(step, int):
+            return None
+        steps = len((item.get("visual") or {}).get("built", {}).get("steps") or [])
+        return {"title": item.get("title") or "build-up", "step": max(0, min(step, steps)), "steps": steps}
+
     async def answer_boards(self, text: str, number: int) -> tuple[int, str]:
         """Mend answer `number` with boards alone: the boards a reply holds are put on the stage and listed with
         that answer (a chip each, `repair` on the entry), shown whole with no cue. Nothing is said: no answer
@@ -5227,12 +5375,14 @@ class Server:
 
         meeting = call.meeting_for(turn_id)  # asked in a meeting: the answerer is told the notes and the last 15 minutes
 
+        pictures = tuple(sorted({str(Path(p).parent) for line in said for p in line.get("images") or []}))
+
         def plan_for(session, text):
             if meeting:
                 text = talk_answerer.meeting_message(text, meeting)
             return talk_answerer.plan(call.id, session, words, cwd, refine=refine, message=text, account=account,
                                       voice_only=stage == STAGE_NONE, stage_back=stage_changed and stage == STAGE_AVAILABLE,
-                                      meeting=bool(meeting))
+                                      meeting=bool(meeting), extra_dirs=pictures)
 
         # A run an earlier server started for this very turn and did not finish is followed, never started again (talk_answerer.py).
         run_dir = (call.note_dir or call.out_dir) / "run"
@@ -6423,7 +6573,7 @@ def build_app(server: Server):
         answering = q.get("answering", "").strip()[:400] or None  # live: the [[say back]] question it answers
         log("sent", talk_heard.SENT)
         return web.json_response({"text": text, "entry": call.offer(text, typed=False, interrupted=interrupted, live=live,
-                                                                    answering=answering)})
+                                                                    answering=answering, build=build_query(q))})
 
     async def handsfree(request):
         """Hands-free on or off, and its mode: {on, mode: "only_me" | "meeting", name?}. "meeting" starts the Mac's ears
@@ -6517,6 +6667,14 @@ def build_app(server: Server):
         if not isinstance(raw, str):
             return web.json_response({"error": "text must be a string"}, status=400)
         text = clean_text(raw).strip()
+        images = body.get("images") if isinstance(body, dict) else None
+        if images is not None and (not isinstance(images, list) or len(images) > ATTACH_MAX_PER_MESSAGE
+                                   or not all(isinstance(n, str) and ATTACH_NAME.fullmatch(n) and (call.attach_dir / n).is_file()
+                                              for n in images)):
+            return web.json_response({"error": "images names pictures this call kept (POST /api/attach), at most "
+                                               f"{ATTACH_MAX_PER_MESSAGE}"}, status=400)
+        if not text and images:
+            text = "(image)"
         if not text:
             return web.json_response({"error": "nothing to send"}, status=400)
         if server.handing_over:
@@ -6533,9 +6691,33 @@ def build_app(server: Server):
             return web.json_response({"error": f"too long to send at once: {len(text)} characters, the most is {MAX_TEXT_CHARS}"},
                                      status=400)
         via = "button" if isinstance(body, dict) and body.get("via") == "button" else None  # the page's › (or ▶ playing on)
-        entry = call.offer(text, typed=not spoken, answering=answering, replaces=replaces, refine=refine, via=via)
+        build = body.get("build") if isinstance(body, dict) else None   # {view, step}: a build-up in front (call-build.js)
+        entry = call.offer(text, typed=not spoken, answering=answering, replaces=replaces, refine=refine, via=via,
+                           images=images or None, build=build)
         server.save_state(call)
         return web.json_response({"text": text, "entry": entry, **({"replaced": "replaces" in entry} if replaces is not None else {})})
+
+    async def attach(request):
+        """A picture to send with the next message: the raw bytes of a PNG, JPEG, GIF or WebP, `?name=` its file name.
+        {name, url}: the stored name (what `images` of /api/say takes) and the address the page shows it at."""
+        call = call_of(request)
+        if call is None:
+            return refused(request)
+        if call.ended:
+            return web.json_response({"error": "the call has ended"}, status=410)
+        data = await request.read()
+        stored = call.keep_image(data, request.query.get("name", ""))
+        if stored is None:
+            return web.json_response({"error": f"send a PNG, JPEG, GIF or WebP picture of at most {ATTACH_MAX_BYTES // (1024 * 1024)} MB"},
+                                     status=415)
+        return web.json_response({"name": stored, "url": f"/c/{call.id}/attachment/{stored}"})
+
+    async def attachment(request):
+        call = by_link(request)
+        name = request.match_info["name"]
+        if call is None or not ATTACH_NAME.fullmatch(name) or not (call.attach_dir / name).is_file():
+            return web.Response(status=404)
+        return web.FileResponse(call.attach_dir / name, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
     async def speak_again(request):
         """The play button of an answer whose speech failed: read it again, as it was first, in the background."""
@@ -6694,6 +6876,22 @@ def build_app(server: Server):
         except CallError as err:
             return web.json_response({"error": str(err)}, status=400)
         return web.json_response({"ok": True, **out})
+
+    async def build_part(request):
+        """POST {view, step}: the entry that reads that step of a build-up aloud (Call.build_part), made once from the spec's
+        own sentences, and the next step's made ahead. 400 for a view the call holds no build-up under, or a step it lacks."""
+        call = call_of(request)
+        if call is None:
+            return refused(request)
+        if call.ended:
+            return web.json_response({"error": "the call has ended"}, status=410)
+        body = await read_json(request)
+        body = body if isinstance(body, dict) else {}
+        try:
+            entry = await call.build_part(str(body.get("view") or ""), body.get("step"))
+        except CallError as err:
+            return web.json_response({"error": str(err)}, status=400)
+        return web.json_response({"ok": True, "entry": entry})
 
     async def floor(request):
         call = call_of(request)
@@ -7014,6 +7212,8 @@ def build_app(server: Server):
         web.post("/api/listen", listen),
         web.post("/api/listen/piece", listen_piece),
         web.post("/api/say", typed),
+        web.post("/api/attach", attach),
+        web.get("/c/{call}/attachment/{name}", attachment),
         web.post("/api/pick", picked),
         web.post("/api/speak", speak_again),
         web.post("/api/handsfree", handsfree),
@@ -7023,6 +7223,7 @@ def build_app(server: Server):
         web.post("/api/floor", floor),
         web.post("/api/player", player),
         web.post("/api/narrate", narrate),
+        web.post("/api/build-part", build_part),
         web.post("/api/trace", trace),
         web.post("/api/postmortem/ingest", postmortem_ingest),
         web.get("/api/postmortem", postmortem_query),

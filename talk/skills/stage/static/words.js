@@ -1,12 +1,10 @@
-// The stage's own words, in the two languages of the call page: English and Greek. The call page tells the stage which
-// one it is in (`stage:lang`); a stage opened alone follows the browser's language. A board's own content (a table, a
+// The stage's own words, in English only, as the call page's (16 December 2026). A board's own content (a table, a
 // diagram's labels) is never touched here: only the words the stage itself adds around it.
 //
 //   w("key", {name: value})   the words for `key` in the language now; {name} is filled in. A key with a count has
 //                             .one and .other forms: wn("steps", 3) is "3 steps".
 //
-// Every key has an English and a Greek form (test_stage_words.py checks it, and that every key the stage's code
-// uses is in the table).
+// test_stage_words.py checks that every key the stage's code uses is in the table.
 export const WORDS = {
   en: {
     "back.voice": "Back to the voice",
@@ -36,6 +34,32 @@ export const WORDS = {
     "file.wait": "Waiting for {path}", "file.fail": "{path} could not be read ({why}).",
     // a table that scrolls
     "rows.more.one": "{n} more row", "rows.more.other": "{n} more rows", "row.n": "row {n}", "not.said": "Not said in the voice.",
+    // the build-up editor (editor-board.js): the words webcompanion's BuildupEditor asks for, as bu.<its key>
+    "bu.play": "Play step {n}", "bu.again": "Play again", "bu.continue": "Continue", "bu.pause": "Pause", "bu.resume": "Resume",
+    "bu.back": "Back (←)", "bu.next": "Next step (→)", "bu.replay": "Replay this step",
+    "bu.step": "Step {n}", "bu.stepOf": "Step {n} of {total}", "bu.steps": "Steps",
+    "bu.hint": "Space or Continue to see the code", "bu.hint.nospace": "Continue to see the code",
+    "bu.close": "Press it or Escape to close", "bu.waits": "The reason waits for you", "bu.paused": "Paused",
+    "bu.reread": "Read the whole reason again", "bu.upNext": "Next: step {n}", "bu.upNext.named": "Next: step {n}, {name}",
+    "bu.stopAt": "Stop at", "bu.eachReason": "each reason", "bu.everyMove": "every move", "bu.speed": "How fast the code is typed",
+    "bu.removed": "removed", "bu.earlier": "step {n}", "bu.notYet": "not defined yet: step {n}",
+    "bu.where": "lines {a}–{b} of {n}", "bu.minimap": "The whole file: press to go there",
+    "bu.same.one": "The same in {n} more file", "bu.same.other": "The same in {n} more files",
+    "bu.add.one": "Add {n} line", "bu.add.other": "Add {n} lines",
+    "bu.remove.one": "Remove {n} line", "bu.remove.other": "Remove {n} lines",
+    "bu.change.one": "Change line {at}", "bu.change.other": "Change {n} lines",
+    "bu.replace.one": "Replace {take} line", "bu.replace.other": "Replace {take} lines",
+    "bu.addAt.one": "add {n} line at line {at} of {file}", "bu.addAt.other": "add {n} lines at line {at} of {file}",
+    "bu.removeAt.one": "remove {n} line at line {at} of {file}", "bu.removeAt.other": "remove {n} lines at line {at} of {file}",
+    "bu.changeAt.one": "change line {at} of {file}", "bu.changeAt.other": "change {n} lines at line {at} of {file}",
+    "bu.replaceAt.one": "replace {take} line with {n} at line {at} of {file}",
+    "bu.replaceAt.other": "replace {take} lines with {n} at line {at} of {file}",
+    "bu.nextMove": "Next: {what}",
+    "bu.lines.one": "{n} changed line", "bu.lines.other": "{n} changed lines",
+    "bu.files.one": "{n} file", "bu.files.other": "{n} files",
+    "bu.end": "{lines} in {files}, each in one step: {parts}.",
+    "bu.end.shown": "{n} shown", "bu.end.folded": "{n} folded", "bu.end.same": "{n} the same edit again", "bu.end.rest": "{n} at the end",
+    "bu.end.proposed": "They add up to the proposed files. This check did not run the code.",
     // the lanes
     "gap.none": "No step here", "who.key": "Who is who", "follow.actor": "Follow {name}",
     "phase.fold": "Fold this phase", "phase.open": "Open this phase", "phase.steps": "steps {a}–{b}",
@@ -59,67 +83,10 @@ export const WORDS = {
     "att.gotit": "Found it +1", "att.notit": "{name} is not it",
     "att.seen": "{n} of {m} parts seen here", "att.deep": "Deepest level {l} of {d}", "att.found": "{n} of {k} found",
   },
-  el: {
-    "back.voice": "Πίσω στη φωνή",
-    "board.prev": "Προηγούμενος πίνακας", "board.next": "Επόμενος πίνακας", "board.all": "Όλοι οι πίνακες", "boards": "Πίνακες", "stage.label": "Σκηνή",
-    "board.pos": "Πίνακας {i} από {n}", "board.count": "{n} πίνακες", "board.all.aria": "{pos}, όλοι οι πίνακες", "board.changed": ", ένας άλλαξε",
-    "stop.group": "Η απάντηση ρωτά",
-    "empty.title": "Η σκηνή είναι άδεια", "empty.line": "Όταν ο Claude δείξει κώδικα, διάγραμμα, πίνακα ή σελίδα, εμφανίζεται εδώ.",
-    "kind.code": "Κώδικας", "kind.diagram": "Διάγραμμα", "kind.table": "Πίνακας", "kind.page": "Σελίδα",
-    "fail.title": "Η σκηνή δεν φορτώθηκε", "fail.line": "Δεν φορτώθηκε η σκηνή: {why}.", "retry": "Δοκιμάστε ξανά",
-    "step.prev": "Προηγούμενο βήμα", "step.next": "Επόμενο βήμα", "step.all": "Όλα εμφανίστηκαν", "step.all.again": "Όλα εμφανίστηκαν. Ξεκινήστε ξανά τα βήματα",
-    "step.of": "Βήμα {n} από {total}", "steps.one": "{n} βήμα", "steps.other": "{n} βήματα", "step.then.next": "{label}. Επόμενο βήμα",
-    "copy": "Αντιγραφή", "copied": "Αντιγράφηκε", "copy.failed": "Η αντιγραφή απέτυχε", "wrap": "Αναδίπλωση γραμμών", "open": "Άνοιγμα ↗", "close": "Κλείσιμο",
-    "ask.about": "Ρωτήστε γι' αυτό", "play.here": "Αναπαραγωγή από εδώ", "play.none": "Καμία απάντηση δεν λέει αυτό το βήμα",
-    "points.title": "Βασικά σημεία", "points.cap": "Απάντηση {n}", "points.earlier": "Νωρίτερα",
-    "points.count.one": "{n} βασικό σημείο", "points.count.other": "{n} βασικά σημεία", "updated.aria": "{title}, ενημερώθηκε",
-    "say.hint": "Απαντήστε στο πεδίο κειμένου ή πατήστε Ομιλία.",
-    "from.answer": " · από την απάντηση {n}", "repairs.one": " · {n} διόρθωση", "repairs.other": " · {n} διορθώσεις",
-    "ago.now": "Ενημερώθηκε μόλις τώρα", "ago.min": "Ενημερώθηκε πριν από {n} λεπτά", "ago.hour.one": "Ενημερώθηκε πριν από {n} ώρα", "ago.hour.other": "Ενημερώθηκε πριν από {n} ώρες",
-    "ago.day": "Ενημερώθηκε πριν από {n} ημ.",
-    "meta.table.one": "Πίνακας · {n} γραμμή", "meta.table.other": "Πίνακας · {n} γραμμές",
-    "meta.points.one": "{n} βασικό σημείο από αυτή την κλήση", "meta.points.other": "{n} βασικά σημεία από αυτή την κλήση",
-    "meta.text.one": "Κείμενο · {n} λέξη", "meta.text.other": "Κείμενο · {n} λέξεις",
-    "meta.parts.one": "{n} μέρος", "meta.parts.other": "{n} μέρη",
-    "note.highlight": "Η επισήμανση δεν φορτώθηκε, γι' αυτό το κείμενο είναι απλό.", "note.map": "Ο χάρτης δεν έγινε ασφαλής για εμφάνιση, γι' αυτό δεν εμφανίζεται.", "note.buildup": "Η ανακατασκευή δεν σχεδιάστηκε: ο κώδικας σχεδίασής της δεν φορτώθηκε.",
-    "note.scene": "Η σκηνή δεν έγινε ασφαλής για εμφάνιση, γι' αυτό δεν εμφανίζεται.", "note.table": "Ο μορφοποιητής πίνακα δεν φορτώθηκε, γι' αυτό είναι το απλό κείμενο.",
-    "note.mermaid": "Η σκηνή δεν σχεδιάζει πια Mermaid, γι' αυτό εδώ είναι ο πηγαίος κώδικας του διαγράμματος.",
-    "file.wait": "Αναμονή για το {path}", "file.fail": "Δεν ήταν δυνατή η ανάγνωση του {path} ({why}).",
-    "rows.more.one": "Ακόμη {n} γραμμή", "rows.more.other": "Ακόμη {n} γραμμές", "row.n": "γραμμή {n}", "not.said": "Δεν λέγεται στη φωνή.",
-    "gap.none": "Δεν υπάρχει βήμα εδώ", "who.key": "Ποιος είναι ποιος", "follow.actor": "Παρακολούθηση: {name}",
-    "phase.fold": "Σύμπτυξη αυτής της φάσης", "phase.open": "Άνοιγμα αυτής της φάσης", "phase.steps": "βήματα {a}–{b}",
-    "group.fold": "Σύμπτυξη: {kind}", "group.open": "Άνοιγμα: {kind}", "group.folded": "{steps} συμπτυγμένα · άνοιγμα",
-    "lanes.fail": "Δεν ήταν δυνατό να σχεδιαστεί αυτό το διάγραμμα.",
-    "seq.call": "Βήμα {n}: {from} προς {to}, {label}", "seq.self": "Βήμα {n}: {from} προς τον εαυτό του, {label}",
-    "seq.reply": "Βήμα {n}: {from} απαντά προς {to}, {label}", "seq.band": "Βήμα {n}: ενότητα, {label}",
-    "kind.reply": "απάντηση", "kind.own": "δική του κλήση", "kind.stretch": "ενότητα", "kind.call": "κλήση",
-    "pop.itself": "προς τον εαυτό του", "pop.answers": "Απαντά σε", "pop.answered": "Απαντήθηκε από", "pop.note": "Σημείωση", "pop.only": "μόνο όταν {cond}",
-    "pop.link": "βήμα {n}: {label}",
-    "cmp.which": "Ποια ροή", "cmp.before": "Πριν", "cmp.after": "Μετά",
-    "mark.same": "ίδιο", "mark.changed": "άλλαξε", "mark.added": "νέο", "mark.removed": "αφαιρέθηκε", "mark.moved": "μετακινήθηκε",
-    "read.arrows": "Βέλη", "read.values": "Τιμές",
-    "read.edge": "{from} πηγαίνει προς {to}", "read.edge.label": "{from}, {label}, πηγαίνει προς {to}", "read.dashed": ", διακεκομμένο",
-    "read.link": "{from} συνδέεται με {to}", "read.link.label": "{from}, {label}, συνδέεται με {to}",
-    "read.state.new": "{label}: νέο", "read.state.ghost": "{label}: μένει, αλλά δεν το φτάνει πια τίποτα", "read.state.struck": "{label}: αφαιρέθηκε",
-    "read.bar": "{label}: {value}", "read.bar.note": "{label}: {value}, {note}", "read.threshold": "{label}, η γραμμή: {value}",
-    "att.yourturn": "Σειρά σας", "att.tap": "Πατήστε το μέρος στον πίνακα.", "att.hint": "Βοήθεια", "att.giveup": "Τα παρατάω",
-    "att.gotit": "Το βρήκατε +1", "att.notit": "Δεν είναι το {name}",
-    "att.seen": "{n} από {m} μέρη εδώ τα είδατε", "att.deep": "Βαθύτερο επίπεδο {l} από {d}", "att.found": "{n} από {k} βρέθηκαν",
-  },
 };
 
-const fromBrowser = () => (typeof navigator !== "undefined" && /^el\b/i.test(navigator.language || "") ? "el" : "en");
-let lang = fromBrowser();
-export const getLang = () => lang;
-// Returns whether the language changed.
-export function setLang(next) {
-  next = next === "el" ? "el" : next === "en" ? "en" : fromBrowser();
-  if (next === lang) return false;
-  lang = next;
-  return true;
-}
 export function w(key, vars) {
-  const s = WORDS[lang][key] ?? WORDS.en[key] ?? key;
+  const s = WORDS.en[key] ?? key;
   return vars ? s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? "")) : s;
 }
 // A count: the key's .one for 1, else .other; {n} is the count.

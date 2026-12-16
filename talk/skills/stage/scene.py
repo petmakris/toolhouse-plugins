@@ -111,6 +111,8 @@ class SceneModel:
     ambiguous: dict[str, list[str]] = field(default_factory=dict)  # a table's text that names more than one row, with the rows
     headers: list[list[str]] = field(default_factory=list)  # a table board's header cells, one list per table
     row_table: dict[str, int] = field(default_factory=dict)  # a table board's row key -> the table (from 0) it is in
+    # a part's id -> how many lines it has: `part:<id>.<n>`, n from 1, can be pointed at without being listed in `keys`
+    spans: dict[str, int] = field(default_factory=dict)
 
 
 def fold(text: str) -> str:
@@ -1077,6 +1079,8 @@ def resolve(model: SceneModel, raw: str, title: str) -> tuple[list[str], str | N
         if actor and f"actor:{actor[1].strip()}" in model.keys:
             return [f"actor:{actor[1].strip()}"], None
     ident = m[1].strip() if m else raw
+    if _spanned(model, f"part:{ident}"):
+        return [f"part:{ident}"], None
     edge = _EDGE.fullmatch(ident) or re.fullmatch(r"(?P<a>.+?)\s*-+>\s*(?P<b>[^>]+)", ident)
     if edge:
         (a, fuzzy_a), (b, fuzzy_b) = _entity(model, edge["a"]), _entity(model, edge["b"])
@@ -1112,9 +1116,16 @@ def _arrows(model: SceneModel, shown: set) -> None:
             shown.add(k)
 
 
+def _spanned(model: SceneModel, key: str) -> bool:
+    part, _, line = key.removeprefix("part:").rpartition(".")
+    return key.startswith("part:") and line.isdigit() and 1 <= int(line) <= model.spans.get(part, 0)
+
+
 def _snap(model: SceneModel, shown: set, focus: set, cur: list | None = None) -> dict:
     _arrows(model, shown)
-    return {"show": [k for k in model.keys if k in shown], "focus": [k for k in model.keys if k in focus],
+    unlisted = sorted((k for k in focus if k not in model.keys and _spanned(model, k)),
+                      key=lambda k: int(k.rsplit(".", 1)[1])) if model.spans else []
+    return {"show": [k for k in model.keys if k in shown], "focus": [k for k in model.keys if k in focus] + unlisted,
             "cur": list(cur or [])}
 
 

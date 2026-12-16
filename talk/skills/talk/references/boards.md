@@ -172,14 +172,15 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 - A build-up explains code by rebuilding it one piece at a time: each step says why a piece is needed, then shows it. It is the board for a change (a PR, a branch, code an agent wrote) or a proposed solution that a person should follow piece by piece. The `build-up` skill says how to order the pieces and write the causes.
 - Its source is a spec in `--code`, made and checked before the call: `webcompanion buildup pieces BASE..HEAD --full` lists the numbered pieces, the spec orders them, and `webcompanion buildup check SPEC` must pass. The spec's format is webcompanion's `docs/buildup.md`. A built file (`webcompanion buildup build SPEC`) is shown as it is.
 - `[[show buildup: limit.json | Daily limit]]` puts the board up at its first frame: the first file as it was, with nothing lit. A spec with errors is refused with a `board:` line that holds the checker's first error.
-- The board shows the title with a dot for each step, the cause, the `then` line under it, the tabs A, B, C (a file each, with its place and "change 2 of 3 here"), the code, and on the last frame the line that says every changed line is in one step.
-- Only points move it; its sentences never step it. `[[point: step 3]]` moves it to step 3, tab A. `[[point: step 3 B]]` to tab B. `[[point: step 3 B lines 10-12]]` also marks lines by the number on screen. `[[point: rest]]` shows the files left to the end, and `[[point: before]]` the first frame.
-- One answer is one step. The first answer puts the board up and gives step 1. Each later answer starts with `[[walk]]` and a point, and opens no new board:
+- The board shows the whole file in an editor: the files as tabs on top, a minimap at the right edge, and a bar under the code with the step numbers and the controls. Each step's reason stands on a card over the code until the reader continues; then the new lines come in.
+- **Put it up with one short answer and leave the steps to the reader.** One or two sentences say what the change does, then the answer ends:
 
-  `[[walk]] [[point: step 2]] The service has nothing called limits yet. It is given a limit policy, which knows each client's limit. [[point: step 2 B]] The check itself comes in step 4.`
+  `[[show buildup: limit.json | Daily limit]] This change refuses an order above the client's limit, in five steps. Each step waits for you.`
 
-- Say the cause and the `then` line word for word, a code name as words (`LimitPolicy` is "limit policy"), then one or two sentences of your own on the code. While the voice says a sentence the board already shows, the reader strip under the stage stays empty.
-- The board's own Back and Next, its tabs and its dots move it by hand. On a stage with no call the arrow keys do too.
+- Never walk a build-up with `[[walk]]` answers and never say a step's cause yourself. The reader steps it with the board's main button, Space, ← and → or a spoken "go on". When a reason opens, the call page asks the server for that step's voice (`POST /api/build-part`): the step's `why` and `then`, word for word, with no turn of yours. The next step's voice is made ahead.
+- A question asked while it is in front pauses the board and reaches you with `on_screen` ("On screen: build-up Daily limit, step 3 of 5"). Answer it as any question. `[[point: step 3]]` shows step 3 with its lines lit; with no point the board stays where it was. The reader goes on from there.
+- Points move it: `[[point: step 3]]` to step 3, tab A, `[[point: step 3 B]]` to tab B, `[[point: step 3 B lines 10-12]]` also marks lines by the number on screen, `[[point: rest]]` shows the files left to the end, and `[[point: before]]` the first frame. Its sentences never step it.
+- While the voice says a sentence the board already shows, the reader strip under the stage stays empty.
 
 ## Depth
 

@@ -126,7 +126,7 @@ function longTip(btn) {
 
 // ---- painted with the foot (paintPill) ----------------------------------------------------------------------------------
 function paintDrawer() {
-  const pill = $("pill"), rec = !!recorder, words = !!$("text").value.trim(), ended = !!view.ended || !!CFG.readonly;
+  const pill = $("pill"), rec = !!recorder, typed = !!$("text").value.trim(), words = typed || hasImages(), ended = !!view.ended || !!CFG.readonly;
   if (ended && drawerH !== "rest") setDrawer("rest");
   // A recording by hand opens the drawer so its words have room; when it ends with nothing in the field the drawer closes again.
   if (rec && drawerH === "rest") { drawerByRec = true; setDrawer("half"); return; }
@@ -135,16 +135,18 @@ function paintDrawer() {
   if (!rec && drawerH === "rest" && words && document.activeElement === $("text")) { setDrawer("half"); return; }
   if (pill.dataset.h !== drawerH) pill.dataset.h = drawerH;
   $("app").dataset.drawer = drawerH;
-  pill.toggleAttribute("data-draft", drawerH === "rest" && words && !rec);
+  pill.toggleAttribute("data-draft", drawerH === "rest" && typed && !rec);
   // An answer under way: the slim row is its line, with its pause, until it ends.
   const e = shownAnswer(), making = !!e && (e.speech === "pending" || e.speech === "making");
-  const speaking = !$("player").hidden && (making || (!!current && !audio.paused));
+  // a build-up in front keeps the message field while its step is read: a question can be typed at any time (call-build.js)
+  const speaking = !$("player").hidden && (making || (!!current && !audio.paused)) && !(typeof buildFront === "function" && buildFront());
   pill.toggleAttribute("data-speaking", speaking);
   const who = personaOf() ? personaOf().name : "Claude";
   const line = making && audio.paused ? t("s.st.voice") : t("player.speaking", {who});
   if ($("ppt").textContent !== line) $("ppt").textContent = line;
-  $("clear").hidden = !words || rec;
+  $("clear").hidden = !typed || rec;
   $("tools").hidden = ended;
+  $("imgrow").hidden = ended; if (ended && hasImages()) clearImages();   // call-attach.js
   // The tools' rows: the last answer when it is not already the slim row's, the copy of the words while there are some.
   $("toolplay").hidden = $("player").hidden || speaking || making;
   // Hands-free with the cover off: one green line instead of the field.

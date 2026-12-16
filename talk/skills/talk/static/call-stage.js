@@ -84,8 +84,6 @@ function adoptStage(url) {
 //   {type:'stage:follow', on, front}    the gear's switch (or Back to the voice) turned following on or off; with front
 //                                       the stage also fronts the board the voice fronted last (a board picked by hand,
 //                                       Key points among them, stops holding it)
-//   {type:'stage:lang', lang}           'en' or 'el': the page's language, said on load and on every change; the stage's
-//                                       own words (toolbar, counters, Copy, step control) follow it
 //   {type:'stage:steer', space, arrows}  whether Space, and ← →, steer the voice now (an answer is in the player): when they
 //                                       do, the stage and every frame in it hand those keys to the call page and let nothing
 //                                       in the board (the world's pan) take them
@@ -108,27 +106,20 @@ function toStage(msg) {
   if (!stageUp) { stageOutbox.push(msg); if (stageOutbox.length > 20) stageOutbox.shift(); return; }
   try { $("stage").contentWindow.postMessage(msg, stageOrigin); } catch {}
 }
-// The stage says its own words (Back to the voice, Board 2 of 3, Copy, the step control) in the page's language: it is told on
-// load and whenever the page's language changes (applyLang sets <html lang>, which is the one event that says so).
-let langSent = "";
 // Whether the keys steer the voice, told to the stage when it changes: the player has an answer (← →), or one is ready (Space).
 let steerSent = "";
 function sendSteer() {
   const e = typeof shownAnswer === "function" ? shownAnswer() : null;
-  const space = !!(current || (e && e.speech === "ready")), arrows = !!current;
-  const k = `${space}${arrows}`;
+  // a build-up in front takes the keys (call-build.js): Space is its main button unless Hold Space makes it the microphone's
+  const build = typeof buildFront === "function" && buildFront();
+  const space = build ? !(typeof holdsSpace === "function" && holdsSpace()) : !!(current || (e && e.speech === "ready"));
+  const arrows = build || !!current;
+  const k = `${space}${arrows}${build}`;
   if (k === steerSent) return;
   steerSent = k;
-  toStage({type: "stage:steer", space, arrows});
+  toStage({type: "stage:steer", space, arrows, build});
 }
 for (const ev of ["loadstart", "play", "pause", "emptied", "ended"]) audio.addEventListener(ev, sendSteer);
-function sendStageLang() {
-  const lang = typeof uiLang === "string" ? uiLang : "en";
-  if (lang === langSent) return;
-  langSent = lang;
-  toStage({type: "stage:lang", lang});
-}
-new MutationObserver(sendStageLang).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
 window.addEventListener("message", ev => {
   if (!stageOrigin || !$("stage") || ev.source !== $("stage").contentWindow || ev.origin !== stageOrigin) return;
   const m = ev.data;
@@ -139,12 +130,11 @@ window.addEventListener("message", ev => {
     // theme and following go first, and the queue's older copies of them are dropped.
     stageUp = true; stageReady();
     toStage({type: "stage:theme", theme: document.documentElement.dataset.theme});
-    langSent = ""; sendStageLang();
     steerSent = ""; sendSteer();
     toStage({type: "stage:zoom", zoom: screenMode === "tv" ? TV_ZOOM : 1});
     toStage({type: "stage:follow", on: follow});
     sendFoot();
-    for (const msg of stageOutbox.splice(0)) if (msg.type !== "stage:theme" && msg.type !== "stage:follow" && msg.type !== "stage:lang" && msg.type !== "stage:steer") toStage(msg);
+    for (const msg of stageOutbox.splice(0)) if (msg.type !== "stage:theme" && msg.type !== "stage:follow" && msg.type !== "stage:steer") toStage(msg);
     resync();
   }
   else if (m.type === "stage:follow") { pmCall("follow", {on: !!m.on, by: "stage"}); follow = !!m.on; paintSettings(); if (follow) resync(); }
@@ -164,6 +154,7 @@ window.addEventListener("message", ev => {
   }
   else if (m.type === "stage:key" && MEDIA_KEYS.has(m.key)) { pmNoteInput("key " + (m.key === " " ? "Space" : m.key) + "@stage"); mediaKey(m.key); }
   else if (m.type === "stage:play") playFrame(String(m.view || ""), Number(m.answer), Number(m.n));
+  else if (m.type === "stage:build") onStageBuild(m);   // a build-up's step and phase (call-build.js)
   else if (m.type === "stage:outline") paintBoardText(m);
   else if (m.type === "stage:ask") askAbout(String(m.text || ""));
   else if (m.type === "stage:found") sendStageTurn(Number(m.tries) > 1 ? tr("st.found", {name: String(m.name || m.key || ""), n: Number(m.tries)}) : tr("st.found.first", {name: String(m.name || m.key || "")}));
@@ -297,6 +288,8 @@ function paintReader() {
   const j = k < 0 ? -1 : rSents.findIndex(s => k >= s.first && k <= s.last);
   // a build-up's cause and `then` line are on the board already: while the voice says one, the strip is empty
   if (mode === "strip" && j >= 0 && onBoardSentence(rSents[j].el.textContent)) mode = "off";
+  // a build-up step's entry is its reason, which stands on the board's card: never read again under or over the stage
+  if (typeof isBuildEntry === "function" && isBuildEntry(e)) mode = "off";
   const paint = `${mode}|${active}|${k}|${sig}|${foreign ? 1 : 0}`;
   if (paint === rPaint) return;
   const [was, wasOn] = rPaint.split("|"), movedSentence = !rPaint.startsWith(`${mode}|${active}|`) || rSents[j]?.el.className.indexOf("cur") < 0;
@@ -533,6 +526,7 @@ function stateAt(e, pos) {
 // A deck on the stage is moved to a step of its own: slide and step, as the deck counts them (the slides skill's reader).
 const deckMsg = (c) => ({type: "stage:deck", view: c.view, slide: c.slide, step: c.step});
 function syncStage(e, pos) {
+  if (e.build) return;   // a build-up step's voice: the stage owns the step, the page sends it no frame or state (call-build.js)
   const st = stateAt(e, pos);
   if (cueSync || !sent || sent.id !== e.id) {
     toStage({type: "stage:state", front: st.front, frames: st.frames, keys: st.key ? st.key.index : 0, answer: e.n || null});
@@ -569,6 +563,7 @@ function followAgain(front = true) {
 const REST_HOLD_MS = 1500;
 let restTimer = 0;
 function restBoards(e) {
+  if (e.build) return;   // a build-up step's end, or a long pause in it, never moves the board
   const views = [...new Set((e.cues || []).filter(c => c.kind === "frame").map(c => c.view))];
   if (views.length) toStage({type: "stage:rest", views, answer: e.n || null});
 }
@@ -580,7 +575,7 @@ function showFailedAnswer() {
 }
 let answerSent = null;
 audio.addEventListener("play", () => {
-  if (current && current.id !== answerSent) {
+  if (current && current.id !== answerSent && !current.build) {   // a build-up step's voice is no answer the stage follows
     answerSent = current.id;
     toStage({type: "stage:answer", n: current.n || 0, follow: current.id !== readerAnswer});
   }

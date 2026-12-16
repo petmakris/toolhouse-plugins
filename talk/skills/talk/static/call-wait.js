@@ -87,7 +87,7 @@ let sendingText = false;   // a send is on its way: Enter pressed twice must not
 // `press`: the words of a button pressed (Next sends "next", call-next.js): sent as Send sends, marked `via: "button"`, and the field
 // is left as it is.
 async function sendText(replace = false, press = null) {
-  const raw = press ? "" : $("text").value, text = press || raw.trim(); if (!text || sendingText || heardComing()) return;
+  const raw = press ? "" : $("text").value, text = press || raw.trim(); if ((!text && !(hasImages() && !press)) || sendingText || heardComing()) return;
   if (!press && !replace && typedCommand(text)) return;   // I: "slower" and the like move the voice, they are not a question
   if (!emit("talk:send", {text}, true)) return;   // a listener that takes the turn over (cancels the event) sends it itself
   sendingText = true;
@@ -100,7 +100,14 @@ async function sendText(replace = false, press = null) {
   try {
     const body0 = press ? {text, via: "button"} : spoken ? {text, spoken} : {text};
     if (answering) body0.answering = answering;
+    const onBoard = typeof buildOnScreen === "function" ? buildOnScreen() : null;   // the build-up step on screen (call-build.js)
+    if (onBoard) body0.build = onBoard;
     if (target) body0.replaces = target.id;
+    if (!press && hasImages()) {   // the pictures go up first; the message names them (call-attach.js)
+      const names = await uploadImages();
+      if (names === null) { sendingText = false; $("sendtext").disabled = false; return; }
+      body0.images = names;
+    }
     const resp = await api("/api/say", {method: "POST", body: JSON.stringify(body0), headers: {"Content-Type": "application/json"}});
     const body = await resp.json().catch(() => ({}));
     // What you send moves the call on: the answer still playing stops, so the reply plays when it comes,
@@ -110,6 +117,7 @@ async function sendText(replace = false, press = null) {
       const via = press ? "button" : spoken ? "spoken" : "typed";
       if (target) noteSend(body.replaced === false ? tr("w.sent.old") : tr("w.replaced"), "", true);
       showMicNote("");   // the note about the last recording is old news once a typed message went through
+      if (body0.images) clearImages();
       clearSent(raw); if (!press) spoken = false; fitText(); release(); if (!audio.paused) audio.pause(); view.v = -1;
       turnSent({via, text, entry: body.entry ? body.entry.id : null});   // after the pause: its acknowledgement is not cut off
       if (answering) { answering = null; $("text").placeholder = tr("ph.talk"); clearStop(); }
@@ -118,7 +126,7 @@ async function sendText(replace = false, press = null) {
     else { showError(body.error || tr("w.fail.http", {code: resp.status})); noteSend(tr("w.notsent"), "warn"); }
   } catch (err) { showError(tr("w.fail", {why: err.message})); noteSend(tr("w.notsent"), "warn"); }
   sendingText = false;
-  $("sendtext").disabled = !$("text").value.trim();
+  $("sendtext").disabled = !$("text").value.trim() && !hasImages();
 }
 // The text field grows with what is typed, as far as the drawer lets it (call-drawer.js drawerCap), and Send waits for something to send.
 function fitText() {
@@ -127,7 +135,7 @@ function fitText() {
   t.style.height = "auto"; t.style.height = cap === Infinity || t.scrollHeight === 0 ? "" : Math.min(t.scrollHeight, cap) + "px";
   if (document.activeElement !== t || t.selectionStart === t.value.length) t.scrollTop = t.scrollHeight;   // dictated words: the newest line stays in view
   if (!t.value.trim()) spoken = false;
-  $("sendtext").disabled = !t.value.trim();
+  $("sendtext").disabled = !t.value.trim() && !hasImages();
   saveDraft(); fieldChanged();
   paintMic();
 }

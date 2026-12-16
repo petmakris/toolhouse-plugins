@@ -14,9 +14,10 @@ function turnsOf(entries) {
   let open = [];
   for (const e of entries) {
     if (e.who === "you") { if (!e.withdrawn) open.push(e); }
-    else if (e.who === "claude") {
+    else if (e.who === "claude" && !e.ahead) {   // a build-up step made ahead for its voice is shown once its reason opens (call-build.js)
       let q = null, also = [];
-      if (e.front) {   // the front desk's answer (talk_front.py): it takes the one line it answers, no other. It is not marked: it is the same Claude
+      if (e.build) {   // a build-up step answers no question: it is the board's reason read aloud
+      } else if (e.front) {   // the front desk's answer (talk_front.py): it takes the one line it answers, no other. It is not marked: it is the same Claude
         q = open.find((x) => x.id === e.front_for) || null;
         open = open.filter((x) => x !== q);
       } else if (e.superseded && !settledByRoom(e)) {
@@ -169,10 +170,21 @@ function buildTicks(q) {
     : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z"/></svg>';
   return el;
 }
+function buildImages(q) {
+  const row = document.createElement("div"); row.className = "qimgs";
+  for (const name of q.images) {
+    const link = document.createElement("a"); link.href = `/c/${CFG.call}/attachment/${name}`; link.target = "_blank"; link.rel = "noopener";
+    const pic = document.createElement("img"); pic.src = link.href; pic.alt = tr("img.alt"); pic.loading = "lazy";
+    link.append(pic); row.append(link);
+  }
+  return row;
+}
 function buildQuestion(q) {
   const b = document.createElement("div"); b.className = "q"; b.dataset.id = q.id; b.setAttribute("role", "listitem");
   const long = q.text.length > QUESTION_CHARS || q.text.split("\n").length > 6;
   const text = document.createElement("div"); text.className = "qt" + (long && !qOpen.has(q.id) ? " clamped" : ""); text.textContent = q.text;
+  if (q.images && q.images.length && q.text === "(image)") text.hidden = true;   // a picture sent with no words
+  if (q.images && q.images.length) b.append(buildImages(q));   // the pictures it carried (call-attach.js), above its words
   if (q.asked_at) b.append(text, buildAskedAt(q));   // a question heard in a meeting: when it was asked, not ticks (call-meeting.js)
   else b.append(text, buildTicks(q));
   if (long) {
@@ -233,7 +245,14 @@ function paintConvo() {
       node = {...built, sig}; turnNodes.set(t.a.id, node);
       if (current && current.id === t.a.id) { lastK = -2; lastWord = null; }
     }
-    order.push({el: node.el, at: turnBegan(t)});
+    order.push({el: node.el, at: turnBegan(t), build: !!t.a.build});
+  }
+  // A build-up step made ahead (an earlier entry) stands where the reader reached it: after every turn that began before.
+  for (const o of order.filter((x) => x.build)) {
+    const from = order.indexOf(o);
+    let to = from;
+    while (to + 1 < order.length && !order[to + 1].build && order[to + 1].at < o.at) to++;
+    if (to !== from) { order.splice(from, 1); order.splice(to, 0, o); }
   }
   for (const [id, node] of turnNodes) if (!keep.has(id)) { node.el.remove(); turnNodes.delete(id); }
   // The questions no answer has taken yet: the last ones in the list, under the newest answer.
@@ -252,7 +271,7 @@ function paintConvo() {
   }
   $("empty").hidden = !!turns.length || !!pending.length || waitActive() || meetingShown();
 }
-const turnBegan = (t) => Math.min(...[...t.also, ...(t.q ? [t.q] : []), t.a].map((x) => Number.isFinite(x.at) ? x.at : Infinity));
+const turnBegan = (t) => t.a.build ? (Number.isFinite(t.a.shown_at) ? t.a.shown_at : t.a.at) : Math.min(...[...t.also, ...(t.q ? [t.q] : []), t.a].map((x) => Number.isFinite(x.at) ? x.at : Infinity));
 
 // ---- the list follows the voice ---------------------------------------------------
 // The word being said stays in view while the reader leaves the list alone. Scrolled away, a small round button brings it back.
@@ -289,6 +308,7 @@ function highlight() {
   let k = -1;
   if (e && e.words && e.words.length && !audio.ended) {
     if (audio.currentTime > 0) k = wordAt(e, audio.currentTime);
+    if (e.build && typeof buildWord === "function") buildWord(e, k);   // the word lit on the board's reason (call-build.js)
     const unheard = !sent && e.id > (view.heard_upto ?? -1);
     if (audio.currentTime > 0 || (cueSync && ((sent && sent.id === e.id) || unheard))) {
       const lead = wordAt(e, audio.currentTime + LEAD_S * (audio.playbackRate || 1));

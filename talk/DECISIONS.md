@@ -1,0 +1,30 @@
+# Talk records why the current design was chosen
+
+Each decision is numbered and never renumbered. A decision that is replaced keeps its entry and says what replaced it.
+
+## D-001: Words decide, never sound
+
+What the user says counts only as transcribed words. Sound alone (noise, a cough, music, the room lifted by a phone's gain, the voice's own echo) never decides anything. This holds in three places:
+
+1. **Sending.** A turn reaches Claude only when its transcription holds real words. An empty text, "mm-hm" or the voice's echo is dropped (`/api/listen`).
+2. **Stopping the voice.** Speech over an answer leaves it playing. The answer stops only when the utterance comes back as a turn of words (`call-live.js`, `holdFor` and `sendLive`).
+3. **Ending the turn.** Once the server hears words, the pause is the time since the last new word. Sound with no new words never keeps the turn open (`call-live.js`, `liveChunk`). Before the first words come back, and when the server cannot stream words, sound that lasts 200 ms stands in for them, because there is nothing else to count yet.
+
+The user asked for this in a call on 11 December 2026 (note `nGIUOilI76lSW5yTkXSLMA`): "if we are actually interrupting the and the sending actual text to the server, not only on noise and and but only one, we have actual words that have been transcribed. And recognized."
+
+The fix of 11 December covered places 1 and 2 and was written down only as behaviour in `references/call-page.md`, with no record of the rule itself. Place 3 stayed on sound. On 16 December a phone's microphone gain kept a live turn open for 40 seconds, until live mode was switched off by hand. Place 3 follows the rule since then. A change to how the page listens is checked against all three places.
+
+## D-002: The page is in English; Greek is only a language to speak
+
+Talk's pages and the stage show their own words in English only. The "Language I speak" setting (English, Greek or Detect) sets how speech is transcribed and spoken, and nothing else: it never changes a button, a label or a tooltip. Answers keep their own language.
+
+Until 16 December 2026 the same setting also switched every label of the page and the stage to Greek, and Detect followed the latest answer's language. A Greek transcription then turned the page Greek while the answers stayed English. On 16 December 2026 the user asked why the interface supports more than one language, said it was concerning, and chose "Yes, English only". The Greek word tables, the `stage:lang` message and the stage's relabelling went with it. A new word of the page goes into the one English table in `call-i18n.js` (the stage's in `words.js`), never a second language.
+
+
+## D-003: The stage owns the step of a build-up, and the voice follows it
+
+A build-up on the stage (`[[show buildup: ...]]`) is stepped by the reader, never by the voice. The stage's editor holds one controller, and every press, key and message goes into it, in a call and on a stage alone. The call page follows the stage's `stage:build` messages: when a reason opens to be read aloud it asks `POST /api/build-part` for that step's entry and plays it while the stage is still at that reason; on any other phase it pauses that voice. Nothing moves the board by itself: the end of a step's voice, autoplay, the queue, a long pause and a seek never step it, and a question pauses it until the reader goes on.
+
+Until 16 December 2026 a build-up was a stepped board like any other: an answer walked it frame by frame with its voice, each step a short folded diff swapped in at once. The user rejected that ("this is nothing different than the diff view of the GitHub") and approved an editor that shows whole files and waits on each reason until the reader continues ("I need to allow playback only when I'm ready"). On the same day the user picked the bar under the code for the steps and the controls (plan `buedit`, decision card of `buedit-1-research`). The design is the plan's `build.md`, sections 3 and 4.
+
+A step's entry is an ordinary answer made from the spec's own sentences, with no Claude turn. The next step's entry is made ahead for its voice and carries `ahead` until the reader reaches it: the conversation shows a step only from then, at the place where it was reached, and a step never takes a question as its own. A change to how the page plays, queues or follows answers is checked against a build-up in front.

@@ -1005,3 +1005,22 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .att-meter > i{display:block;height:100%;width:0;background:var(--att-acc);transition:width .6s ease}
 @media (max-width:760px){.att-hud .att-deep,.att-hud .att-found{display:none}}
 @media (prefers-reduced-motion:reduce){.att-pulse,.att-tick.att-new.on,.att-toast{animation:none}.att-balloon,.att-dim{transition:none}}
+
+/* A build-up with its editor (webcompanion's buildup-editor.css) fills the board: no card, and its tabs stand where the
+   title row is. The boards' ‹ › and "2 of 3" move over the right end of that row, above .ed-room. */
+.pane.ed .pbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;padding:0;overflow:hidden}
+.pbody>.visual.buildup.edboard{flex:1 1 0;align-self:stretch;width:100%;min-height:0;padding:0;border:0;border-radius:0;container-type:normal}
+.bue .bue-end{padding:0 6px}
+.bue .bue-where:empty{display:none}
+.ed-room{width:var(--navw,0px)}
+.stage.ed-front .tabbar{left:auto;right:0;height:41px;padding:0 6px 0 0}
+.stage.ed-front .follow{order:-1;margin:0 6px 0 0}
+.stage.ed-front .boards{left:auto;right:8px}
+/* What stands at the foot of a board stands above the bar (90px); a reason card already holds the words being said */
+.stage.ed-front .caption.bar{bottom:106px}
+.stage.ed-front .stopcard,.stage.ed-front .att-quest{bottom:calc(106px + var(--foot,0px))}
+.stage.ed-front:has(.pane:not([hidden]) .bue[data-phase="reason"]) .caption{display:none}
+/* A stage opened alone has no data-theme: the editor's own dark colours follow the system's */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bue{--bue-earlier:#222A3A;--bue-strong:#2F5A3D;
+  --bue-mini:#5A5F66;--bue-mini-new:#81C995;--bue-mini-old:#5F86C9;--bue-seg-on:#E8EAED;--bue-seg-onink:#202124;--bue-card:#34373B;
+  --bue-shade:var(--shade,rgba(255,255,255,.08))}}

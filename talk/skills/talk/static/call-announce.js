@@ -61,6 +61,7 @@ function announceOnView(before) {
   if (!viewedOnce) { viewedOnce = true; for (const e of view.entries) if (e.who === "claude") announced.add(e.id); return; }
   view.entries.forEach((e, i) => {
     if (e.who !== "claude" || announced.has(e.id)) return;
+    if (e.build) { announced.add(e.id); return; }   // a build-up step: its reason is on the stage, and its voice plays only there
     announced.add(e.id);
     const q = questionBefore(i), short = q.length > 70 ? q.slice(0, 70) + "…" : q;
     const line = t("ann.arrived", {n: answerNumber(e)}) + (short ? ": " + short : "") + ".";

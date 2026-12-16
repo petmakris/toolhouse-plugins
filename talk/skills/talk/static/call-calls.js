@@ -81,7 +81,7 @@ function ageText(seconds) {
   return s < 45 ? t("age.now") : s < 3600 ? t("age.m", {n: Math.max(1, Math.round(s / 60))}) : s < 86400 ? t("age.h", {n: Math.floor(s / 3600)}) : t("age.d", {n: Math.floor(s / 86400)});
 }
 // The answers of this call that arrived while the user was not looking and have not been played.
-function unheardHere() { return view.entries.filter(e => e.who === "claude" && e.id > Math.max(view.heard_upto ?? -1, shownUpto)); }
+function unheardHere() { return view.entries.filter(e => e.who === "claude" && !e.ahead && e.id > Math.max(view.heard_upto ?? -1, shownUpto)); }
 let shownUpto = -1;         // the newest answer that was in the list while this tab was in sight: it was not missed
 function noteShown() {
   if (document.visibilityState !== "visible") return;

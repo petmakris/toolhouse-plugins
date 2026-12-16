@@ -137,7 +137,7 @@ function paintNext() {
   if (youSeen === null) youSeen = you ? you.id : -1;
   else if (you && you.id !== youSeen) { youSeen = you.id; if (!isNext(you.text)) walkOff(); }
   if (recorder || (live && live.speech) || $("text").value.trim()) walkOff();
-  const on = walkOn(), {k, n} = walkAt(), off = typeof panelHidden === "function" && panelHidden();
+  const on = walkOn() && !(typeof buildFront === "function" && buildFront()), {k, n} = walkAt(), off = typeof panelHidden === "function" && panelHidden();
   const row = $("walkrow"), pill = $("pill");
   const rowShows = !!on && !off && pill.dataset.h === "rest" && !pill.hasAttribute("data-rec") && !$("text").value.trim();
   if (row.hidden !== !rowShows) row.hidden = !rowShows;

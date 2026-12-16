@@ -1,6 +1,7 @@
 // ---- live mode: the microphone stays open --------------------------------------------
 // A loudness detector notices speech, keeping the moment before it so the first syllable is kept, and
-// sends it after a pause. Only voiced time counts, against a noise floor that follows the room.
+// sends it after a pause. Once the server hears words, the pause is the time since the last new word; before that, and when the
+// server cannot stream words, it is the time since sound that lasts, against a noise floor that follows the room.
 // The voice stops only when a turn is sent. Speech over an answer marks it (`held`) and the voice plays on, at full volume, for
 // the whole utterance: no sound and no words heard meanwhile stop it. Once the pause ends the utterance and the server takes its
 // words as a turn, the answer stops; when they are nothing (a cough, "mm-hm", the voice's own echo) it simply goes on. A spoken
@@ -179,15 +180,20 @@ function liveChunk(d) {
     return;
   }
   l.chunks.push(d); l.ms += ms;
-  if (lvl >= thr * 0.7) {
-    l.voiced += ms; l.lastVoice = now; l.blip = (l.blip || 0) + ms;
+  const sound = lvl >= thr * 0.7;
+  if (sound) {
+    l.voiced += ms; l.lastVoice = now;
     if (lipFaceNow(now)) l.facedMs += ms;
     if (lipSees(now)) l.mouthMs += ms;
-    // The pause ends only when the sound lasts: a phone's gain lifting the room between words must not restart the wait each time.
-    if (!l.quiet || l.blip >= LIVE.resumeMs) {
-      if (l.quiet) { l.resumes = (l.resumes || 0) + 1; l.longestQuiet = Math.max(l.longestQuiet || 0, l.quiet); }
-      l.quiet = 0; l.kept = false;
-    } else l.quiet += ms;
+  }
+  const p = l.piece;
+  if (p && p.streaming && p.words) {
+    // The server hears words: only new words keep the turn open. Sound alone (the room, a phone's gain, a click) never does.
+    if (p.newWords) { p.newWords = false; endQuiet(l); } else l.quiet += ms;
+  } else if (sound) {
+    // No words yet (the first second of a turn), or a server that cannot stream them: the pause ends only on sound that lasts.
+    l.blip = (l.blip || 0) + ms;
+    if (!l.quiet || l.blip >= LIVE.resumeMs) endQuiet(l); else l.quiet += ms;
   } else { l.blip = 0; l.quiet += ms; }
   // Speech the camera held back (a face with a shut mouth) interrupts once the mouth moves or the face goes.
   if (l.gated && !l.resting && !lipShutNow(now)) { l.gated = false; holdFor(l); }
@@ -234,8 +240,14 @@ $("ring").onclick = keepOpen;
 function lipSees(now) { return typeof lipMoving === "function" && lipMoving(now); }        // the mouth moves now
 function lipFaceNow(now) { return typeof lipFace === "function" && lipFace(now); }         // a face is in the picture now
 function lipShutNow(now) { return typeof lipShut === "function" && lipShut(now); }         // a face is there and its mouth is shut
+// The user is speaking again: the wait for the pause starts over, and the pause that ended is counted for mic.end.
+function endQuiet(l) {
+  if (l.quiet) { l.resumes = (l.resumes || 0) + 1; l.longestQuiet = Math.max(l.longestQuiet || 0, l.quiet); }
+  l.quiet = 0; l.blip = 0; l.kept = false;
+}
 function speechStarts() {
   const l = live;
+  if (typeof buildAsk === "function") buildAsk();   // a question begins: a build-up in front pauses (call-build.js)
   // The loud run that started the speech is speech already: it counts as voiced time.
   tl("mic.speech", {loud: l.loud, playing: !!current && !audio.paused, at: tlAt()});
   l.speech = true; l.chunks = l.pre.splice(0); l.ms = l.loud;
@@ -318,6 +330,8 @@ async function sendLive(u) {
   if (u.over) { q.set("interrupted", u.over.id); q.set("at", u.over.at); }
   if (hf && hf.mode === "only_me") { q.set("hf", "only_me"); if (hfNamed) q.set("named", "1"); }   // the server's front desk holds what was not meant for it (call-handsfree.js)
   if (u.resting) q.set("resting", "1");   // heard and dropped by the server, unless it is the words that wake the page
+  const onBoard = !u.resting && typeof buildOnScreen === "function" ? buildOnScreen() : null;   // the build-up step on screen (call-build.js)
+  if (onBoard) q.set("build", JSON.stringify(onBoard));
   const sayingBack = u.resting ? null : answering;  // the [[say back]] question this utterance may answer: it goes with the turn
   if (sayingBack) q.set("answering", sayingBack);
   if (!u.resting) { busy = true; paintAll(); }
@@ -384,6 +398,7 @@ function runCommand(cmd, body) {
   if (cmd === "withdraw") { flash(t("live.taken")); if (held) { held.armed = false; } return; }  // settle resumes a held answer
   const h = held;
   release();
+  if (cmd === "resume" && typeof buildFront === "function" && buildFront()) { buildDo("main"); return; }   // "go on", "continue": the board's main button
   if (cmd in SPEED_STEP) { speedBySpeech(cmd, h); return; }
   if (cmd === "pause") { audio.pause(); return; }
   // resume, repeat and back all play

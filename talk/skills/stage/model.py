@@ -620,28 +620,42 @@ def buildup_source(cwd: Path, raw: str) -> dict:
 
 
 def buildup_frames(source: dict) -> list[dict]:
-    """A build-up's frames as buildup.js counts them: {id, step, tab, lines}. The id is the frame's key without
-    `step:` (before, 1, 1b, 2, rest), and `lines` the numbers its rows show, for a point at lines."""
+    """A build-up's frames as buildup.js counts them: {id, step, tab, rows, lines}. The id is the frame's key without
+    `step:` (before, 1, 1b, 2, rest), `rows` the numbers its folded rows show, and `lines` the numbers a point may name.
+    A board with an `editor` section shows the whole file, so its `lines` are every line of the file with that step
+    in; without the section they are the rows."""
     built = source["built"]
-    out = [{"id": "before", "step": 0, "tab": 0, "lines": []}] if built.get("before") else []
+    editor = built.get("editor")
+    paths = [f["path"] for f in editor["files"]] if editor else []
+    sizes = [len(f["before"]) for f in editor["files"]] if editor else []
+    out = [{"id": "before", "step": 0, "tab": 0, "rows": [], "lines": []}] if built.get("before") else []
     for i, step in enumerate(built.get("steps") or [], 1):
+        for move in editor["steps"][i - 1]["moves"] if editor else []:
+            sizes[move["file"]] += len(move["put"]) - move["take"]
         for t, file in enumerate(step.get("files") or []):
-            out.append({"id": f"{i}{chr(97 + t) if t else ''}", "step": i, "tab": t,
-                        "lines": sorted({r[1] for r in file.get("lines") or [] if r[0] != "~" and r[1] is not None})})
+            rows = sorted({r[1] for r in file.get("lines") or [] if r[0] != "~" and r[1] is not None})
+            lines = list(range(1, sizes[paths.index(file["path"])] + 1)) if file.get("path") in paths else rows
+            out.append({"id": f"{i}{chr(97 + t) if t else ''}", "step": i, "tab": t, "rows": rows, "lines": lines})
     if built.get("rest"):
-        out.append({"id": "rest", "step": len(built.get("steps") or []) + 1, "tab": 0, "lines": []})
+        out.append({"id": "rest", "step": len(built.get("steps") or []) + 1, "tab": 0, "rows": [], "lines": []})
     return out
 
 
 def buildup_model(source: dict) -> scene.SceneModel:
-    """A build-up's scene model: one part per frame (`part:1`, `part:1b`, `part:rest`) and one per line a frame
-    shows (`part:1b.12`, inside its frame). The parts have no names, so a sentence never steps the board; only
-    [[point: step 3 B]] does. The stage draws the frame of the part being said."""
+    """A build-up's scene model: one part per frame (`part:1`, `part:1b`, `part:rest`) and one per line its folded
+    rows show (`part:1b.12`, inside its frame). The parts have no names, so a sentence never steps the board; only
+    [[point: step 3 B]] does. The stage draws the frame of the part being said.
+
+    Every other line of a frame is a part too, through `spans` and not listed: each saved frame of a scene holds the
+    model's keys, and the lines of whole files would fill the board."""
+    frames = buildup_frames(source)
     parts = []
-    for f in buildup_frames(source):
+    for f in frames:
         parts.append({"id": f["id"]})
-        parts += [{"id": f"{f['id']}.{n}", "parent": f["id"]} for n in f["lines"]]
-    return scene.parts_model(parts)
+        parts += [{"id": f"{f['id']}.{n}", "parent": f["id"]} for n in f["rows"]]
+    model = scene.parts_model(parts)
+    model.spans = {f["id"]: len(f["lines"]) for f in frames if f["lines"] != f["rows"]}
+    return model
 
 
 def depth_source(cwd: Path, raw: str) -> dict:

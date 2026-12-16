@@ -26,8 +26,6 @@
 //     {type:'stage:key', view, index}     key point number index (from 1) was just said: it gets the bar
 //                                         and a short glow; the Key points tab is never fronted for it
 //     {type:'stage:theme', theme}         'light' or 'dark', chosen on the call page
-//     {type:'stage:lang', lang}           'en' or 'el': the language the page's words are in; the stage says its own words
-//                                         (words.js) in it. A stage opened alone follows the browser's language
 //     {type:'stage:zoom', zoom}           how large everything draws: 1 at a desk, more on a TV across the room
 //     {type:'stage:follow', on, front}    the call page's switch turned following on or off; with `front` the stage also goes
 //                                         back to the board the voice fronted last (a board picked by hand, Key points among them,
@@ -43,7 +41,12 @@
 //     {type:'stage:caption', text, answer} the sentence being said ('' clears it): a bubble under the scene part
 //                                         being said, else a line at the stage's foot
 //     {type:'stage:foot', w, h}           the call page's pill stands over the stage's bottom centre: its width, and its top's
-//                                         height over the stage's foot (0, 0: no pill). A screen board keeps clear of it
+//                                         height over the stage's foot (0, 0: no pill). A screen board keeps clear of it,
+//                                         and a build-up's editor keeps the width plus 24px free at its bar's right end
+//     {type:'stage:build-do', view, do, step}  a press on the build-up in front: `do` is main, next, back, replay, step
+//                                         (with `step`) or pause
+//     {type:'stage:build-word', view, step, at, len}  the word being said, as a place in the step's reason (`why`, a
+//                                         space, `then`)
 //     {type:'stage:state', front, frames, keys, answer}  after a jump: every scene's frame as a snap, then the
 //                                         front and the key point lit (0: none). It replaces the whole picture:
 //                                         frames waiting for a view not here yet are dropped first
@@ -54,8 +57,14 @@
 //     {type:'stage:follow', on}                                  following changed here (a tab tap, a chip, a step
 //                                                                by hand, Back to the voice, a new answer)
 //     {type:'stage:shown', view}                                 this board is in front now, by the voice or by hand
-//     {type:'stage:steer', space, arrows}                        Space, and ← →, steer the voice now: the stage and every
-//                                                                same-origin frame in it hand them up and take them from the board
+//     {type:'stage:steer', space, arrows, build}  (talk to stage) Space, and ← →, steer the voice now: the stage and every
+//                                                                same-origin frame in it hand them up and take them from the board.
+//                                                                `build`: they reach the build-up in front. `space` false
+//                                                                takes the Space hint off its reason card
+//     {type:'stage:build', view, step, steps, phase, say}        the build-up in front, on every change of phase (before, reason,
+//                                                                code, held, paused, done) and when it comes to the front.
+//                                                                `say`: a reason opened to be read aloud. {view:null}:
+//                                                                another board is in front
 //     {type:'stage:key', key}                                    Space, ArrowLeft or ArrowRight pressed here, on nothing
 //                                                                that takes keys: the call page pauses or moves the answer
 //     {type:'stage:missing', view}                               a chip asked for a view this stage does not hold
@@ -74,6 +83,7 @@
 //     takes it only from this window and origin and sends it to the server (references/server.md, "The postmortem").
 // Unknown types are ignored.
 import { applyFrame, beingSaid, settled, stepLabel } from "./scene.js";
+import { buildId, builtInFront, editorReady, editorWords, hasEditor, keepStep, pointOf, readStep } from "./editor-board.js";
 import { closeLanesPop, layoutLanes, renderLanes } from "./lanes.js";
 import { layoutMap, renderMap } from "./map.js";
 import { centreTarget, columnWidths, keepTarget, restScale } from "./fit.js";
@@ -81,7 +91,7 @@ import { outlineOf } from "./outline.js";
 import { paintScreen, refitScreen, renderScreen, screenPartAt } from "./screenboard.js";
 import { askOpen, depthInView, growDepth, hideAnswers, paintAttention, tapWorld, worldInView } from "./attention.js";
 import { planWorldCall, worldKey } from "./world.js";
-import { getLang, setLang, w as wd, wn as wdn } from "./words.js";
+import { w as wd, wn as wdn } from "./words.js";
 import { captureErrors, createRecorder, listen, relayUp } from "./vendor/postmortem.browser.js";
 
 const VENDOR = ["highlight.min.js", "marked.min.js", "purify.min.js"]
@@ -141,7 +151,7 @@ function pm(kind, data, ids) {
   try { pmRec.record("stage", kind, data, ids ? { ids } : undefined); } catch { /* never stops the stage */ }
 }
 // What a message from the call page carries that is worth keeping: its type and its small fields, never a sentence or a whole body.
-const PM_FIELDS = ["view", "n", "animate", "answer", "on", "front", "manual", "follow", "index", "theme", "lang", "zoom", "space", "arrows"];
+const PM_FIELDS = ["view", "n", "animate", "answer", "on", "front", "manual", "follow", "index", "theme", "lang", "zoom", "space", "arrows", "build", "do", "step"];
 function pmBrief(m) {
   const out = { type: m.type };
   for (const k of PM_FIELDS) if (m[k] !== undefined) out[k] = m[k];
@@ -893,6 +903,8 @@ function renderInline(v, seq) {
       if (!current()) return;
       if (window.DOMPurify) paintScene(v, box, src); else note(box, wd("note.scene"), retryLibs);
     });
+  } else if (hasEditor(src) && !v.noEditor) {
+    box.className = "visual buildup edboard";   // mounted once it is in the page (mountEditor)
   } else if (src.format === "buildup") {
     // Code rebuilt piece by piece (webcompanion's buildup.js draws a frame): the voice's points pick the frame, and the
     // board's own Back, Next, tabs and dots move it by hand.
@@ -1431,6 +1443,9 @@ function setFoot(m) {
   const w = Number(m.w), h = Number(m.h);
   pill = w > 0 && h > 0 ? { w, h } : null;
   document.documentElement.style.setProperty("--foot", `${footRoom()?.h ?? 0}px`);   // a find's banner and a stop's card stand above it
+  // a build-up's bar keeps the pill's width, plus 24px, free at its right end
+  if (pill) document.documentElement.style.setProperty("--bue-room", `${footRoom().w}px`);
+  else document.documentElement.style.removeProperty("--bue-room");
   for (const box of document.querySelectorAll(".visual.screenb")) refitScreen(box);
 }
 function showTerm(term, means, anchor) { openPop(term.trim(), means, [], anchor); }
@@ -1489,7 +1504,12 @@ function fillPane(v, update = false, why = "") {
   v.prev = update ? { ...v.snap } : null;
   v.filled = true; v.stale = false; v.applied = null;
   const body = document.createElement("div"); body.className = "pbody";
-  v.pane.replaceChildren(header(v), body);
+  dropEditor(v);
+  // a build-up with its editor fills the pane: its tabs stand in the place of the title row
+  const editing = hasEditor(src) && !v.noEditor;
+  v.pane.classList.toggle("ed", editing);
+  v.pane.replaceChildren(...(editing ? [body] : [header(v), body]));
+  if (selectedName() === v.body.name) syncBuild();
   if (langOf(src)) v.pane.setAttribute("lang", "el"); else v.pane.removeAttribute("lang");
   if (src.type === "inline") {
     let box;
@@ -1499,6 +1519,7 @@ function fillPane(v, update = false, why = "") {
       body.append(p); return;
     }
     body.append(box);
+    if (editing) mountEditor(v, box, seq);
     if (src.format === "code" && first) requestAnimationFrame(() => scrollToMark(box));
     const left = src.format === "change" && src.hunks_total ? src.hunks_total - src.hunks.length : 0;
     if (src.format === "change" && (src.more > 0 || (left > 0 && src.hunks.length && src.hunks[0].n))) {
@@ -1643,15 +1664,15 @@ function showBoards(on) {
 // when nothing here takes keys (a button, a field, the list), instead of scrolling the board.
 if (embedded) document.addEventListener("keydown", (e) => {
   if (![" ", "ArrowLeft", "ArrowRight"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-  const at = document.activeElement;
-  if (at && at !== document.body && at.closest("button, a, input, textarea, select, [contenteditable], [tabindex], .boards")) return;
+  const at = document.activeElement, code = at?.classList?.contains("bue-code");   // a build-up's code takes no keys of its own
+  if (at && at !== document.body && !code && at.closest("button, a, input, textarea, select, [contenteditable], [tabindex], .boards")) return;
   e.preventDefault();
   if (!(e.key === " " && e.repeat)) post({ type: "stage:key", key: e.key });
 });
 // Whether Space and ← → steer the voice now, as the call page says (stage:steer). While they do, no frame in the stage keeps
 // them: a world pans on the arrows, a page scrolls on Space, and a press must be one thing, a step of the voice. The frames
 // are the stage's own (same origin), reached from the window down, so the hook runs before any handler of the page's own.
-const steer = { space: false, arrows: false };
+const steer = { space: false, arrows: false, build: false };
 function handKey(key, repeat) { if (!(key === " " && repeat)) post({ type: "stage:key", key }); }
 const hooked = new WeakSet();   // the documents already hooked
 function steerFrames(win) {
@@ -1675,14 +1696,24 @@ if (embedded) {
   // A frame of the stage loading: from then on it, and the frames it makes, hand the keys up.
   document.addEventListener("load", (e) => { if (e.target && e.target.tagName === "IFRAME") steerFrames(e.target.contentWindow); }, true);
 }
-// On a stage opened on its own, ← and → walk the boards, as the ‹ and › buttons do.
+// On a stage opened on its own, ← and → walk the boards, as the ‹ and › buttons do. A build-up steps first: Space is its
+// main button and the arrows are its back and next, and at either end an arrow goes on to the next board.
 if (!embedded) document.addEventListener("keydown", (e) => {
-  if (!["ArrowLeft", "ArrowRight"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (![" ", "ArrowLeft", "ArrowRight"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   const at = document.activeElement;
   if (at && at.closest("input, textarea, select, [contenteditable], .boards")) return;
-  const front = views.get(selectedName()), bu = front?.pane?.querySelector(".visual.buildup");
-  if (bu && stepBuildup(front, bu, e.key === "ArrowLeft" ? -1 : 1)) { e.preventDefault(); return; }  // a build-up steps first
-  const btn = root.querySelector(e.key === "ArrowLeft" ? ".navbtn.prev" : ".navbtn.next");
+  const front = views.get(selectedName()), ed = front?.editor;
+  if (e.key === " ") {
+    if (!ed || at?.closest("button, a")) return;   // a button the keyboard is on keeps its own Space
+    e.preventDefault();
+    if (!e.repeat) ed.do("main");
+    return;
+  }
+  const by = e.key === "ArrowLeft" ? -1 : 1;
+  if (ed?.do(by < 0 ? "back" : "next")) { e.preventDefault(); return; }
+  const bu = front?.pane?.querySelector(".visual.buildup:not(.edboard)");
+  if (bu && stepBuildup(front, bu, by)) { e.preventDefault(); return; }
+  const btn = root.querySelector(by < 0 ? ".navbtn.prev" : ".navbtn.next");
   if (!btn || btn.disabled) return;
   e.preventDefault();
   btn.click();
@@ -1706,6 +1737,10 @@ function select(name, arrive = false) {
     }
   }
   updateNav();  // once every tab is marked: mid-loop, the board left behind still counts as selected
+  if (was !== name) views.get(was)?.editor?.do("pause");   // nothing types behind another board
+  const shown = views.get(name);
+  if (shown?.editor) showEditor(shown);
+  syncBuild();
   if (was !== name) closePops();
   if (was !== name) post({ type: "stage:shown", view: name });  // the call's Play plays the board in front
   if (captionText) placeCaption();
@@ -1818,8 +1853,10 @@ function upsert(body) {
 function remove(name) {
   const v = views.get(name); if (!v) return;
   v.renderSeq++;  // drop any fill still waiting for it
+  dropEditor(v);
   v.tab.remove(); v.pane.remove(); views.delete(name);
   updateNav();
+  syncBuild();
 }
 
 // The version counts as on the page only once its body was read: a read that failed (a lost connection) is made again
@@ -2058,6 +2095,7 @@ function paintFrame(v, box, animate = false) {
   const { scene, n } = on;
   paintAttention(v, box, scene, n, !!animate && v.applied === n - 1, attEnv(v));
   if (box.classList.contains("depthb")) { paintDepth(v, scene, n, animate); v.applied = n; stepText(v, scene, n); return; }
+  if (box.classList.contains("edboard")) { pointEditor(v, scene, n); v.applied = n; return; }
   if (box.classList.contains("buildup")) {
     const at = buildupAt(scene, n);
     if (at) paintBuildup(v, box, at.key, !!animate && v.applied === n - 1, at.lines);
@@ -2129,7 +2167,7 @@ function buildupAt(scene, n) {
     const id = keys[0].split(".")[0];
     const nums = keys.filter((k) => k.startsWith(id + ".")).map((k) => +k.slice(id.length + 1));
     const key = id === "before" || id === "rest" ? id : "step:" + id;
-    return { key, lines: nums.length ? [Math.min(...nums), Math.max(...nums)] : null };
+    return { key, i, lines: nums.length ? [Math.min(...nums), Math.max(...nums)] : null };
   }
   return null;
 }
@@ -2161,6 +2199,93 @@ function tapBuildup(v, box, e) {
   else return;
   const again = box.querySelector(go ? `[data-bu-frame="${go.dataset.buFrame}"]` : `[data-bu-step="${by.dataset.buStep}"]`);
   if (again && !again.disabled) again.focus();
+}
+
+// ---- A build-up with its editor -------------------------------------------------------------
+// webcompanion's BuildupEditor holds one controller: a press on its bar, a key and a message all go into it. The stage
+// owns the step, and says every change of phase to the call page (stage:build), which follows with the voice.
+function mountEditor(v, box, seq) {
+  const go = () => {
+    if (v.renderSeq !== seq || !box.isConnected) return;
+    const built = v.body.source.built, room = document.createElement("div");
+    room.className = "ed-room";   // the boards' ‹ › and "2 of 3" stand over it, at the tab row's right end
+    let ed = null;
+    try {
+      ed = globalThis.BuildupEditor?.mount(box, built, { paint: highlightLines, reduced, end: room,
+        words: (key, vars) => editorWords(key, vars, spaceSteers()), on: (e) => onBuild(v, e) });
+    } catch (e) { console.error("stage:", e); }
+    if (!ed) { v.noEditor = true; fillPane(v, false, "no editor"); syncBuild(); return; }   // the cards of buildup.js
+    ed.keys({ space: false, arrows: false });   // the stage hands them on: in a call the page's, alone to do()
+    const id = buildId(built), saved = readStep(v.body.name, id);
+    v.editor = ed; v.buildId = id;
+    v.pointed = saved?.seen || null;
+    v.restore = saved?.step || 0;
+    // shown in the next frame, when the pane this fill is for is visible and measured
+    requestAnimationFrame(() => { if (v.editor === ed) showEditor(v); });
+    syncBuild();
+  };
+  if (globalThis.BuildupEditor && window.hljs) go();
+  else Promise.all([editorReady(), libsReady()]).then(go);
+}
+function dropEditor(v) {
+  v.editor?.destroy();
+  v.editor = null;
+}
+// The board is visible: the step kept over a reload goes in, then the voice's point.
+function showEditor(v) {
+  if (!v.editor || v.pane.hidden) return;
+  const step = v.restore;
+  v.restore = 0;
+  if (step) v.editor.show(step);
+  paintFrame(v);
+}
+// A point moves the editor once, when the voice reaches it: a later frame that keeps it, the answer's rest and a page
+// loaded again leave the reader's own steps as they are. A hidden board takes the point when it comes to the front.
+function pointEditor(v, scene, n) {
+  const at = buildupAt(scene, n);
+  if (!at || !v.editor || v.pane.hidden) return;
+  const answer = Object.keys(v.body.scenes || {}).find((k) => v.body.scenes[k] === scene) ?? v.body.answer ?? "";
+  const sig = `${answer}:${at.i}:${at.key}:${at.lines || ""}`;
+  if (sig === v.pointed) return;
+  const to = pointOf(v.body.source.built, at.key, at.lines);
+  if (!to) return;
+  v.pointed = sig;
+  v.editor.show(to.step, to.lines, to.path);
+  pm("buildup.point", { view: v.body.name, key: at.key, lines: at.lines }, { answer: v.answer, n: v.frame });
+}
+// A reason not yet continued is kept as the step before it: nothing of its code was seen, and nothing plays after a reload.
+function onBuild(v, e) {
+  keepStep(v.body.name, { id: v.buildId, step: e.phase === "reason" ? e.step - 1 : e.step, seen: v.pointed });
+  if (selectedName() === v.body.name) sayBuild(v.body.name, e);
+}
+let buildSaid = builtInFront() ? "reloaded" : null;   // the build-up the call page was last told of, and where it stood
+function sayBuild(view, { step, steps, phase, say }) {
+  buildSaid = `${view} ${step} ${steps} ${phase}`;
+  builtInFront(true);
+  post({ type: "stage:build", view, step, steps, phase, say });
+}
+// The board in front changed, or was drawn again.
+function syncBuild() {
+  const name = selectedName(), v = name ? views.get(name) : null;
+  const editing = !!v?.pane.classList.contains("ed");
+  root.querySelector(".stage").classList.toggle("ed-front", editing);
+  if (v?.editor) {
+    const s = v.editor.state();
+    if (buildSaid !== `${name} ${s.step} ${s.steps} ${s.phase}`) sayBuild(name, { step: s.step, steps: s.steps, phase: s.phase, say: false });
+  } else if (!editing && buildSaid) {
+    buildSaid = null;
+    builtInFront(false);
+    post({ type: "stage:build", view: null });
+  }
+}
+const spaceSteers = () => !embedded || steer.space;
+// The hint on an open reason card says Space only while Space reaches the board.
+function paintHints() {
+  for (const v of views.values()) {
+    if (v.editor?.state().card !== "reason") continue;
+    const hint = v.pane.querySelector(".bue-ck");
+    if (hint) hint.textContent = editorWords("hint", {}, spaceSteers());
+  }
 }
 
 // The part being said is exposed as the current one (aria-current), so a screen reader can find it; nothing is drawn for it.
@@ -2246,45 +2371,6 @@ function restUnstepped() {
   }
 }
 
-// The stage's own words again, in the language just set: the toolbar and its lists, the empty card, every board's header,
-// and the boards whose drawing holds words (a diagram's lanes, the key points).
-function relabel() {
-  document.documentElement.lang = getLang();
-  root.querySelector(".tabbar").setAttribute("lang", getLang());
-  followEl.textContent = wd("back.voice"); followEl.title = wd("back.voice"); followEl.setAttribute("aria-label", wd("back.voice"));
-  navEl.setAttribute("aria-label", wd("boards"));
-  navEl.querySelector(".prev").setAttribute("aria-label", wd("board.prev"));
-  navEl.querySelector(".next").setAttribute("aria-label", wd("board.next"));
-  boardsEl.querySelector("h4").textContent = wd("boards");
-  tabsEl.setAttribute("aria-label", wd("stage.label"));
-  stopEl.setAttribute("aria-label", wd("stop.group"));
-  const card = panesEl.querySelector(".emptycard");
-  if (card && !panesEl.querySelector(".empty").classList.contains("failed")) {
-    card.querySelector("h2").textContent = wd("empty.title"); card.querySelector(".msg").textContent = wd("empty.line");
-  }
-  const tiles = card ? [...card.querySelectorAll(".tile > span")] : [];
-  ["code", "diagram", "table", "page"].forEach((k, i) => { if (tiles[i]) tiles[i].textContent = wd("kind." + k); });
-  card?.querySelector(".retry")?.replaceChildren(wd("retry"));
-  for (const v of views.values()) {
-    setTabTitle(v);
-    if (!v.filled) continue;
-    const src = v.body.source;
-    if (src.type === "inline" && (src.format === "visual" || src.format === "points")) {
-      if (v.pane.hidden) v.stale = true; else fillPane(v, true, "language");
-      continue;
-    }
-    const old = v.pane.querySelector("header.phead");
-    if (old) old.replaceWith(header(v));
-    const sc = hasScene(v) ? sceneOf(v) || painted(v)?.scene : null;
-    if (sc && v.applied != null) {
-      stepText(v, sc, v.applied);
-      const back = v.pane.querySelector(".stepback"), next = v.pane.querySelector(".stepnext");
-      if (back) back.disabled = v.applied <= 0;
-      if (next) next.disabled = v.applied >= sc.rest;
-    }
-  }
-  updateNav(); barRoom();
-}
 
 // A deck is moved through its step API (framework/deck.js: messages deck:go, deck:ready, deck:at), never with key events.
 // The last place asked for stays in `v.deckWant`: a deck that is still loading, or loads again, is moved when it says deck:ready.
@@ -2322,7 +2408,12 @@ function onMessage(m) {
     lightKey(n);
     if (v && selectedName() !== v.body.name) markUpdated(v, true);
   }
-  else if (m.type === "stage:steer") { steer.space = !!m.space; steer.arrows = !!m.arrows; }
+  else if (m.type === "stage:steer") { steer.space = !!m.space; steer.arrows = !!m.arrows; steer.build = !!m.build; paintHints(); }
+  else if (m.type === "stage:build-do") {
+    const v = views.get(String(m.view));
+    if (v?.editor && selectedName() === v.body.name) v.editor.do(String(m.do), m.step);
+  }
+  else if (m.type === "stage:build-word") views.get(String(m.view))?.editor?.word(Number(m.step), Number(m.at), Number(m.len));
   else if (m.type === "stage:answer") {
     closePops();
     if (m.follow !== false) setFollow(true);
@@ -2346,8 +2437,9 @@ function onMessage(m) {
     for (const v of views.values()) if (v.depth) themeFrame(v.depth.frame);
     for (const v of views.values()) if (v.world) worldTheme(v);
     for (const v of views.values()) if (v.sandbox && v.sandbox.last) postSandbox(v, v.sandbox.last);
+    // a build-up's minimap is painted on a canvas: a scroll event draws it again in the new colours
+    for (const code of document.querySelectorAll(".bue-code")) code.dispatchEvent(new Event("scroll"));
   }
-  else if (m.type === "stage:lang") { if (setLang(m.lang)) relabel(); }
   else if (m.type === "stage:follow") { setFollow(!!m.on); if (m.on && m.front) frontVoice(); }
   else if (m.type === "stage:outline") postOutline(String(m.view || ""));
   else if (m.type === "stage:caption") { captionText = String(m.text || ""); placeCaption(); }

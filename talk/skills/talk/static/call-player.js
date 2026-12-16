@@ -154,7 +154,7 @@ function startQueued() {
   if (!queued || stopped) return;   // an answer waiting at a question keeps the next one waiting
   const e = view.entries.find(x => x.id === queued.id) || queued; queued = null;
   const at = view.entries.findIndex(x => x.id === e.id);
-  if (at < 0 || e.superseded || userMovedOn(at) || narrationOver(e)) { paintAll(); return; }
+  if (at < 0 || e.superseded || e.build || userMovedOn(at) || narrationOver(e)) { paintAll(); return; }   // a build-up step plays only at its reason (call-build.js)
   if (userBusy() || recorder || !autoplay) { paintAll(); return; }
   if (playingElsewhere()) { elsewhere = true; load(e, false); paintAll(); return; }
   load(e, true); paintAll();
@@ -206,7 +206,7 @@ function traceStop(kind) {
 audio.addEventListener("pause", () => traceStop("pause"));
 audio.addEventListener("emptied", () => traceStop("replaced"));
 function maybeAutoplay() {
-  const fresh = view.entries.filter(e => e.who === "claude" && playable(e) && !seen.has(e.id) && !meetingHeld(e) && !narrationOver(e));   // a meeting answer waits for the room to go quiet (state `release`)
+  const fresh = view.entries.filter(e => e.who === "claude" && playable(e) && !seen.has(e.id) && !meetingHeld(e) && !narrationOver(e) && !e.build);   // a build-up step plays only when the stage opens its reason (call-build.js)   // a meeting answer waits for the room to go quiet (state `release`)
   if (!fresh.length) return;
   for (const e of fresh) seen.add(e.id);
   // An answer to a question the user has since replaced or added to is kept unspoken (the server never read it aloud): it

@@ -203,6 +203,7 @@ const KEYS = [
   {group: "g.listen", rows: [
     {id: "play", keys: ["Space"], what: "k.play"},
     {id: "sentence", keys: ["←", "→"], what: "k.sentence"},
+    {id: "buildup", keys: ["Space", "←", "→"], what: "k.buildup"},
     {id: "speed", keys: ["Alt", "S"], what: "k.speed"}]},
   {group: "g.move", rows: [
     {id: "message", keys: ["Alt", "M"], what: "k.message"},
@@ -269,6 +270,8 @@ function arrowsFree() {
 // The keys steer the answer wherever nothing is being typed: on this page, on the stage (which
 // passes them on as stage:key), and in the text field while it is empty. False: the key was not used.
 function mediaKey(key) {
+  const b = typeof buildKey === "function" ? buildKey(key) : null;   // a build-up in front: the keys are its steps (call-build.js)
+  if (b !== null) return b;
   if (recorder || openPop || (busy && talkMode !== "live")) return false;
   if (key === " ") {
     const e = shownAnswer();
@@ -343,10 +346,11 @@ if ("mediaSession" in navigator) {
 }
 
 // ---- talking -----------------------------------------------------------
-const LANG_NAMES = {auto: null, en: "English", el: "Ελληνικά"};   // Detect is said in the page's language (lang.auto)
+// The languages you speak in, named in the page's words (lang.<code>); the page itself is always English.
 for (const code of CFG.languages) {
   const b = document.createElement("button"); b.type = "button"; b.dataset.lang = code;
-  if (code === "auto") { b.dataset.t = "lang.auto"; b.textContent = t("lang.auto"); } else b.textContent = LANG_NAMES[code] || code.toUpperCase();
+  const key = "lang." + code;
+  if (I18N.en[key]) { b.dataset.t = key; b.textContent = t(key); } else b.textContent = code.toUpperCase();
   b.onclick = () => { language = code; store.set("language", code); paintAll(); };
   $("lang").append(b);
 }
@@ -375,6 +379,7 @@ function setMode(mode) {
 
 async function startRecording(how = "tap") {
   if (starting) return;
+  if (typeof buildAsk === "function") buildAsk();   // a question begins: a build-up in front pauses
   showPop(null);
   showError(""); showMicNote("");
   const refused = !CFG.token && accountRefusal();   // no account picked: the first press is refused before the microphone is asked
@@ -464,7 +469,11 @@ function sendPieces(r) {
       if (!resp.ok || b.stream === false) r.streaming = false;
       else if (typeof b.partial === "string" && r.streaming && !r.closed) {
         if (b.echo === true) { r.heard = ""; hideHeard(); }   // the loudspeaker's own voice heard back: never shown as the user's words
-        else { r.heard = b.partial; heardLive(b.partial, r); }
+        else {
+          const n = b.partial.trim() ? b.partial.trim().split(/\s+/).length : 0;
+          if (n > (r.words || 0)) { r.words = n; r.newWords = true; }   // new words: the user still speaks (call-live.js)
+          r.heard = b.partial; heardLive(b.partial, r);
+        }
       }
     } catch { r.streaming = false; }
   });

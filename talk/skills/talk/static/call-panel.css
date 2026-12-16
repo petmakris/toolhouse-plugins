@@ -23,12 +23,11 @@
 /* ---- the title ---- */
 .phead{flex:none;display:flex;align-items:center;gap:2px;min-height:calc(54px * var(--tv));padding:0 8px 0 18px}
 .topic{flex:1;min-width:0;margin:0;font:600 1em/1.3 var(--sans);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* the one Notes button: a chat bubble, the word, and a blue count of the notes waiting for you (amber when one is stalled) */
-.notesbtn{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;margin-left:6px;padding:0 10px 0 11px;border:1px solid var(--line);border-radius:999px;
-  background:var(--panel);color:var(--ink);font:500 .87em var(--sans);white-space:nowrap;text-decoration:none}
-.notesbtn:hover{background:var(--shade)}
-.notesbtn[aria-expanded="true"]{border-color:var(--acc-mid);background:var(--acc-soft)}
-.notesbtn .dot{min-width:20px;height:20px;padding:0 6px;border-radius:10px;font:600 11.5px/20px var(--sans);text-align:center;color:var(--on-acc);background:var(--acc)}
+/* Sessions: an icon button like the others in the head; the count of notes that wait sits on its corner */
+.notesbtn{position:relative;flex:none;width:36px;height:36px;margin-left:4px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background-color .15s,color .15s}
+.notesbtn:hover{background:var(--shade);color:var(--ink)}
+.notesbtn[aria-expanded="true"]{color:var(--acc);background:var(--acc-soft)}
+.notesbtn .dot{position:absolute;top:0;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;font:600 10px/16px var(--sans);text-align:center;color:var(--on-acc);background:var(--acc)}
 .notesbtn .dot[hidden]{display:none}
 .notesbtn[data-need="stalled"] .dot{background:var(--warn);color:var(--panel)}
 
@@ -611,16 +610,16 @@ button{-webkit-user-select:none;user-select:none}
 @media (prefers-reduced-motion:reduce){.hf-words{scroll-behavior:auto}.hf-words .w,.a .w,.reader .w{transition:none}}
 
 /* Who answers (call-dictate.js): the chip beside the title on a persona's note, and under a persona's answer its sources as links and what it kept. */
-.pchip{flex:none;max-width:45%;margin:0 auto 0 8px;padding:3px 10px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font:600 .78em var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pchip[hidden]{display:none}
-.phead:has(.pchip:not([hidden]):not(.squeezed)) .topic{flex:0 1 auto;min-width:40%}
-/* the machine this Talk runs on: a quiet outlined chip beside the title, so the Mac's page and main's are told apart */
-.mchip{flex:none;overflow:hidden;text-overflow:ellipsis;margin:0 auto 0 8px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font:500 .74em var(--sans);white-space:nowrap}
-.mchip[hidden]{display:none}
+/* The machine this Talk runs on and the persona that answers: icons beside the title, each naming itself in its tooltip (title).
+   The words stay in the element for its name and its tooltip; only the icon is drawn, so the title keeps the room (16 December 2026).
+   Flex, not grid: in a grid the hidden words took a second row and pushed the icon up. */
+.mchip,.pchip{flex:none;width:32px;height:32px;margin-left:2px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:0;overflow:hidden;color:var(--muted)}
+.pchip{color:var(--acc);background:var(--acc-soft)}
+.mchip::before,.pchip::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+.mchip{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M8 20h8M12 16v4'/%3E%3C/svg%3E")}
+.pchip{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20a8 8 0 0 1 16 0'/%3E%3C/svg%3E")}
+:is(.mchip,.pchip)[hidden]{display:none}
 :is(.mchip,.pchip).squeezed{display:none}
-.phead:has(.mchip:not([hidden]):not(.squeezed)) .topic{flex:0 1 auto;min-width:40%}
-.mchip:has(+ .pchip:not([hidden])){margin-right:0}
-.mchip:not([hidden]) + .pchip{margin-left:6px}
 .srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .srcs a{max-width:100%;padding:4px 10px;border-radius:999px;background:var(--bubble);color:var(--acc);font:500 .8em var(--sans);text-decoration:none;overflow-wrap:anywhere}
 .srcs a:hover{background:var(--shade)}
@@ -763,6 +762,11 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
   background:rgba(32,33,36,.92);color:#E8EAED;box-shadow:0 10px 30px -10px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.07);
   -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);white-space:nowrap;animation:pillin .22s ease-out}
 @keyframes pillin{from{opacity:0;transform:translate(-50%,8px)}}
+/* a build-up in front (call-build.js): the pill stands at the right end of the board's bar, 90 px high under the code, centred on
+   its height and 14 px from the stage's right edge; the stage keeps the pill's width plus 24 px free there (stage:foot). The TV's
+   zoom makes the bar 1.35 times as high. */
+.wpill[data-bar]{left:auto;right:14px;bottom:21px;transform:none;animation:none}
+.app[data-tv] .wpill[data-bar]{bottom:calc(45px * 1.35 - 24px)}
 .pwalk{display:flex;align-items:center;gap:2px}
 .wpill .wb{width:40px;height:40px;color:#E8EAED}
 .wpill .wb svg{width:18px;height:18px}
@@ -815,6 +819,8 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
   .wpill .wb,.pmic{width:44px;height:44px}
   .wpill .wb svg{width:20px;height:20px}
   .wpill .wcount{font-size:14px}
+  .wpill[data-bar]{bottom:17px}
+  .app[data-tv] .wpill[data-bar]{bottom:calc(45px * 1.35 - 28px)}
 }
 /* reduced motion: every state a still pose */
 @media (prefers-reduced-motion:reduce){.wpill,.pmic::before,.pmic::after,.pmic .sayw i{animation:none!important}.pmic[data-state="speaking"] .sayw i{transform:scaleY(.65)}
@@ -831,12 +837,10 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 /* ---- the head's switch: the stage, or the conversation alone (call-stage.js setConv). Two toggle buttons, never a menu. ---- */
 .viewsw{flex:none;display:inline-flex;gap:2px;margin-left:6px;padding:2px;border:1px solid var(--line);border-radius:999px}
 .viewsw[hidden]{display:none}
-.viewsw button{height:30px;padding:0 9px;border-radius:999px;font:500 .8em var(--sans);color:var(--muted);white-space:nowrap}
+.viewsw button{width:32px;height:30px;display:grid;place-items:center;border-radius:999px;color:var(--muted)}
 .viewsw button:hover{color:var(--ink)}
 .viewsw button[aria-pressed="true"]{background:var(--bubble);color:var(--ink);font-weight:600}
 /* beside the stage the panel is narrow: the Sessions button keeps only its bubble so the switch fits */
-.app:not([data-conv]) .phead:has(.viewsw:not([hidden])) .notesbtn .nl{display:none}
-.app:not([data-conv]) .phead:has(.viewsw:not([hidden])) .notesbtn{padding:0 9px}
 
 /* ---- conversation mode on a wide page: no stage, the conversation is the page, in one column read from a distance ----
    The layout is a phone's (call.css), with the column held to a reading width; the newest answer is set larger. */
@@ -864,3 +868,19 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 .narr button{flex:none;min-width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:var(--ink);font:600 .87em var(--sans);cursor:pointer}
 .narr button:hover{background:var(--shade)}
 .narr button:disabled{opacity:.4;cursor:default}
+
+/* ---- pictures sent with a message (call-attach.js): the thumbnails above the field, the drop zone while a file is dragged ---- */
+.imgstrip{display:flex;gap:8px;padding:4px 6px 6px;overflow-x:auto;scrollbar-width:none}
+.imgstrip[hidden]{display:none}
+.imgstrip::-webkit-scrollbar{display:none}
+.imgthumb{position:relative;flex:none;width:64px;height:64px}
+.imgthumb img{display:block;width:100%;height:100%;object-fit:cover;border-radius:12px;background:var(--bubble);box-shadow:0 0 0 1px var(--line)}
+.imgx{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--panel);box-shadow:0 0 0 2px var(--panel)}
+.imgx:hover{opacity:.85}
+.imgx:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.q .qimgs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.q .qimgs img{display:block;max-width:min(240px,100%);max-height:180px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 1px var(--line);cursor:zoom-in}
+.dropzone{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--bg) 78%,transparent);pointer-events:none}
+.dropzone[hidden]{display:none}
+.dropcard{display:flex;flex-direction:column;align-items:center;gap:10px;padding:36px 48px;border-radius:24px;border:2px dashed var(--acc);background:var(--panel);color:var(--ink);font:500 1.05em var(--sans)}
+.dropcard svg{color:var(--acc)}

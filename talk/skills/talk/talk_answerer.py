@@ -204,12 +204,15 @@ def folder_matches(folders: list[Folder], text: str, whole: bool = False) -> lis
 # ---- the prompt ---------------------------------------------------------------------------------------------------
 
 def said_text(said: list[dict]) -> str:
-    """What the person said in a turn, in order: their lines as words, a guess they picked noted after it."""
+    """What the person said in a turn, in order: their lines as words, a guess they picked noted after it. A line said while a
+    build-up was in front is led by what was on screen ("[On screen: build-up T, step 3 of 5]")."""
     parts = []
     for line in said or []:
         if line.get("who") not in (None, "you"):
             continue
         text = str(line.get("text") or "").strip()
+        if text and line.get("on_screen"):
+            text = f"[{line['on_screen']}]\n{text}"
         if text:
             parts.append(text)
     return "\n\n".join(parts)
@@ -290,7 +293,7 @@ def meeting_message(words: str, ctx: dict) -> str:
 
 def plan(call_id: str, session: str | None, text: str, cwd: Path, *, refine: bool = False, message: str | None = None,
          environ=None, account: str | None = None, voice_only: bool = False, stage_back: bool = False,
-         meeting: bool = False) -> Plan:
+         meeting: bool = False, extra_dirs: tuple = ()) -> Plan:
     """The command for one turn. `text` is what the person said (it names the session); `message` is what Claude is
     given when that differs (a refine wraps the words in the recipe). A note with no session yet starts one (`--session-id`, `--name`); one that has
     resumes it. A refine reads only: its tools are cut down to Read, Grep and Glob. `voice_only`: no stage is in front of the
@@ -308,6 +311,8 @@ def plan(call_id: str, session: str | None, text: str, cwd: Path, *, refine: boo
     if refine:
         # `--tools` and `--add-dir` take any number of values: written as one word each, so the prompt is never read as one
         argv += ["--tools=Read,Grep,Glob"] + [f"--add-dir={root}" for root in project_roots(environ)]
+    if extra_dirs:   # the folders of the pictures a message carries: Claude may read them though they are outside its folder
+        argv += [f"--add-dir={d}" for d in extra_dirs]
     argv += ["--", message if message is not None else text]  # after `--`: a note that starts with a dash is still the prompt
     env = dict(environ)
     env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"   # what a person tells a note is for the note, never kept in Claude's memory files

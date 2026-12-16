@@ -171,6 +171,7 @@ function paintAll() {
   // The conversation, Claude thinking at its end, the line above the field, then what is said for a screen reader.
   paintConvo(); paintMeeting(); paintWait(); paintNote(); paintAnnounce();
   if (typeof paintNarrate === "function") paintNarrate();   // call-narrate.js
+  if (typeof paintBuild === "function") paintBuild();   // a build-up step's voice that has come (call-build.js)
   if (typeof sendSteer === "function") sendSteer();
 }
 

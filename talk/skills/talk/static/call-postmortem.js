@@ -1,8 +1,7 @@
 // The call's postmortem, page side: what this page does is recorded always, with what the stage, the world and its live pages passed up
 // to it, and sent in small batches to the server (POST /api/postmortem/ingest), where `talk_client.py postmortem` reads it back. The
 // library is @petmakris/postmortem, which the webcompanion package carries as postmortem.global.js (window.Postmortem). Nothing
-// here acts by itself: recording never throws, never waits and drops when the queue is full. The Report a problem button (the library's
-// control, in the panel's head) is the person's: it opens only when pressed and sends only on Send. The server side is `talk_postmortem.py`;
+// here acts by itself: recording never throws, never waits and drops when the queue is full. The server side is `talk_postmortem.py`;
 // the contract is `references/server.md`, "The postmortem".
 const PM = window.Postmortem || null;
 const pmRec = PM ? PM.createRecorder({capacity: 600, ids: {call: CFG.call || ""}}) : null;
@@ -82,50 +81,7 @@ const pmIds = m => ({answer: m.answer === null || m.answer === undefined || m.an
 function pmStageSend(msg) { if (msg && typeof msg.type === "string") pmCall("stage.send", {...pmBrief(msg), queued: typeof stageUp === "boolean" ? !stageUp : undefined}, pmIds(msg)); }
 function pmStageRecv(m) { if (m && typeof m.type === "string") pmCall("stage.recv", pmBrief(m), pmIds(m)); }
 
-// ---- Report a problem -------------------------------------------------------------------------------------------------------------
-// What the stage was on when the person pressed it: the answer, the frame, the audio second, the board in front.
-function pmContext() {
-  const e = pmAnswer(), out = {call: CFG.call};
-  if (e && e.n) out.answer = e.n;
-  try {
-    if (typeof frontBoard === "string" && frontBoard) {
-      out.stage_front = frontBoard;
-      if (sent && sent.frames && sent.frames[frontBoard] !== undefined) out.frame = sent.frames[frontBoard];
-    }
-    out.follow = !!follow;
-    if (typeof stageList !== "undefined") out.boards = stageList.map(v => String(v.name));
-  } catch { /* the stage may not exist */ }
-  if (current && Number.isFinite(audio.currentTime)) out.audio_at = +audio.currentTime.toFixed(2);
-  out.playing = !audio.paused && !audio.ended;
-  out.page = typeof PAGE_ID === "string" ? PAGE_ID : "";
-  return out;
-}
-// The entries of the last second or so are still on their way (the stage and the world pass theirs up in short batches): send what this page
-// holds, give them a moment to arrive, send again, then tell the server, so the window the session reads holds what the person saw.
-async function pmSendReport({note, marker}) {
-  if (pmQueue) pmQueue.flush();
-  await new Promise(r => setTimeout(r, 450));
-  if (pmQueue) pmQueue.flush();
-  const r = await api("/api/problem", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({note, marker})});
-  if (!r.ok) {
-    let why = "HTTP " + r.status;
-    try { why = (await r.json()).error || why; } catch { /* keep the status */ }
-    throw new Error(why);
-  }
-}
-let pmControl = null, pmControlLang = "";
-// The button is for a call: not for the page with no call yet, nor for a past note read only. Mounted again when the page's language changes.
-function pmShowControl() {
-  const slot = $("reportslot");
-  if (!PM || !slot) return;
-  const want = !!CFG.token && !CFG.readonly;
-  const lang = typeof uiLang === "string" ? uiLang : "en";
-  if (pmControl && (!want || lang !== pmControlLang)) { pmControl.destroy(); pmControl = null; }
-  if (!want || pmControl) return;
-  pmControlLang = lang;
-  pmControl = PM.mountReportControl(slot, {recorder: pmRec, getContext: pmContext, onReport: pmSendReport,
-    words: {button: tr("pm.button"), title: tr("pm.title"), placeholder: tr("pm.placeholder"), send: tr("pm.send"), cancel: tr("pm.cancel"),
-            sending: tr("pm.sending"), sent: tr("pm.sent"), failed: tr("pm.failed", {why: "{why}"})}});
-}
-function pmOnView() { pmSending(); pmShowControl(); }
-new MutationObserver(pmShowControl).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
+// ---- no Report a problem button -----------------------------------------------------------------------------------------------------
+// The page has no Report a problem button (16 December 2026): every call records always, and the session reads the log itself
+// with `talk_client.py postmortem`, so a person never has to mark a moment for it.
+function pmOnView() { pmSending(); }

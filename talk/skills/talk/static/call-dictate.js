@@ -207,7 +207,7 @@ function pickAccount(name) {
 }
 const acctWhen = ts => {
   if (!ts) return "?";
-  try { return new Date(ts * 1000).toLocaleString(uiLang === "el" ? "el-GR" : "en-GB", {weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false}).replace(",", ""); }
+  try { return new Date(ts * 1000).toLocaleString("en-GB", {weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false}).replace(",", ""); }
   catch { return "?"; }
 };
 // The share of the week used, as a ring with the number inside (36 px, like a persona's picture).
@@ -382,12 +382,12 @@ function buildKept(s) {
 // ---- Copy, Refine, Send -------------------------------------------------------------------------------------------
 // A dictated note's recording is being turned into words: the field shows them as heard so far, and the words heard replace it.
 const heardComing = () => DICTATE && busy && endMode !== "send";
-const actsOn = () => !heardComing() && !CFG.readonly && !view.ended && !recorder && !!$("text").value.trim();
+const actsOn = () => !heardComing() && !CFG.readonly && !view.ended && !recorder && (!!$("text").value.trim() || hasImages());
 function paintActs() {
   paintAttach(); paintAsk(); paintWho(); paintAcctCard();
-  $("actrefine").hidden = !!personaOf();   // Refine is Talk's own Claude run: a persona's note has none
+  $("actrefine").hidden = !!personaOf() || (!$("text").value.trim() && hasImages());   // Refine needs words   // Refine is Talk's own Claude run: a persona's note has none
   const on = actsOn(), el = $("acts");
-  $("actcopy").hidden = !on;   // Copy is a row of the tools behind + (call-drawer.js)
+  $("actcopy").hidden = !on || !$("text").value.trim();   // Copy is a row of the tools behind + (call-drawer.js)
   if (el.hidden === !on) return;
   el.hidden = !on;
 }

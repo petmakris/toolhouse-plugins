@@ -7,7 +7,8 @@
 // the panel but a press.
 //
 // While the panel is hidden a dark pill stands at the bottom centre of the stage, above the sentence strip and never over it
-// (#wpill, in the stage's own box): a speech bubble that shows the conversation again, the microphone, and during a walk the
+// (#wpill, in the stage's first row beside the board, so it shows also on a wide page with no stage yet: Start, a note, before the
+// first Send, 16 December 2026): a speech bubble that shows the conversation again, the microphone, and during a walk the
 // step count with ‹ ▶ › (call-next.js). The microphone's look is the call's state, as the cell's was:
 //   idle       a plain microphone: no microphone is open             listening  green, bars that follow the microphone's level
 //   hearing    green, the bars, a wider glow                         thinking   a quiet blue spinner round the microphone
@@ -67,6 +68,9 @@ function paintCell() {
   if (off) $("app").dataset.panel = "off"; else $("app").removeAttribute("data-panel");
   $("hidepanel").hidden = !stageRoom();
   if (pill.hidden === off) pill.hidden = !off;
+  // a build-up in front: the pill stands at the right end of the board's bar, not over its controls (call-build.js)
+  const bar = off && typeof buildFront === "function" && buildFront();
+  if (pill.hasAttribute("data-bar") !== bar) { pill.toggleAttribute("data-bar", bar); sendFoot(); }
   if (!off) { micLevels.stop(); return; }
   const state = cellState(), label = t("pill.mic", {state: t(MIC_TIP[state])}), chat = t("pill.chat");
   if (mic.dataset.state !== state) mic.dataset.state = state;
@@ -77,7 +81,7 @@ function paintCell() {
 // The stage is told how much of its foot the pill covers, on every change: shown, hidden, or wider with a walk's buttons.
 function sendFoot() {
   const p = $("wpill"), w = p.offsetWidth;
-  toStage({type: "stage:foot", w, h: w ? p.parentElement.clientHeight - p.offsetTop : 0});
+  toStage({type: "stage:foot", w, h: w ? $("stagewrap").clientHeight - p.offsetTop : 0});
 }
 new ResizeObserver(sendFoot).observe($("wpill"));
 // The bars inside a listening microphone: each follows the microphone's level (levels, call-input.js), a little apart.

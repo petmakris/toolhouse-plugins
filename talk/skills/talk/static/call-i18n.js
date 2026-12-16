@@ -1,10 +1,8 @@
-// The page's own words, in English and in Greek. One small table per language and t(key, vars): the words of the page are looked
-// up here, never written where they are shown. The language is the user's "Speech language" choice in the settings: English or
-// Greek as chosen, and with Detect the language of the latest answer (the browser's language until there is one). The choice sets
-// <html lang>, and applyLang() puts the words into the markup that carries data-t (text), data-t-aria (aria-label), data-t-tip
-// (the tooltip), data-t-title and data-t-ph (placeholder). What the server and the answers say is not here: it is the answer's own
-// language. A key missing from Greek falls back to English (test_call_i18n.py holds the two tables to the same keys).
-// Placeholders are {name}; a count has a key with .one and .other (tn).
+// The page's own words, in English only (16 December 2026: the page no longer follows the language spoken; Greek stays a
+// language to speak in, never the page's). One table and t(key, vars): the words of the page are looked up here, never written
+// where they are shown. applyLang() puts them into the markup that carries data-t (text), data-t-aria (aria-label), data-t-tip
+// (the tooltip), data-t-title and data-t-ph (placeholder). What the server and the answers say is not here: it is the answer's
+// own language. Placeholders are {name}; a count has a key with .one and .other (tn).
 const I18N = {
   en: {
     "narr.title": "Narrating {title}", "narr.part": "Part {n} of {parts}", "narr.stop": "Stop", "narr.back": "Previous step", "narr.next": "Next step", "narr.name": "Narration",
@@ -102,12 +100,10 @@ const I18N = {
     "set.screen": "Text size", "set.desk": "Desk", "set.tv": "TV", "set.panel": "Panel", "set.panel.where": "Where the panel sits", "set.left": "Left",
     "set.right": "Right", "set.theme": "Appearance", "set.light": "Light", "set.dark": "Dark", "set.system": "Auto", "set.voice": "Voice",
     "set.lang": "Language", "set.lang.aria": "Language I speak", "set.speed": "Speed", "set.autoplay": "Play new answers by themselves",
-    "pm.button": "Report a problem", "pm.title": "Something went wrong here", "pm.placeholder": "What went wrong? (optional)", "pm.send": "Send report",
-    "pm.cancel": "Cancel", "pm.sending": "Sending...", "pm.sent": "Sent. The session has it.", "pm.failed": "The report was not sent: {why}",
     "set.follow": "Stage follows the voice", "set.keys": "Keyboard shortcuts", "set.subtitles": "Subtitles under the stage",
     "acct.title": "Speech service", "acct.billed": "Billed to: {who}", "acct.billed.none": "Billed to: not said", "acct.key": "Key: vault {key}", "acct.own": " · used only by Talk",
     "acct.shared": "Shared with {names}. Talk's use is on that bill.", "acct.unknown": "Not described: the service was started without TALK_SPEECH_ACCOUNT",
-    "set.end": "End call", "set.close": "Close", "lang.auto": "Detect",
+    "set.end": "End call", "set.close": "Close", "lang.auto": "Detect", "lang.en": "English", "lang.el": "Greek",
     "voice.cloud": "a cloud voice: quick to start, billed per character", "voice.local": "A voice made on this computer: free, a little slower to start",
     "voice.failed": "The voice was not changed.", "voice.hear": "Hear {name}", "voice.sample": "The sample did not play.",
     "http": "HTTP {code}",
@@ -116,7 +112,7 @@ const I18N = {
     "keys.title": "Keyboard shortcuts",
     "keys.note": "Every key has a button. Letters go to the message field, so the shortcuts use Alt.",
     "g.listen": "Listening", "g.move": "Moving around", "g.talk": "Talking",
-    "k.play": "Play or pause the answer", "k.sentence": "Back or forward one sentence", "k.speed": "Next voice speed",
+    "k.play": "Play or pause the answer", "k.sentence": "Back or forward one sentence", "k.buildup": "On a build-up: the main button, then the step before or after", "k.speed": "Next voice speed",
     "k.message": "Go to the message field", "k.player": "Go to the player", "k.voice": "Follow the voice again", "k.keys": "Show this list",
     "k.close": "Close the open window", "k.send": "Send what is waiting", "k.newline": "New line in the message", "k.talk": "Talk, or Stop while recording",
     // talking
@@ -175,6 +171,9 @@ const I18N = {
     "w.closed": "Closed. You can close this tab.",
     "head.notes": "Sessions", "act.refine": "Refine", "act.send": "Send", "act.group": "What to do with these words",
     "act.copied": "Copied.", "act.copiedattach": "Copied. Paste it in a terminal to continue this session.", "act.copyfail": "Could not copy. Select the words and copy them.", "act.nocall": "The session could not be made: {why}",
+    "img.row": "Attach image", "img.strip": "Attached images", "img.remove": "Remove image", "img.drop": "Drop an image to attach it",
+    "img.alt": "Attached image", "img.notimage": "Only pictures can be attached: PNG, JPEG, GIF or WebP.", "img.toomany": "At most {n} images go with one message.",
+    "img.fail": "Could not send the image: {why}", "img.sending": "Sending the image",
     "tools.name": "Tools", "tools.play": "Play the last answer", "tools.camera": "Camera", "tools.copy": "Copy the message",
     "act.clear": "Clear", "act.cleared": "The message was cleared.", "act.undo": "Undo", "rec.discard": "Discard", "hf.stop": "Stop",
     "player.speaking": "{who} is speaking", "player.hint": "tap a word to jump", "draft": "Draft",
@@ -246,242 +245,8 @@ const I18N = {
     "pl.load.missing": "Cannot load the audio file: it is missing or not supported.",
     "pl.load": "Cannot load the audio file.",
   },
-  el: {
-    "narr.title": "Αφήγηση: {title}", "narr.part": "Μέρος {n} από {parts}", "narr.stop": "Τέλος", "narr.back": "Προηγούμενο βήμα", "narr.next": "Επόμενο βήμα", "narr.name": "Αφήγηση",
-    "s.playanyway": "Αναπαραγωγή",
-    "set.display": "Προβολή",
-    "set.focusonly": "Ακούω μόνο όταν αυτή η καρτέλα είναι μπροστά",
-    "panel.hide": "Απόκρυψη της συνομιλίας", "k.panel": "Απόκρυψη ή εμφάνιση της συνομιλίας", "pill.name": "Η κλήση", "pill.chat": "Εμφάνιση της συνομιλίας", "pill.mic": "{state}. Πατήστε για να μιλήσετε", "walk.name": "Η περιήγηση", "walk.step": "Βήμα {n}", "walk.count": "Βήμα {n}",
-    "walk.prev": "Ακούστε το προηγούμενο βήμα", "walk.next": "Επόμενο βήμα", "walk.auto": "Συνέχεια μόνο του", "walk.autooff": "Σταματήστε τη συνέχεια", "cell.s.needs": "Κάτι σας περιμένει", "cell.s.idle": "Μικρόφωνο κλειστό",
-    "hf.label": "Χωρίς χέρια", "hf.title": "Χωρίς χέρια: ακούω ξανά μετά από κάθε απάντηση", "hf.leave": "Τέλος", "hf.mute": "Σίγαση", "hf.unmute": "Ήχος", "hf.s.muted": "Σίγαση", "hf.awake": "Η οθόνη μένει αναμμένη όσο ισχύει το χωρίς χέρια.",
-    "hf.nolock": "Ο περιηγητής δεν κράτησε την οθόνη αναμμένη, οπότε μπορεί να σβήσει.", "hf.nowords": "Πείτε τι χρειάζεστε.", "hf.nomic": "Το χωρίς χέρια είναι κλειστό. {why}",
-    "hf.ended": "Το χωρίς χέρια είναι κλειστό. {why}", "hf.announce.on": "Το χωρίς χέρια είναι ανοιχτό. Μιλήστε όποτε θέλετε.", "hf.announce.off": "Το χωρίς χέρια είναι κλειστό.",
-    "hf.s.listening": "Ακούω", "hf.s.hearing": "Σας ακούω", "hf.s.thinking": "Σκέφτομαι", "hf.s.speaking": "Μιλάω", "hf.s.paused": "Σε παύση",
-    "hf.modes": "Πώς ακούει το χωρίς χέρια", "hf.mode.only_me": "Μόνος μου", "hf.when": "Σε τι απαντά", "hf.when.any": "Ό,τι είναι για μένα", "hf.when.named": "Ξεκινά με «Claude»",
-    "hf.cap.named": "Απαντά μόνο σε πρόταση που ξεκινά με «Claude», και σε απάντηση αμέσως μετά από μια απάντησή του. Τα υπόλοιπα κρατιούνται πίσω.", "hf.mode.meeting": "Σύσκεψη", "hf.change": "Αλλαγή του πώς ακούει το χωρίς χέρια",
-    "hf.cap.only_me": "Για όταν είστε μόνος: στον δρόμο, στο γυμναστήριο, στο γραφείο. Ακούει το μικρόφωνο αυτής της συσκευής, και ο Claude κρατά πίσω ό,τι δεν ήταν για αυτόν.",
-    "hf.cap.meeting": "Το Mac ακούει την αίθουσα και την κλήση. Ο Claude κρατά σημειώσεις και απαντά όταν κάποιος ξεκινά με «Claude».",
-    "hf.line.meeting": "Σύσκεψη · απαντά στο «Claude» · {n} λεπ.", "hf.line.paused": "Σύσκεψη · σε παύση · πείτε «Claude, άκου ξανά»",
-    "hf.nomeeting": "Η σύσκεψη δεν ξεκίνησε. {why}", "hf.announce.meeting": "Η σύσκεψη είναι ανοιχτή. Ο Claude ακούει την αίθουσα.",
-    "hf.full": "Πλήρης οθόνη", "hf.unfull": "Έξοδος από πλήρη οθόνη", "hf.nofull": "Ο περιηγητής δεν άνοιξε πλήρη οθόνη. {why}", "hf.held": "Ακούστηκε, δεν στάλθηκε", "hf.sendany": "Στείλτε το έτσι κι αλλιώς", "hf.sendfail": "Δεν στάλθηκε: {why}",
-    "s.settled": "Λύθηκε από την αίθουσα, γι' αυτό δεν ειπώθηκε.", "mt.title": "Σύσκεψη", "mt.live": "Ο Claude ακούει · {n} λεπ.", "mt.paused": "Σε παύση · {n} λεπ.", "mt.notes": "Σημειώσεις της σύσκεψης",
-    "mt.none": "Δεν έχει ειπωθεί ακόμη κάτι που αξίζει να κρατηθεί.", "mt.heard": "Ακούστηκε στην αίθουσα", "mt.askedat": "Ρωτήθηκε στις {time}",
-    "set.hfcover": "Σκούρο κάλυμμα στο χωρίς χέρια",
-    "trouble.hear": "Η ηχογράφησή σας δεν έγινε κείμενο: {why}", "trouble.again": "Δοκιμάστε ξανά",
-    "trouble.voice": "Η φωνή δεν δημιουργήθηκε: {why}", "trouble.voice.fix": "Δημιουργία φωνής ξανά",
-    "set.end.title": "Όταν σταματώ να μιλάω",
-    "set.end.send": "Αποστολή μετά την παύση",
-    "set.end.stop": "Διακοπή μετά την παύση",
-    "set.end.manual": "Χειροκίνητα",
-    "set.delay.send": "Παύση πριν την αποστολή",
-    "set.delay.stop": "Διακοπή ακρόασης μετά από παύση",
-    "set.delay": "Παύση",
-    "set.delay.def": "5 s · προεπιλογή",
-    "set.how": "Για να μιλήσω",
-    "set.how.tap": "Πάτημα για έναρξη και λήξη",
-    "set.how.space": "Κρατώ το Space",
-    "set.how.mic": "Κρατώ το μικρόφωνο",
-    "end.help.send": "Μετά από μια παύση η σειρά σας στέλνεται. Ένας δακτύλιος μετράει αντίστροφα στο πεδίο· κάθε ήχος ή ένα πάτημα στον δακτύλιο κρατά τη σειρά ανοιχτή.",
-    "end.help.stop": "Η παύση απλώς κλείνει το μικρόφωνο. Τα λόγια σας μένουν στο πεδίο μέχρι να πατήσετε Αποστολή ή Return.",
-    "end.help.tap": "Το μικρόφωνο ανοίγει όταν το πατάτε και κλείνει όταν το πατήσετε ξανά. Καμία παύση δεν τελειώνει ούτε στέλνει τίποτα.",
-    "end.help.space": "Κρατήστε πατημένο το Space οπουδήποτε στη σελίδα ενώ το πεδίο είναι άδειο. Όταν το αφήσετε το μικρόφωνο σταματά· δεν στέλνει ποτέ.",
-    "end.help.mic": "Κρατήστε πατημένο το μικρόφωνο και αφήστε το για να σταματήσει. Σύρετε προς τα πάνω για να μείνει ανοιχτό και πατήστε το για να σταματήσει.",
-    "ring.aria": "Συνεχίστε: αποστολή σε {n} δευτερόλεπτα",
-    "ring.keep": "Ακούω ακόμη · δεν στάλθηκε τίποτα",
-    "lock.hint": "Σύρετε προς τα πάνω για κλείδωμα",
-    "rec.stop": "Ακούω · σταματώ μετά από {n} s ησυχίας",
-    "rec.manual": "Ηχογράφηση · πατήστε Τέλος και κάθε λέξη μένει",
-    "rec.space": "Ακούω όσο κρατάτε το Space · αφήστε το για να σταματήσω",
-    "rec.hold": "Ακούω όσο κρατάτε πατημένο · αφήστε για να σταματήσω",
-    "rec.locked": "Κλειδωμένο · πατήστε το μικρόφωνο για να σταματήσει",
-    "rec.stopped.pause": "Η ακρόαση σταμάτησε · τα λόγια σας περιμένουν. Πατήστε το μικρόφωνο για να προσθέσετε.",
-    "rec.stopped": "Σταμάτησε · ελέγξτε τα λόγια και πατήστε Αποστολή",
-    "cv.stop": "Διακοπή",
-    "cv.stop.sub": "Πατήστε για διακοπή",
-    "cv.start.manual": "Μιλήστε",
-    "cv.start.manual.sub": "Πατήστε για έναρξη, ξανά για διακοπή",
-    "cv.start.space": "Μιλήστε",
-    "cv.start.space.sub": "Κρατήστε το Space για να μιλήσετε",
-    "cv.start.mic": "Μιλήστε",
-    "cv.start.mic.sub": "Κρατήστε πατημένο για να μιλήσετε",
-    "k.hold": "Κρατήστε για να μιλήσετε (Χειροκίνητα, Κρατώ το Space)",
-    "k.keep": "Συνεχίστε: ακυρώστε την αντίστροφη μέτρηση ή απορρίψτε μια ηχογράφηση",
-    "keys.sendwith": "Αποστολή με",
-    "keys.ret": "Return",
-    "keys.cmdret": "⌘ Return",
-    "keys.sendnote": "Το Return στέλνει από οπουδήποτε στη σελίδα όσο περιμένουν λόγια, όχι μόνο μέσα στο πεδίο. Επιλέξτε ⌘ Return για να μένει το Return αλλαγή γραμμής.",
-    "ring.note": "Αποστολή σε {n} s · μιλήστε ή πατήστε τον δακτύλιο για να συνεχίσετε · το Return στέλνει τώρα",
-    "cv.start.stop": "Μιλήστε", "cv.start.stop.sub": "Πατήστε, μιλήστε και κάντε παύση",
-    "set.listen": "Ακρόαση",
-    "set.done": "Τέλος",
-    "skip.links": "Σύνδεσμοι παράλειψης", "skip.message": "Μετάβαση στο μήνυμα", "skip.player": "Μετάβαση στη συσκευή αναπαραγωγής", "skip.boardtext": "Ανάγνωση του πίνακα ως κείμενο", "boardtext.name": "Ο πίνακας ως κείμενο", "boardtext.none": "Δεν υπάρχει πίνακας στη σκηνή.", "boardtext.empty": "Αυτός ο πίνακας δεν έχει κείμενο.",
-    "stage.title": "Σκηνή", "stage.loading": "Φόρτωση της σκηνής…", "stage.failed": "Η σκηνή δεν φορτώθηκε.", "stage.reload": "Επαναφόρτωση σκηνής",
-    "mode.name": "Τι δείχνει η κλήση", "mode.stage": "Σκηνή", "mode.conv": "Συζήτηση",
-    "stage.open": "Άνοιγμα σε νέα καρτέλα", "stage.none": "Η σκηνή δεν είναι διαθέσιμη για αυτή την κλήση.", "stage.note": "Δεν υπάρχει τίποτα στη σκηνή ακόμα.",
-    "panel.name": "Η κλήση", "panel.resize": "Αλλαγή μεγέθους του πάνελ", "panel.drag": "Σύρετε για αλλαγή μεγέθους",
-    "hl.tag.mic": "MIC", "hl.tag.pc": "PC", "hl.who.notsure": "Δεν είμαι σίγουρος", "hl.who.you": "Εσύ", "hl.pop.q": "Ποιος είναι ο {label};", "hl.pop.last": "Τελευταία φράση: «{text}»",
-    "hl.pop.new": "+ Νέο όνομα", "hl.pop.ph": "Όνομα", "hl.pop.hint": "Αν διαλέξεις όνομα που χρησιμοποιείται ήδη, είναι το ίδιο πρόσωπο.", "hl.pop.no": "Όχι τώρα", "hl.pop.save": "Αποθήκευση",
-    "hl.pop.fail": "Το όνομα δεν αποθηκεύτηκε: {why}",
-    "hl.name": "Ημερολόγιο ακρόασης", "hl.show": "Εμφάνιση", "hl.f.all": "Όλα", "hl.f.reached": "Έφτασαν", "hl.f.dropped": "Απορρίφθηκαν",
-    "hl.c.time": "Ώρα", "hl.c.from": "Ποιος", "hl.c.words": "Τι ακούστηκε", "hl.c.verdict": "Απόφαση", "hl.c.why": "Γιατί", "hl.c.conf": "Βεβ.",
-    "hl.mic": "Μικρόφωνο", "hl.computer": "Υπολογιστής", "hl.nowords": "Ήχος, χωρίς λόγια", "hl.nowords.s": "Ήχος, χωρίς λόγια · {s} δ",
-    "hl.empty": "Δεν έχει ακουστεί τίποτα ακόμα.", "hl.fail": "Το ημερολόγιο ακρόασης δεν διαβάστηκε.", "hl.conf": "Βεβαιότητα {n}%",
-    "hl.v.call": "Κλήση", "hl.v.addition": "Προσθήκη", "hl.v.followup": "Συνέχεια", "hl.v.sent": "Στάλθηκε", "hl.v.heard": "Κρατήθηκε",
-    "hl.v.command": "Εντολή", "hl.v.window": "Παράθυρο", "hl.v.held": "Κρατήθηκε πίσω", "hl.v.echo": "Ηχώ", "hl.v.dropped": "Απορρίφθηκε", "hl.v.paused": "Σε παύση",
-    "hl.v.skipped": "Παραλείφθηκε", "hl.v.nowords": "Χωρίς λόγια", "hl.v.backchannel": "Επιφώνημα", "hl.v.ignored": "Αγνοήθηκε", "hl.v.lost": "Χάθηκε", "hl.v.answer": "Απάντηση",
-    "head.settings": "Ρυθμίσεις", "close": "Κλείσιμο", "retry": "Επανάληψη",
-    "player.play": "Αναπαραγωγή",
-    "player.seek": "Θέση στην απάντηση",
-    "list.conversation": "Συνομιλία", "wait.name": "Η ερώτησή σας απαντάται", "list.empty": "Δεν έχει ειπωθεί τίποτα ακόμα.",
-    "foot.jump": "Πίσω στη λέξη που ακούγεται", "foot.stop": "Η απάντηση ρωτά", "foot.compose": "Μιλήστε ή πληκτρολογήστε",
-    "foot.type": "Πληκτρολογήστε ένα μήνυμα", "foot.send": "Αποστολή",
-    "foot.done": "Τέλος", "foot.talk": "Μιλήστε",
-    "hint.keys.aria": "Συντομεύσεις πληκτρολογίου",
-    "set.screen": "Μέγεθος κειμένου", "set.desk": "Γραφείο", "set.tv": "Τηλεόραση", "set.panel": "Πάνελ", "set.panel.where": "Πού βρίσκεται το πάνελ", "set.left": "Αριστερά",
-    "set.right": "Δεξιά", "set.theme": "Εμφάνιση", "set.light": "Φωτεινό", "set.dark": "Σκούρο", "set.system": "Αυτόματο", "set.voice": "Φωνή",
-    "set.lang": "Γλώσσα", "set.lang.aria": "Η γλώσσα που μιλάω", "set.speed": "Ταχύτητα", "set.autoplay": "Αυτόματη αναπαραγωγή των νέων απαντήσεων",
-    "pm.button": "Αναφορά προβλήματος", "pm.title": "Κάτι πήγε στραβά εδώ", "pm.placeholder": "Τι πήγε στραβά; (προαιρετικά)", "pm.send": "Αποστολή αναφοράς",
-    "pm.cancel": "Άκυρο", "pm.sending": "Αποστολή...", "pm.sent": "Στάλθηκε. Η συνεδρία το έχει.", "pm.failed": "Η αναφορά δεν στάλθηκε: {why}",
-    "set.follow": "Η σκηνή ακολουθεί τη φωνή", "set.keys": "Συντομεύσεις πληκτρολογίου", "set.subtitles": "Υπότιτλοι κάτω από τη σκηνή",
-    "acct.title": "Υπηρεσία ομιλίας", "acct.billed": "Χρεώνεται σε: {who}", "acct.billed.none": "Χρεώνεται σε: δεν δηλώνεται", "acct.key": "Κλειδί: vault {key}", "acct.own": " · το χρησιμοποιεί μόνο το Talk",
-    "acct.shared": "Κοινό με {names}. Η χρήση του Talk μπαίνει σε εκείνον τον λογαριασμό.", "acct.unknown": "Δεν περιγράφεται: η υπηρεσία ξεκίνησε χωρίς TALK_SPEECH_ACCOUNT",
-    "set.end": "Τέλος κλήσης", "set.close": "Κλείσιμο", "lang.auto": "Ανίχνευση",
-    "voice.cloud": "μια φωνή στο cloud: ξεκινά γρήγορα, χρεώνεται ανά χαρακτήρα", "voice.local": "Μια φωνή που παράγεται σε αυτόν τον υπολογιστή: δωρεάν, ξεκινά λίγο πιο αργά",
-    "voice.failed": "Η φωνή δεν άλλαξε.", "voice.hear": "Ακούστε τη φωνή {name}", "voice.sample": "Το δείγμα δεν αναπαράχθηκε.",
-    "http": "HTTP {code}",
-    "speed.say": "Ταχύτητα φωνής {x}×",
-    "keys.title": "Συντομεύσεις πληκτρολογίου",
-    "keys.note": "Κάθε πλήκτρο έχει κουμπί. Τα γράμματα πηγαίνουν στο πεδίο μηνύματος, γι' αυτό οι συντομεύσεις χρησιμοποιούν το Alt.",
-    "g.listen": "Ακρόαση", "g.move": "Μετακίνηση", "g.talk": "Ομιλία",
-    "k.play": "Αναπαραγωγή ή παύση της απάντησης", "k.sentence": "Μία πρόταση πίσω ή μπροστά", "k.speed": "Επόμενη ταχύτητα φωνής",
-    "k.message": "Μετάβαση στο πεδίο μηνύματος", "k.player": "Μετάβαση στη συσκευή αναπαραγωγής", "k.voice": "Ακολούθηση της φωνής ξανά", "k.keys": "Εμφάνιση αυτής της λίστας",
-    "k.close": "Κλείσιμο του ανοιχτού παραθύρου", "k.send": "Αποστολή όσων περιμένουν", "k.newline": "Νέα γραμμή στο μήνυμα", "k.talk": "Ομιλία ή Τέλος κατά την εγγραφή",
-    "lip.name": "Έλεγχος κάμερας", "set.bg": "Φόντο", "set.bg.mist": "Ομίχλη", "set.bg.mistlit": "Ομίχλη με φως", "set.bg.haze": "Αχλή", "set.bg.frost": "Πάχνη", "set.bg.snow": "Χιόνι", "set.bg.slate": "Σχιστόλιθος", "set.bg.slatelit": "Σχιστόλιθος με φως", "set.bg.storm": "Καταιγίδα", "set.bg.night": "Νύχτα", "set.bg.plain": "Απλό", "cam.title": "Κάμερα", "cam.close": "Κλείσιμο", "cam.open": "Κάμερα", "cam.off": "Η κάμερα είναι κλειστή. Πατήστε τον διακόπτη από κάτω για να την ανοίξετε.", "cam.hint": "Μετρά μόνο το στόμα σας που κινείται, όσο η κάμερα βλέπει το πρόσωπό σας.", "lip.failed": "Ο έλεγχος κάμερας δεν ξεκίνησε: {why}",
-    "lip.cap.off": "Κάμερα κλειστή", "lip.cap.paused": "Σε παύση", "lip.cap.starting": "Ξεκινά", "lip.cap.noface": "Εκτός", "lip.cap.still": "Ησυχία", "lip.cap.talking": "Μιλάτε", "lip.cap.dropped": "Αγνοήθηκε",
-    "lip.tip.off": "Έλεγχος κάμερας: μετράει μόνο το στόμα μου όταν κινείται. Πατήστε για να τον ανοίξετε.", "lip.tip.last": "Την προηγούμενη φορά χρησιμοποιήσατε τον έλεγχο κάμερας. Πατήστε για να τον ανοίξετε.",
-    "lip.tip.paused": "Σε παύση όσο το μικρόφωνο είναι σε σίγαση ή κλειστό. Πατήστε για να κλείσετε τον έλεγχο κάμερας.", "lip.tip.starting": "Η κάμερα ξεκινά…",
-    "lip.tip.noface": "Δεν φαίνεται πρόσωπο: η κάμερα δεν χρησιμοποιείται και η ομιλία λειτουργεί κανονικά.", "lip.tip.still": "Το στόμα σας είναι ακίνητο: οι άλλοι ήχοι αγνοούνται.",
-    "lip.tip.talking": "Το στόμα σας κινείται: τα λόγια σας μετράνε.", "lip.tip.dropped": "Αγνοήθηκε: ακούστηκε ήχος ενώ το στόμα σας ήταν κλειστό.",
-    "lip.count.one": "{n} ήχος αγνοήθηκε σε αυτή την κλήση", "lip.count.other": "{n} ήχοι αγνοήθηκαν σε αυτή την κλήση", "cv.start": "Ξεκινήστε να μιλάτε", "cv.start.sub": "Πατήστε μία φορά και μιλήστε", "cv.on": "Ακούω", "cv.on.sub": "Παύση για αποστολή · πατήστε για σίγαση", "cv.muted": "Σίγαση", "cv.muted.sub": "Πατήστε για να μιλήσετε ξανά",
-    "mic.listen": "Ακρόαση", "mic.start": "Έναρξη ακρόασης", "mic.here": "Ακρόαση εδώ", "mic.unmute": "Άρση σίγασης", "mic.mute": "Σίγαση",
-    "mic.unavailable": "Αυτή η σελίδα δεν έχει πρόσβαση σε μικρόφωνο. Ανοίξτε την μέσω https ή στο localhost.", "mic.none": "Κανένα μικρόφωνο: {why}",
-    "mic.lost": "Το μικρόφωνο χάθηκε. Πατήστε το μικρόφωνο για να ακούσω ξανά.", "mic.asleep": "Σε αναμονή μετά από 10 λεπτά ησυχίας. Πατήστε το μικρόφωνο για ακρόαση.",
-    "send.http": "Η αποστολή απέτυχε: HTTP {code}", "send.failed": "Η αποστολή απέτυχε: {why}", "send.restarting": "ο διακομιστής της κλήσης επανεκκινεί",
-    "send.reconnect": "Επανασύνδεση… η ηχογράφησή σας φυλάσσεται και θα γραφτεί.",
-    "heard.how": " σε {s} δ ηχογράφησης",
-    "heard.dead": "Δεν ακούστηκε τίποτα{how}: το μικρόφωνο δεν έδωσε σχεδόν καθόλου σήμα. Ελέγξτε ότι είναι ανοιχτό και δεν είναι σε σίγαση και δοκιμάστε ξανά.",
-    "heard.faint": "Δεν ακούστηκε τίποτα{how}, αν και το μικρόφωνο έπιασε κάποιον ήχο. Δοκιμάστε ξανά λίγο πιο κοντά του.",
-    "turn.nosound": "Δεν ακούστηκε ήχος",
-    "ph.wait": "Προσθέστε στην ερώτησή σας", "ph.on": "Ακούω · παύση για αποστολή ή γράψτε", "ph.muted": "Σίγαση · πατήστε το μικρόφωνο για να μιλήσετε", "ph.talk": "Μήνυμα", "ph.ask": "Ρωτήστε: {who}",
-    "live.nocatch": "Δεν κατάλαβα.", "live.slowest": "Δεν γίνεται πιο αργά.", "live.fastest": "Δεν γίνεται πιο γρήγορα.",
-    "cmd.done": "Έγινε. Ήταν εντολή, γι' αυτό δεν στάλθηκε στον Claude.", "cmd.repeat": "Παίζει ξανά. Δεν στάλθηκε στον Claude.", "cmd.nothing": "Δεν υπάρχει ακόμα κάτι να επαναληφθεί. Δεν στάλθηκε στον Claude.",
-    "live.slower": "Πιο αργά: {x}×", "live.faster": "Πιο γρήγορα: {x}×", "live.taken": "Ανακλήθηκε.", "live.awake": "Ακούω ξανά.", "w.resting": "Διάλειμμα: ακούγεται μόνο το «ξεκίνα να ακούς».", "rest.title": "Διάλειμμα", "rest.say": "Πείτε «ξεκίνα να ακούς».", "set.mic": "Μικρόφωνο", "mic.default": "Προεπιλογή συστήματος", "mic.n": "Μικρόφωνο {n}",
-    "boards.one": "{n} πίνακας", "boards.other": "{n} πίνακες",
-    "others.one": "1 άλλη συνεδρία σας χρειάζεται", "others.other": "{n} άλλες συνεδρίες σας χρειάζονται",
-    "floor.words": "Παύση: {who} πήρε τη φωνή.", "floor.another": "μια άλλη κλήση",
-    "ann.arrived": "Έφτασε η απάντηση {n}", "ann.ended": "Η κλήση τελείωσε.", "ann.board": "Πίνακας: {text}.",
-    "c.new.one": "Νέα απάντηση", "c.new.other": "{n} νέες απαντήσεις", "c.ended": "Έληξε", "c.stalled": "Κολλημένη", "c.answering": "Απαντά",
-    "c.talking": "Μιλά τώρα", "c.waiting": "Σας περιμένει", "c.listening": "Ακούει", "c.playing": "Αναπαραγωγή",
-    "c.here": "Εδώ · {word}", "c.thiscall": "αυτή η συνεδρία · ",
-    "c.label": "Συνεδρίες: {text}. {words}", "c.newin": "Νέα απάντηση στην «{topic}».", "c.in": "{word} στην «{topic}»",
-    // το αναδυόμενο των συνεδριών, και η σελίδα που ξεκινά μια συνεδρία
-    "n.waiting": "Σας περιμένουν", "n.thisnote": "Αυτή η συνεδρία", "n.here": "Εδώ", "n.all": "Όλες οι συνεδρίες", "n.none": "Τίποτα δεν σας περιμένει.",
-    "start.title": "Ξεκινήστε μια συνεδρία", "start.who": "Ποιος απαντά", "start.where": "Πού τρέχει", "start.where.aria": "Πού τρέχει αυτή η συνεδρία",
-    "start.acct": "Λογαριασμός", "start.acct.aria": "Λογαριασμός Claude για αυτή τη συνεδρία", "start.acct.used": "{pct}% σε χρήση \u00b7 ανανεώνεται {when}", "start.acct.full": "Γεμάτος μέχρι {when}",
-    "start.acct.unknown": "Η χρήση δεν είναι γνωστή τώρα", "start.acct.pick": "Διαλέξτε έναν λογαριασμό παραπάνω για να ξεκινήσει η συνεδρία.",
-    "acctc.name": "Ο λογαριασμός αυτής της συνεδρίας είναι γεμάτος", "acctc.full": "Ο λογαριασμός {name} είναι γεμάτος μέχρι {when}.", "acctc.full.now": "Ο λογαριασμός {name} είναι γεμάτος.",
-    "acctc.one": "Αυτή η συνεδρία μπορεί να συνεχίσει στον λογαριασμό {other} ({pct}% σε χρήση). Η συζήτηση πάει μαζί της.", "acctc.one.nopct": "Αυτή η συνεδρία μπορεί να συνεχίσει στον λογαριασμό {other}. Η συζήτηση πάει μαζί της.",
-    "acctc.many": "Αυτή η συνεδρία μπορεί να συνεχίσει σε άλλον λογαριασμό. Η συζήτηση πάει μαζί της.", "acctc.none": "Κανένας άλλος λογαριασμός δεν έχει χώρο τώρα. Η συνεδρία περιμένει εδώ.",
-    "acctc.go": "Συνέχεια στον {name}", "acctc.used": "{pct}% σε χρήση", "acctc.failed": "Η συνεδρία δεν μετακινήθηκε: {why}",
-    "start.hint": "Μιλήστε ή γράψτε παρακάτω για να ξεκινήσετε.", "start.claude.about": "Διαβάζει κώδικα, τρέχει εργαλεία, κάνει τη δουλειά",
-    "start.persona.about": "Απαντά με τον δικό του τρόπο", "start.off": "Δεν μπορεί να απαντήσει τώρα: {why}", "start.offnow": "Δεν μπορεί να απαντήσει τώρα",
-    "start.many": "{n} βοηθοί", "start.m.here": "Πάντα ενεργός", "start.m.peer": "Μόνο όσο είναι ξύπνιος", "start.m.asleep": "Κοιμάται",
-    "start.asleep": "Ο υπολογιστής {name} κοιμάται. Διαλέξτε άλλο μέρος για αυτή τη συνεδρία.", "mchip.title": "Τρέχει στον {name}",
-    "age.now": "τώρα", "age.m": "{n}λ", "age.h": "{n}ώ", "age.d": "{n}ημ", "tab.new": "Νέα",
-    // the wait card, the list and the stage
-    "w.hearing": "Σας ακούω…",
-    "w.suspended": "Πατήστε οπουδήποτε για να αρχίσει η ακρόαση.",
-    "w.parked.floor": "Η ακρόαση γίνεται σε άλλη κλήση. Πατήστε το μικρόφωνο για να ακούει εδώ.",
-    "w.parked.screen": "Η ακρόαση γίνεται σε άλλη οθόνη. Πατήστε το μικρόφωνο για να ακούει εδώ.",
-    "w.listening": "Σας ακούω. Μιλήστε.",
-    "w.elsewhere": "Η αναπαραγωγή γίνεται σε άλλη οθόνη.",
-    "w.busy": "Μετατρέπω τα λόγια σας σε κείμενο…",
-    "w.closed": "Έκλεισε. Μπορείτε να κλείσετε αυτή την καρτέλα.",
-    "head.notes": "Συνεδρίες", "act.refine": "Βελτίωση", "act.send": "Αποστολή", "act.group": "Τι να γίνει με αυτά τα λόγια",
-    "act.copied": "Αντιγράφηκε.", "act.copiedattach": "Αντιγράφηκε. Επικολλήστε το σε τερματικό για να συνεχίσετε αυτή τη συνεδρία.", "act.copyfail": "Δεν έγινε αντιγραφή. Επιλέξτε τα λόγια και αντιγράψτε τα.", "act.nocall": "Η συνεδρία δεν δημιουργήθηκε: {why}",
-    "tools.name": "Εργαλεία", "tools.play": "Αναπαραγωγή της τελευταίας απάντησης", "tools.camera": "Κάμερα", "tools.copy": "Αντιγραφή του μηνύματος",
-    "act.clear": "Καθαρισμός", "act.cleared": "Το μήνυμα καθαρίστηκε.", "act.undo": "Αναίρεση", "rec.discard": "Απόρριψη", "hf.stop": "Τέλος",
-    "player.speaking": "{who} μιλά", "player.hint": "πατήστε μια λέξη για μετάβαση", "draft": "Πρόχειρο",
-    "drawer.tip": "Σύρετε προς τα πάνω για πλήρη οθόνη", "code.copy": "Αντιγραφή", "code.copied": "Αντιγράφηκε",
-    "attach.name": "Συνέχεια σε τερματικό", "ask.name": "Ο Claude ρωτά", "act.startwork": "Έναρξη εργασίας", "act.promptcopy": "Αντιγραφή",
-    "act.started": "Ξεκίνησε μια συνεδρία στο {folder}.", "act.startfail": "Η εργασία δεν ξεκίνησε: {why}",
-    "w.title.notpicked.why": "Δεν παραλήφθηκε: {why}", "prompt.name": "Η βελτιωμένη οδηγία",
-    "note.past": "Παλιά σημείωση. Μόνο για ανάγνωση.", "note.copytext": "Αντιγραφή κειμένου", "note.copyprompt": "Αντιγραφή οδηγίας", "note.copyattach": "Αντιγραφή εντολής σύνδεσης",
-    "note.noprompt": "Αυτή η σημείωση δεν έχει οδηγία.", "note.noattach": "Καμία συνεδρία Claude δεν απαντά σε αυτή τη σημείωση.", "note.notext": "Δεν ειπώθηκε τίποτα σε αυτή τη σημείωση.",
-    "note.loadfail": "Η σημείωση δεν διαβάστηκε: {why}", "note.past.session": "Παλιά συνεδρία. Μόνο για ανάγνωση.", "note.loadfail.session": "Η συνεδρία δεν διαβάστηκε: {why}", "note.bar": "Αντιγραφή από αυτή τη σημείωση",
-    "w.ended": "Η κλήση τελείωσε: {why}. Οι απαντήσεις μπορούν να ξαναπαιχτούν.",
-    "w.sent.old": "Στάλθηκε. Η προηγούμενη ερώτηση είχε ήδη απαντηθεί.",
-    "w.replaced": "Αντικαταστάθηκε. Ο Claude θα απαντήσει σε αυτή.",
-    "w.fail.http": "Η αποστολή απέτυχε: HTTP {code}",
-    "w.fail": "Η αποστολή απέτυχε: {why}",
-    "conn.down": "Ο διακομιστής της κλήσης δεν απαντά. Γίνεται νέα προσπάθεια…", "conn.trying": "Επανασύνδεση με την κλήση…", "conn.back": "Επανασυνδέθηκε.",
-    "set.endfail": "Η κλήση δεν τερματίστηκε: {why}",
-    "w.notsent": "Δεν στάλθηκε. Το κείμενό σας διατηρείται.",
-    "w.title.sent": "Στάλθηκε",
-    "w.title.notpicked": "Δεν παραλήφθηκε",
-    "w.title.takenover": "Η συνεδρία έφυγε: ο Claude απαντά εδώ",
-    "w.title.working": "Ο Claude εργάζεται",
-    "w.title.slow": "Αργεί περισσότερο από το συνηθισμένο",
-    "w.title.silent": "Ο Claude έχει σιωπήσει",
-    "w.again.one": "Στάλθηκε ξανά πριν από {ago}",
-    "w.again": "Αποστολή ξανά",
-    "w.cancel": "Ακύρωση",
-    "w.late": "Είναι αργά: ο Claude την απάντησε ήδη.",
-    "w.back.some": "Αποσύρθηκαν {n} από {m} ερωτήσεις. Ο Claude έχει παραλάβει τις υπόλοιπες. Τα λόγια σας επέστρεψαν στο πλαίσιο.",
-    "w.cancelled.many": "Ακυρώθηκαν {n} ερωτήσεις. Τα λόγια σας επέστρεψαν στο πλαίσιο, με τη σειρά.",
-    "w.tookback.many": "Αποσύρθηκαν {n} ερωτήσεις. Τα λόγια σας επέστρεψαν στο πλαίσιο, με τη σειρά.",
-    "w.cancelled.one": "Ακυρώθηκε. Τα λόγια σας επέστρεψαν στο πλαίσιο.",
-    "w.tookback.one": "Αποσύρθηκε. Τα λόγια σας επέστρεψαν στο πλαίσιο.",
-    "w.back.fail": "Η απόσυρση απέτυχε: ο διακομιστής της κλήσης δεν απάντησε.",
-    "w.sent.first": "Στάλθηκε. Η πρώτη είχε ήδη απαντηθεί.",
-    "w.sent.again": "Στάλθηκε ξανά.",
-    "w.speak.fail": "Η απάντηση δεν μπόρεσε να διαβαστεί φωναχτά.",
-    "w.speak.fail.srv": "Η απάντηση δεν μπόρεσε να διαβαστεί φωναχτά: ο διακομιστής της κλήσης δεν απάντησε.",
-    "w.announce.sent": "Η ερώτησή σας στάλθηκε.",
-    "s.keypoints": "Βασικά σημεία",
-    "s.st.voice": "Ετοιμάζεται η φωνή",
-    "s.more": "Εμφάνιση όλων",
-    "q.sent": "Στάλθηκε",
-    "q.read": "Το διάβασε ο Claude",
-    "who.name": "Ποιος απαντά σε αυτή τη συνεδρία", "who.claude": "Claude",
-    "who.missing": "Δεν έχει οριστεί εδώ περσόνα «{id}», γι' αυτό απαντά ο Claude.",
-    "src.name": "Πηγές", "kept": "Κρατήθηκε στη μνήμη ({who}) ως {kind} {id}.", "kept.item": "στοιχείο",
-    "s.less": "Εμφάνιση λιγότερων",
-    "s.answer": "Απάντηση {n}",
-    "s.corrected": "Αντικαταστάθηκε από τη διόρθωσή σας",
-    "s.notread": "Δεν διαβάστηκε φωναχτά: {why}",
-    "s.speechfailed": "η ομιλία απέτυχε",
-    "s.pp.pause": "Παύση",
-    "s.pp.play": "Παίξτε",
-    "st.shows": "Η σκηνή δείχνει {title}.",
-    "st.found.first": "Το βρήκα: {name} (με την πρώτη)", "st.found": "Το βρήκα: {name} (προσπάθεια {n})", "st.gaveup": "Τα παράτησα: {q}",
-    "st.frame": "Σκηνή: {title}, {kind}, πίνακας {i} από {n}",
-    "st.board": "πίνακας",
-    "st.sayback": "Πείτε το με δικά σας λόγια και μετά πατήστε Αποστολή",
-    "st.more": "Θέλετε κι άλλα;",
-    "st.hint": "Απαντήστε στο πεδίο κειμένου ή πατήστε Ομιλία.",
-    "st.another": "Ένα ακόμη παράδειγμα, παρακαλώ.",
-    "pl.blocked": "Το πρόγραμμα περιήγησης μπλόκαρε την αναπαραγωγή. Πατήστε Αναπαραγωγή.",
-    "pl.unsupported": "Δεν είναι δυνατή η αναπαραγωγή αυτού του αρχείου ήχου.",
-    "pl.failed": "Η αναπαραγωγή απέτυχε. Πατήστε Αναπαραγωγή.",
-    "pl.failed.why": "Η αναπαραγωγή απέτυχε: {why}. Πατήστε Αναπαραγωγή.",
-    "pl.load.net": "Δεν φορτώθηκε το αρχείο ήχου: η σύνδεση διακόπηκε.",
-    "pl.load.bad": "Δεν φορτώθηκε το αρχείο ήχου: είναι κατεστραμμένο.",
-    "pl.load.missing": "Δεν φορτώθηκε το αρχείο ήχου: λείπει ή δεν υποστηρίζεται.",
-    "pl.load": "Δεν φορτώθηκε το αρχείο ήχου.",
-  },
 };
-let uiLang = "en";          // the language the words are in now
+const uiLang = "en";        // the language of the page's words: always English
 // Who answers this note when it is not Claude: a persona (the server's talk_personas.py), as {id, name}. On the page with no
 // call it is the one chosen in the row above the field (pickedPersona, never stored: every new page starts on Claude), then the
 // one the note was made with. Every word of the page that names the answerer says "Claude"; on a persona's note t() says the
@@ -495,7 +260,7 @@ function personaOf() {
   return null;
 }
 const WHO_KEEPS = /^(who\.|note\.noattach$)/;   // the words that mean Claude itself, whoever answers
-function asAnswerer(s, who) { return s.replace(/(^|[^\p{L}\p{N}])(?:[Οο] )?Claude(?![\p{L}\p{N}])/gu, (_, pre) => pre + who); }
+function asAnswerer(s, who) { return s.replace(/(^|[^\p{L}\p{N}])Claude(?![\p{L}\p{N}])/gu, (_, pre) => pre + who); }
 function t(key, vars) {
   let s = (I18N[uiLang] && I18N[uiLang][key]) ?? I18N.en[key] ?? key;
   const p = personaOf();
@@ -508,22 +273,6 @@ function t(key, vars) {
 // A count: the key's .one for 1, else .other; {n} is the count.
 function tn(key, n, vars) { return t(key + (n === 1 ? ".one" : ".other"), {n, ...(vars || {})}); }
 const tr = t, trn = tn;   // for the files whose functions keep a local named t (call-wait.js, call-shell.js, call-stage.js, call-player.js)
-// The language of a text: Greek when its letters are mostly Greek, else English.
-function languageOf(text) {
-  const el = (text.match(/[Ͱ-Ͽἀ-῿]/g) || []).length, la = (text.match(/[A-Za-z]/g) || []).length;
-  return el > la ? "el" : "en";
-}
-// Whether a text is Greek: its letters are mostly Greek. A text with no letters (digits, marks) is not, so it never overrides the browser.
-const isGreek = text => !!text && languageOf(text) === "el";
-// The page's language: the choice in the settings; with Detect, the latest answer's language, then Greek evidence from what the
-// user said (their latest turn, the call's topic: an English one changes nothing), else the browser's.
-function pageLanguage() {
-  if (language === "el" || language === "en") return language;
-  for (let i = view.entries.length - 1; i >= 0; i--) { const e = view.entries[i]; if (e.who === "claude" && e.text) return languageOf(e.text); }
-  for (let i = view.entries.length - 1; i >= 0; i--) { const e = view.entries[i]; if (e.who === "you" && !e.withdrawn && e.text && /[A-Za-zͰ-Ͽἀ-῿]/.test(e.text)) { if (isGreek(e.text)) return "el"; break; } }
-  if (isGreek(CFG.topic)) return "el";
-  return /^el\b/i.test(navigator.language || "") ? "el" : "en";
-}
 const T_ATTRS = {"data-t-aria": "aria-label", "data-t-tip": "data-tip", "data-t-title": "title", "data-t-ph": "placeholder"};
 // Puts the words into every element that names a key; a language that has not changed leaves the page alone.
 function translateStatic(root = document) {
@@ -532,10 +281,10 @@ function translateStatic(root = document) {
     for (const el of root.querySelectorAll("[" + attr + "]")) el.setAttribute(to, t(el.getAttribute(attr)));
   }
 }
+// The words go into the markup once; the page's language never changes after that.
 function applyLang() {
-  const now = pageLanguage();
-  if (now === uiLang && document.documentElement.lang === now) return;
-  uiLang = now; document.documentElement.lang = now;
+  if (document.documentElement.lang === uiLang) return;
+  document.documentElement.lang = uiLang;
   translateStatic();
   if (typeof relabelPage === "function") relabelPage();
 }
