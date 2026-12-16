@@ -149,6 +149,9 @@ Then:
   slides and before the layout audit, and read that folder's `README.md`: a theme that copies a
   company template moves margins, rebuilds the cover and adds a footer, and the README's layout
   limits (where the title band ends, where the footer starts) bind the audit like overflow does.
+- **Code on a slide is coloured by `bin/deck-code <deck>.html`.** Write it as
+  `<pre class="code" data-lang="java">…</pre>` in plain text and run the command after the theme's adapt step and
+  after every change; never colour code by hand. `data-lit="2-3"` points at lines. See `.code` in `references/components.md`.
 - Per-deck content is exactly: the `<title>`, the cover slide, the content slides, the
   `.floatnav` links, and any extra `<style>` blocks.
 

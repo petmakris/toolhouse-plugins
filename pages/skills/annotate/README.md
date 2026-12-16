@@ -36,7 +36,7 @@ Long responses (multi-step plans, analyses, lists of findings) get pushed to a b
 - **Server:** none of annotate's own. Every push and read goes to the
   **webcompanion daemon** — a separately-installed, always-on service shared
   by every migrated skill and the IDE plugin (`~/.claude/webcompanion/config.json`,
-  a different repository at `github.com/petmakris/webcompanion`). It is
+  a separate package, `pypi.org/project/webcompanion`). It is
   reached through the `webcompanion` package (`webcompanion.api`); there is no server
   implementation in this repository.
 - **Client:** Static HTML/JS page (`static/`), served live off disk by the

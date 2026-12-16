@@ -428,6 +428,13 @@
   /* an answer inside a window: .ans the line, .quote the evidence, .srcs the sources read */
   .ans{margin:0;font:600 20px/1.3 var(--head)}
   .quote{margin:0;font-size:15px;line-height:1.4;border-left:3px solid var(--accent);padding-left:12px;color:var(--settled)}
+  /* .code — source code coloured by bin/deck-code (Shiki, VS Code's grammars): each token carries --cd for a dark window
+     and --cl for a paper one. .ln.lit is a line to point at: a tint and a rule, its colours kept */
+  .code{--cd:var(--on-dark);--cl:var(--ink);margin:0;padding:0 16px;font:400 14px/1.6 var(--mono);white-space:pre;overflow:hidden;tab-size:4;color:var(--ink)}
+  .termwin .body .code{margin:0 -16px} .termwin:not(.light) .code{color:var(--on-dark)}
+  .code .ln{display:block;white-space:pre;min-height:1.6em} .code .ln span{color:var(--cl)} .termwin:not(.light) .code .ln span{color:var(--cd)}
+  .code .ln.lit{margin:0 -16px;padding:0 16px 0 13px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  .termwin:not(.light) .code .ln.lit{background:color-mix(in srgb,var(--accent) 26%,transparent)}
   .termwin:not(.light) .quote{color:color-mix(in srgb,var(--accent) 45%,#fff)}
   .srcs{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;opacity:.9}
   .srcs code,.srcs b{font:500 11.5px var(--mono);border-radius:5px;padding:2px 7px;background:color-mix(in srgb,currentColor 12%,transparent)}

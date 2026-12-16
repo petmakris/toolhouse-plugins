@@ -436,6 +436,21 @@ Tokens: `--dark --dark-raised --on-dark --on-dark-mute --accent --positive --wro
 </div>
 ```
 
+### `.code` — source code
+Real syntax colours, the ones of an editor. Write the code as plain text (its `<`, `>` and `&` escaped) with `data-lang`,
+then run `bin/deck-code DECK.html`: it writes the coloured tokens into the deck, so nothing is loaded while presenting.
+Put it in the `.body` of a `.termwin` (dark), a `.termwin light` (paper) or on the slide itself. `data-lit="2-3"` points at
+lines: a tint and a rule at the left, the colours kept. Never colour code by hand with `.ok` or `.head`; those are for a
+program's output. Change the text or the size (`style="font-size:16px"`) and run the command again.
+```html
+<div class="termwin">
+  <div class="bar"><i></i><i></i><i></i><span>Invoice.java</span></div>
+  <div class="body"><pre class="code" data-lang="java" data-lit="1-2">@Column(name = "due_date", nullable = false)
+private LocalDate dueDate;</pre></div>
+</div>
+```
+Tokens: `--ink --on-dark --accent --mono`.
+
 ### `.versus` + `.mult` — two windows with the measure between
 `.versus` is a three-column grid: window, `.mid`, window. Put the number in `.mult`, its unit as the text after it.
 Pair with `.askline` (the question, above) and `.tryit` (below).

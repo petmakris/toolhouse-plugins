@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Colour the code a deck shows, the way an editor does.
+
+    deck-code DECK.html            colour every code block, in place
+    deck-code DECK.html --check    exit 1 if a block is not coloured, or its text changed since
+
+A code block is written as plain text with its language, inside a terminal window or on its own:
+
+    <pre class="code" data-lang="java" data-lit="2-3">String id = &quot;A-1&quot;;</pre>
+
+data-lang is a language name or alias (java, yaml, json, ts, sql, bash ...). data-lit names the lines to point at
+(1 is the first): they get a tint and a rule at the left, and keep their colours. The colours are written into the
+deck, so it needs nothing when it is presented. Run it again after any change: a coloured block is read back to its
+plain text and coloured afresh. Run it after a theme's adapt step too. Needs node on PATH.
+"""
+import argparse
+import html
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent
+NODE = SKILL / "framework" / "code.mjs"
+LANGS = SKILL.parent / "annotate" / "static" / "code-languages.json"
+PRE = re.compile(r'(<pre\b[^>]*\bclass="(?:[^"]*\s)?code(?:\s[^"]*)?"[^>]*>)(.*?)</pre>', re.S)
+COMMENT = re.compile(r"<!--.*?-->", re.S)
+
+
+class CodeError(Exception):
+    pass
+
+
+def attr(tag, name):
+    m = re.search(rf'\b{name}="([^"]*)"', tag)
+    return m.group(1).strip() if m else ""
+
+
+def plain(body):
+    """The source text of a block, coloured or not: each .ln is a line, every other tag is only paint."""
+    if 'class="ln' in body:
+        body = re.sub(r'(?<!^)(?=<span class="ln[ "])', "\n", body)
+    text = html.unescape(re.sub(r"</?span\b[^>]*>", "", body))
+    return text.strip("\n").replace("\t", "    ")
+
+
+def lines_of(spec, count, where):
+    lit = set()
+    for part in filter(None, (p.strip() for p in spec.split(","))):
+        m = re.fullmatch(r"(\d+)(?:-(\d+))?", part)
+        lo, hi = (int(m.group(1)), int(m.group(2) or m.group(1))) if m else (0, 0)
+        if not 1 <= lo <= hi <= count:
+            raise CodeError(f'{where}: data-lit="{spec}" names no line of its {count}')
+        lit.update(range(lo, hi + 1))
+    return lit
+
+
+def rgb(colour):
+    """#rrggbb as rgb(): a theme's adapt step maps hex colours onto its palette, and code keeps its own."""
+    h = colour.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return f"rgb({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)})"
+
+
+def token(text, dark, light, font):
+    body = html.escape(text, quote=False)
+    if not text.strip():
+        return body
+    style = f"--cd:{rgb(dark)};--cl:{rgb(light)}" + (";font-style:italic" if font == "italic" else "")
+    return f'<span style="{style}">{body}</span>'
+
+
+def paint(page):
+    """The page with its code blocks coloured, and how many there are."""
+    hidden = [m.span() for m in COMMENT.finditer(page)]
+    found = [m for m in PRE.finditer(page) if not any(a <= m.start() < b for a, b in hidden)]
+    if not found:
+        return page, 0
+    known = set(json.loads(LANGS.read_text())["languages"])
+    blocks = []
+    for n, m in enumerate(found, 1):
+        lang = attr(m.group(1), "data-lang").lower()
+        where = f"code block {n}"
+        if not lang:
+            raise CodeError(f"{where}: no data-lang")
+        if lang not in known:
+            raise CodeError(f"{where}: no grammar for {lang!r}; there are: {', '.join(sorted(known))}")
+        other = re.search(r"<(?!/?span\b)/?[a-zA-Z][^>]*>", m.group(2))
+        if other:
+            raise CodeError(f"{where}: {other.group(0)} is a tag; write the code's own < as &lt;")
+        blocks.append({"lang": lang, "text": plain(m.group(2)), "where": where})
+    if shutil.which("node") is None:
+        raise CodeError("node is not on PATH, and it colours the code")
+    ran = subprocess.run(["node", str(NODE)], input=json.dumps(blocks), capture_output=True, text=True)
+    if ran.returncode:
+        raise CodeError(f"the highlighter failed: {ran.stderr.strip()}")
+    out, at = [], 0
+    for m, block, lines in zip(found, blocks, json.loads(ran.stdout)):
+        lit = lines_of(attr(m.group(1), "data-lit"), len(lines), block["where"])
+        body = "".join(f'<span class="ln{" lit" if i in lit else ""}">' + "".join(token(*t) for t in line) + "</span>"
+                       for i, line in enumerate(lines, 1))
+        out += [page[at:m.start()], m.group(1), body, "</pre>"]
+        at = m.end()
+    return "".join(out) + page[at:], len(found)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("deck", type=Path)
+    ap.add_argument("--check", action="store_true", help="change nothing; exit 1 if a block needs colouring")
+    a = ap.parse_args(argv)
+    try:
+        page = a.deck.read_text(encoding="utf-8")
+        painted, count = paint(page)
+    except (CodeError, OSError) as err:
+        print(f"deck-code: {err}", file=sys.stderr)
+        return 2
+    if a.check:
+        if painted != page:
+            print(f"deck-code: {a.deck} has code that is not coloured; run deck-code {a.deck}", file=sys.stderr)
+        return int(painted != page)
+    if painted != page:
+        a.deck.write_text(painted, encoding="utf-8")
+    print(f"{a.deck}: {count} code block{'' if count == 1 else 's'} coloured")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
