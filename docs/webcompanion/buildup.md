@@ -42,7 +42,7 @@ Every changed line of the diff is a key: file, side and number. `take`, `fold`, 
 The command places some lines itself:
 
 - Blank lines and imports fold into the first step that shows their file. When no step shows it, they go to `rest`.
-- With `rest` in the spec, every other unplaced piece of class docs, translation, changelog, version, lock or generated goes there. So does an edit of only whitespace, except in files where indentation has meaning (Python, YAML, Makefile). A step then shows the text of one language, and the other languages are listed at the end.
+- With `rest` in the spec, every other unplaced piece of class test, docs, translation, changelog, version, lock or generated goes there. A build file's line that only declares a test dependency is class test. A build-up explains how the feature works, so its steps show no tests unless the spec takes them. So does an edit of only whitespace, except in files where indentation has meaning (Python, YAML, Makefile). A step then shows the text of one language, and the other languages are listed at the end.
 
 Errors:
 
@@ -55,8 +55,10 @@ Errors:
 - A file with a tab and no entry in `places`.
 - A step's `name` over 40 characters.
 - Over 5 tabs in a step. Over 25 lit lines in a tab. Over 30 words in `why` or in `then`. A label or a place over 8 words.
+- A `look` note over 6 words. A `look` line that is no unchanged line of the tab's file.
+- A `was` entry whose file the change touches, whose lines are no range of the file at base, whose `at` is not `base`, or whose `say` has over 8 words. A step with `was` whose `from` is not a quote at `base:<path>`.
 
-Warnings: a step with no `name`, an editor section over 1,500,000 bytes (it names the largest file), over 12 steps, over 3 tabs, over 20 lit lines in a step, a tab that draws over 22 rows with its folds (a slide holds no more), over 22 words in `why` or `then`, more than half of the changed lines shown in a change of over 100 lines, a `why` that opens with "This adds", "Now we", "Then we", "Update" or "First I", and a lit line that uses a name a later step makes when `then` does not name it.
+Warnings: a step with no `name`, an editor section over 1,500,000 bytes (it names the largest file), over 12 steps, over 3 tabs, over 20 lit lines in a step, a tab that draws over 22 rows with its folds (a slide holds no more), over 22 words in `why` or `then`, more than half of the changed lines shown in a change of over 100 lines, a `why` that opens with "This adds", "Now we", "Then we", "Update" or "First I", a lit line that uses a name a later step makes when `then` does not name it, and a step that edits or removes lines with neither `look` nor `was`.
 
 It prints errors, then warnings, then one line:
 
@@ -113,13 +115,48 @@ The check proves that no changed line is missing, doubled or invented. It does n
 | `show` | One entry is one tab, and one tab is one file. The order is A, B, C. |
 | `take` | The lines that come in or leave at this step. They are lit. |
 | `fold` | Lines that belong to this step and stay hidden, each with a label of at most 8 words. |
-| `look` | Unchanged lines, by their number in the final file, that stay visible. |
+| `look` | Unchanged lines, by their number in the final file, that stay visible and are lit on the board. An item is `"120-124"`, `120`, or `{"lines": "120-124", "note": "read by every order"}`; the note has at most 6 words. |
+| `was` | Optional, on a step. Old code from a file the change does not touch: `[{"file", "at": "base", "lines": "1-8", "say"}]`. `lines` is a range of the file at base, at most 25 lines; `say` has at most 8 words. The step's `from` is then a quote at `base:<path>`. |
 | `same` | Groups whose other members belong to this step. One member stands in this step's `take`. |
 | `name` | Optional. What the step does, at most 40 characters, such as "Where the limit comes from". The editor's bar shows it beside the step numbers; without it the bar says "Step 2". |
 | `from` | Where the cause comes from, required: `code`, `inferred` (the sentence says "probably"), or `{"quote", "at"}` with `at` one of `message`, `request`, `base:<path>` or `head:<path>`. A quote is found across line breaks and comment marks. |
 | `rest` | One sentence for the remainder. The command fills the list. |
 
 A spec holds no code, no line text, no count and no label such as "change 2 of 3". The command derives all of them.
+
+### The old code a step replaces
+
+A step that replaces a mechanism shows the old one first, then the new code. Three things carry it:
+
+- **Was rows.** The lines a step's moves take out stay on the board, dimmed, struck and marked "was", above the lines that replace them, until the reader leaves the step. The spec says nothing for them: the board derives them from the step's moves. Imports and blank lines leave without a trace. A run of more than 6 lines shows its first 5 and "… 4 more lines".
+- **`look` with a note.** Unchanged lines of a tab, such as the line the old mechanism guards, are lit when the step's reason opens, with the note in a chip beside the first line.
+- **`was`.** Old code in a file the change does not touch, such as the place the old switches are defined, comes in as a reference tab marked "old code": the file at base, the range lit with `say` beside it, the rest folded. The tab stands only while its step is on screen.
+
+When a step's reason opens, the view stands on its reference tab, else on its first lit line.
+
+In this invented change, the Ledger flags (a dict read by a string name, in `src/flags.py`) are replaced by an Acme enum. `src/flags.py` stays as it is, so step 1 shows it with `was`. Step 2 rewrites the check in `place`; the board keeps the old check as a was row, and `look` lights the call the check guards.
+
+```json
+"steps": [
+  {
+    "name": "The Acme enum",
+    "why": "The Ledger flags are a dict read by a string name, so a typo turns a switch off.",
+    "then": "Each switch becomes a member of `AcmeFeature`.",
+    "from": {"quote": "return LEDGER_FLAGS.get(name, False)", "at": "base:src/flags.py"},
+    "was": [{"file": "src/flags.py", "at": "base", "lines": "1-8", "say": "the Ledger flags, read by name"}],
+    "show": [{"take": ["1"]}]
+  },
+  {
+    "name": "Orders read the enum",
+    "why": "`place` still asks the Ledger flags for `daily_limit` by its name.",
+    "then": "The service is given its features and checks `AcmeFeature.DAILY_LIMIT`.",
+    "from": "code",
+    "show": [{"take": ["3"], "look": [{"lines": "11", "note": "the check the switch guards"}]}]
+  }
+]
+```
+
+The check warns when a step edits or removes lines and has neither `look` nor `was`: the reader then sees the replacement without what it replaces.
 
 ### A proposal
 
@@ -168,8 +205,8 @@ Numbers are those of the final file, or of the old file for a deleted line, so t
 
 | Key | Meaning |
 |---|---|
-| `files` | Each file that a step shows, in the order the steps first show it: its path, its place, `new`, `gone` (the change removes it) and `before`, its lines as they were (empty for a new file). A file that only `rest` or a `same` group touches is not here. |
-| `steps` | One entry for each step: its `name` when the spec gives one, and its `moves`. |
+| `files` | Each file that a step shows, in the order the steps first show it: its path, its place, `new`, `gone` (the change removes it) and `before`, its lines as they were (empty for a new file). A file that only `rest` or a `same` group touches is not here. A file of a step's `was` comes after the others with `ref` true, its base text as `before`, the first `say` as its place, and no move. |
+| `steps` | One entry for each step: its `name` when the spec gives one, and its `moves`. `look`, when the step has one: `[{file, lines, note}]`, the lines by their number in the new file, `note` only when the spec gives one. `was`, when the step has one: `[{file, lines: [a, b], say}]`. |
 | A move | `{file, at, take, put}`: in file `file` as it is now, at line `at` (from 1), take away `take` lines and put the lines `put` there. An insert has `take` 0, a deletion an empty `put`, an edit both. Inside a step the moves follow the step's tabs, then the lines of each file from the top. |
 | `rest` | The moves of the lines that no step shows. |
 | `names` | A name that a step makes and another step uses: the name and the step that makes it. |
@@ -209,10 +246,11 @@ const ed = BuildupEditor.mount(box, built, {
 | Part | What it shows |
 |---|---|
 | Tabs | A tab for each file the story has touched, with its place and its count of new lines, or "removed". |
+| Old code | The step on screen keeps the lines its moves take out as "was" rows, its `look` lines lit with their note, and its reference tabs. These rows have no number; row numbers, the minimap, the travel to a move and `texts()` count only the file's lines. |
 | Code | 20 px a line. Only the rows in view and 40 on each side are in the page. Lines of the step on screen are green with a +, lines of earlier steps have a soft tint and "step 1" in the margin. A name used before the step that makes it has a red wavy underline, "not defined yet: step 2"; when that step ends it turns into a short green underline and goes. |
 | Minimap | 76 px at the right edge: the whole file, the changed lines in colour, the view. A press goes there. |
 | Reason card | A dark card over the last lines of the code, 18 px above the bar, at most 560 px wide: "Step 2 of 5 · the file", `why`, `then`, and the hint to continue. The code under it does not move. |
-| Bar | The step numbers, the step's name and the one-line reason; then ‹, the main button, ›, ↺, what comes next, "Stop at" (each reason or every move) and the speed (1× or ½×). A press on the one-line reason opens the card again; Escape closes it. After the last step it shows the end line. The box's `--bue-room` length keeps the bar's right end free. |
+| Bar | The step numbers, the step's name and the one-line reason; then ‹, the main button, ›, ↺, what comes next, and the speed (1×, ½× or Instant). A press on the one-line reason opens the card again; Escape closes it. After the last step it shows the end line. The box's `--bue-room` length keeps the bar's right end free. |
 
 A step plays so: the reason waits on the card; after Continue the view travels to each move's place, the place pulses, and the lines come in one by one. An edit inside a line is typed between its common start and end. A deletion is tinted red for 400 ms, then its gap closes. A scroll, the minimap or a tab during the typing pauses it. ½× doubles every time.
 
@@ -222,8 +260,10 @@ A step plays so: the reason waits on the card; after Continue the view travels t
 | `ed.show(step, [a, b], path)` | The board with `step` in, lines a to b of the file lit. |
 | `ed.word(step, at, len)` | Lights the word at that place in the reason's text (`why`, a space, `then`). |
 | `ed.keys({space, arrows})` | Whether the editor takes Space and ← → itself. Both are on at first. Keys in a field with text, and Space on a focused button, are left alone. |
+| `ed.texts()` | Each file's lines as the editor holds them, for checks; never a was row or a fold. |
 | `ed.state()`, `ed.destroy()` | The phase, the step and the file on screen; and the end of all motion and listeners. |
 | `BuildupEditor.after(editor, k)` | The files after step k; past the last step also `rest`. Node runs it too. |
+| `BuildupEditor.scene(editor, k, upto)` | What step k shows beside its code after its first `upto` moves (all when null): for each file its was runs `{at, texts}`, its lit lines `{at, note}` by their place at that point, and a reference file's `range` and `say`. Node runs it too. |
 | `BuildupEditor.reduce(state, action, n)` | The controller, below. |
 
 The controller has one phase at a time. A press, a key and a call of `do` all go through `reduce`; no phase moves on by itself except `code`, which ends in `done`.
