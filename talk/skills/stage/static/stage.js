@@ -1848,9 +1848,11 @@ function upsert(body) {
   if (!v.filled) return;  // never shown: select() will render the latest body
   const { missing: m1, ...s1 } = before.source, { missing: m2, ...s2 } = body.source;
   if (same(s1, s2) && m1 === m2 && before.rev !== body.rev && body.source.type !== "inline") reloadFrame(v);
-  else if (v.world && same(s1, s2) && m1 === m2 && before.rev === body.rev && before.title === body.title && before.caption === body.caption) {
+  else if ((v.world || v.editor) && same(s1, s2) && m1 === m2 && before.rev === body.rev && before.title === body.title && before.caption === body.caption) {
     // a world board whose scenes alone changed (a new answer said it) keeps its live page: the voice moves it from
     // where it is. Loading it again would replay a whole answer at once, then reset it at the first sentence (a flash).
+    // A build-up's editor stays mounted the same way: the reader's step and open reason card stay until the voice
+    // reaches the answer's point (test_buildup_point_browser.py).
   }
   else if (!same(before.source, body.source) || before.title !== body.title || before.caption !== body.caption || sceneChanged) {
     // a world built again for a new answer starts empty, for that voice to fill, never replayed to the end of an
