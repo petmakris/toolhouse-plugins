@@ -32,7 +32,7 @@ serial); `cd ide-plugin && ./gradlew test`; `cd vscode-plugin && npm ci && npm t
 `CLAUDE_CODE_SESSION_ID` to the daemon; when a question is queued the daemon writes one message whose first line is
 `WEBCOMPANION_EVENT skill=... sid=... event_id=...`, acked with `webcompanion ack` only. A session that is not running gets
 nothing and its event stays queued; after a resume `webcompanion watch --kind <kind> --sid <sid>` hands out what is still
-queued. The design is "Waking a session by message" in `docs/waking-a-session.md` of the webcompanion repository, and
+queued. The design is "Waking a session by message" in `webcompanion/docs/waking-a-session.md` of toolhouse (published in the toolhouse-plugins docs), and
 `skills/tests/test_wake_wording.py` keeps the skills' wording to it. The IDE plugin never latches read-only on a
 heartbeat's age. PAUSED is soft: it shows `DaemonSessionClient.NOT_LISTENING`, still sends questions, and goes back to
 ACTIVE when a watcher beats or the listener is alive (`DaemonSessionClient.listening`). Only finished or cancelled is ENDED.
@@ -53,6 +53,14 @@ modes, picked by its header buttons or F, B, T, U, W: this file, the branch's ch
 who uses the open file's classes, and the walkthrough's steps. `AppMapLights` decides what each mode lights and has no
 IntelliJ imports; `AppMapSources` reads the files. No mode shows a number of files. `AppMapEditorPill` puts the open
 file's build module and CODEOWNERS teams in a pill at the top right of each editor on a mapped repo; a click opens the map.
+
+**Adopt mode.** The plugin follows `webcompanion adopt` (its formats are in webcompanion's `docs/adopt.md`): it reads
+`state.json` and `current.json` from `${XDG_STATE_HOME:-~/.local/state}/adopt/<sha1 of the git common dir>/<branch,
+URL-quoted>/` and changes the adoption only by running `webcompanion adopt -C <root> next|undo|status`. It never runs
+`git add`, never writes the index and never commits. `AdoptLocation`, `AdoptState` and `AdoptRanges` have no IntelliJ
+imports and are tested on files the real command wrote (`src/test/resources/adopt/`); regenerate those when the format
+changes. `AdoptService` watches the state folder through `LocalFileSystem.addRootToWatch` (an event, not a timer), and
+Alt+N / Alt+P (`WalkthroughActions`) go to Adopt mode only while `AdoptService.ownsKeys()`.
 
 **Names kept on purpose, because users' files hold them:** the folder `~/.config/claude-annotate/app-map`, the git-hook
 marker `# claude-annotate: skills.ask_diff.sync` that `ask_diff` writes into a repository's `post-commit`, the IntelliJ

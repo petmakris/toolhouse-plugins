@@ -139,7 +139,7 @@ done
 
 # --- webcompanion -----------------------------------------------------------
 # REQUIRED: the skills that open a page ship no server of their own. The daemon
-# is a separate package (github.com/petmakris/webcompanion) that no
+# is a separate package (pypi.org/project/webcompanion) that no
 # `/plugin install` or `/plugin update` touches, so it is installed once by
 # hand. `webcompanion doctor` checks it (config, service, port, health, log)
 # and exits 1 on a fault; its report is printed only then, log lines included.

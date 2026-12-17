@@ -57,6 +57,13 @@
                     anchor="right"
                     icon="/icons/toolwindow_walkthrough.png"
                     factoryClass="com.petros.ireview.WalkthroughToolWindowFactory"/>
+        <!-- Adopt mode: follows `webcompanion adopt` for the project's branch (AdoptService). -->
+        <projectService serviceImplementation="com.petros.ireview.AdoptService"/>
+        <postStartupActivity implementation="com.petros.ireview.AdoptStartup"/>
+        <toolWindow id="Adopt"
+                    anchor="right"
+                    icon="AllIcons.Vcs.Merge"
+                    factoryClass="com.petros.ireview.AdoptToolWindowFactory"/>
         <statusBarWidgetFactory id="com.petros.ireview.walkthrough.mode"
                                 implementation="com.petros.ireview.WalkthroughModeWidgetFactory"/>
     </extensions>
@@ -107,14 +114,14 @@
         <action id="com.petros.ireview.WalkthroughNext"
                 class="com.petros.ireview.WalkthroughActions$Next"
                 text="Walkthrough: Next Step"
-                description="Move to the next step of the active walkthrough.">
+                description="Move to the next step of the active walkthrough, or in Adopt mode to the next change of the adopted step.">
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="alt N"/>
             <keyboard-shortcut keymap="Mac OS X"       first-keystroke="alt N"/>
         </action>
         <action id="com.petros.ireview.WalkthroughPrev"
                 class="com.petros.ireview.WalkthroughActions$Prev"
                 text="Walkthrough: Previous Step"
-                description="Move to the previous step of the active walkthrough.">
+                description="Move to the previous step of the active walkthrough, or in Adopt mode to the change before.">
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="alt P"/>
             <keyboard-shortcut keymap="Mac OS X"       first-keystroke="alt P"/>
         </action>

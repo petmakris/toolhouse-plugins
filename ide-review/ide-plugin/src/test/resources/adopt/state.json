@@ -1,0 +1,115 @@
+{
+ "v": 1,
+ "repo": "/work/ledger",
+ "branch": "feature-acme",
+ "source": "feature-ai-acme",
+ "source_commit": "60a3b75c0cd7d011771e944a43c476f512a220e7",
+ "tip": "60a3b75c0cd7d011771e944a43c476f512a220e7",
+ "base": "9d5672806eb267dbd5e627513a54cca2de0aedf7",
+ "mode": "commits",
+ "spec": null,
+ "started": "2026-12-17T17:59:00+0100",
+ "stopped": false,
+ "steps": [
+  {
+   "name": "The mode",
+   "why": "The mode",
+   "then": ""
+  },
+  {
+   "name": "The ledger keeps a mode",
+   "why": "The ledger keeps a mode",
+   "then": ""
+  }
+ ],
+ "paths": {
+  "src/ledger.py": [
+   "49c1446ae148ae51e8a39170de40963d5a048772804b5251769f3d7e4e98861b",
+   "49c1446ae148ae51e8a39170de40963d5a048772804b5251769f3d7e4e98861b",
+   "56634e656a90ae8f234345776a18b451e80a026d43869b090c847bdb8bca43a3"
+  ],
+  "src/mode.py": [
+   null,
+   "b875485eadd0f59b87487f70befa68e2338b6abd136d945693430f8e3fa4822c",
+   "b875485eadd0f59b87487f70befa68e2338b6abd136d945693430f8e3fa4822c"
+  ]
+ },
+ "moved": {},
+ "applied": [
+  {
+   "from": 1,
+   "to": 1,
+   "at": "2026-12-17T17:59:00+0100",
+   "files": [
+    {
+     "path": "src/mode.py",
+     "result": "new",
+     "ours": null,
+     "written": "b875485eadd0f59b87487f70befa68e2338b6abd136d945693430f8e3fa4822c",
+     "index": null,
+     "base": null,
+     "theirs": "b875485eadd0f59b87487f70befa68e2338b6abd136d945693430f8e3fa4822c",
+     "conflicts": 0,
+     "ranges": [
+      {
+       "at": 1,
+       "lines": 5,
+       "removed": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "from": 2,
+   "to": 2,
+   "at": "2026-12-17T17:59:00+0100",
+   "files": [
+    {
+     "path": "src/ledger.py",
+     "result": "conflict",
+     "ours": "fc65454e9f9ca412126e2e5073f6ede86438e24c93ffaea4dc1b2615ea7c8dad",
+     "written": "d0de9a39f2c6ade30ad75d74602a6baea2f364d0910023916ff511f99337b666",
+     "index": "9a5c59e02be77b5cccd5388f506ee4891b3b891c",
+     "base": "49c1446ae148ae51e8a39170de40963d5a048772804b5251769f3d7e4e98861b",
+     "theirs": "56634e656a90ae8f234345776a18b451e80a026d43869b090c847bdb8bca43a3",
+     "conflicts": 1,
+     "ranges": [
+      {
+       "at": 1,
+       "lines": 2,
+       "removed": 0
+      },
+      {
+       "at": 4,
+       "lines": 1,
+       "removed": 0
+      },
+      {
+       "at": 7,
+       "lines": 4,
+       "removed": 0
+      },
+      {
+       "at": 13,
+       "lines": 2,
+       "removed": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "conflicts": [
+  {
+   "step": 2,
+   "path": "src/ledger.py",
+   "kind": "conflict",
+   "count": 1,
+   "base": "49c1446ae148ae51e8a39170de40963d5a048772804b5251769f3d7e4e98861b",
+   "ours": "fc65454e9f9ca412126e2e5073f6ede86438e24c93ffaea4dc1b2615ea7c8dad",
+   "theirs": "56634e656a90ae8f234345776a18b451e80a026d43869b090c847bdb8bca43a3"
+  }
+ ]
+}

@@ -63,8 +63,8 @@ public final class ShortcutCatalog {
         new Row(MINE, "App map", AppMapActions.SHOW_ID,
             "the map of the application, this file's part lit — tap to keep it open, hold to peek", true),
 
-        new Row(WALK, "Next step", WalkthroughActions.NEXT_ID, "", true),
-        new Row(WALK, "Previous step", WalkthroughActions.PREV_ID, "", true),
+        new Row(WALK, "Next step (Adopt: next change)", WalkthroughActions.NEXT_ID, "", true),
+        new Row(WALK, "Previous step (Adopt: change before)", WalkthroughActions.PREV_ID, "", true),
         new Row(WALK, "Ask about this step", WalkthroughActions.ASK_ID, "", true),
         new Row(WALK, "Show / hide inline card", WalkthroughActions.TOGGLE_ID, "", true),
         new Row(WALK, "Dismiss walkthrough", WalkthroughActions.DISMISS_ID, "", true),

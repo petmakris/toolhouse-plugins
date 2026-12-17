@@ -1,7 +1,7 @@
 # ide-plugin — developer notes
 
 The IntelliJ half of [ide-review](../README.md). If you just want to *use*
-the tool, read the repository README — this file is about building it.
+the tool, read [ide-review/README.md](../README.md) — this file is about building it.
 
 ## Build
 
@@ -11,11 +11,7 @@ The installable zip lands in `build/distributions/ide-review-<version>.zip`.
 The version is `0.2.<commit count>`, derived in `build.gradle.kts`, so it advances
 on its own and never needs bumping by hand.
 
-To release, build the zip, then tag the commit with that version and attach the
-zip to a GitHub release:
-
-    v="0.2.$(git rev-list --count HEAD)" && ./gradlew buildPlugin && \
-      gh release create "v$v" "build/distributions/ide-review-$v.zip"
+To install it, run `ide-review install intellij`: it builds the plugin and puts a copy in the IDE's plugin folder.
 
 Requires a JDK 25 toolchain. Gradle auto-detects one from the usual locations; if
 that fails on your machine, see the note in `gradle.properties`.

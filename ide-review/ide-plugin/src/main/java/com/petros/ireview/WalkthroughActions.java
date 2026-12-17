@@ -33,17 +33,35 @@ public final class WalkthroughActions {
         }
     }
 
-    public static final class Next extends Base {
-        @Override public void actionPerformed(@NotNull AnActionEvent e) {
-            Project p = e.getProject();
-            if (p != null) WalkthroughService.get(p).controller().next();
+    /** Alt+N and Alt+P: the walkthrough's steps, or in Adopt mode the changed ranges of the adopted step. */
+    private abstract static class Stepping extends AnAction {
+        @Override public void update(@NotNull AnActionEvent e) {
+            Project project = e.getProject();
+            e.getPresentation().setEnabled(project != null
+                && (AdoptService.get(project).ownsKeys()
+                    || !WalkthroughService.get(project).controller().doc().isEmpty()));
+        }
+
+        @Override public @NotNull ActionUpdateThread getActionUpdateThread() {
+            return ActionUpdateThread.BGT;
         }
     }
 
-    public static final class Prev extends Base {
+    public static final class Next extends Stepping {
         @Override public void actionPerformed(@NotNull AnActionEvent e) {
             Project p = e.getProject();
-            if (p != null) WalkthroughService.get(p).controller().prev();
+            if (p == null) return;
+            if (AdoptService.get(p).ownsKeys()) AdoptService.get(p).nextUnit();
+            else WalkthroughService.get(p).controller().next();
+        }
+    }
+
+    public static final class Prev extends Stepping {
+        @Override public void actionPerformed(@NotNull AnActionEvent e) {
+            Project p = e.getProject();
+            if (p == null) return;
+            if (AdoptService.get(p).ownsKeys()) AdoptService.get(p).prevUnit();
+            else WalkthroughService.get(p).controller().prev();
         }
     }
 

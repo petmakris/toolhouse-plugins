@@ -12,6 +12,21 @@ step of a code walkthrough in IntelliJ, and on any diff in VS Code. The answer a
 | `/app-map` | A map of the whole application; IntelliJ's Cmd+Shift+M shows it over the editor with the open file's part lit |
 | `/doctor` | Check this machine can run the plugin, and install the daemon |
 
+### Adopt mode in IntelliJ
+
+`webcompanion adopt` (webcompanion 1.20 and later) brings a source branch into your branch one step at a time, as
+unstaged changes. The IntelliJ plugin follows it for the project's branch with no skill and no daemon:
+
+- The **Adopt** tool window lists the steps with their state (pending, applied, conflict, declined), marks the current
+  one, and shows its reason and files. **Next** runs `webcompanion adopt next`, **Back** runs `webcompanion adopt undo`.
+- The current step's changed ranges are tinted in your files, and its reason sits above them as a block. Alt+N and Alt+P
+  move between those ranges while an adoption is open and no walkthrough is loaded, or while the Adopt window shows.
+- A file the step left with conflict markers opens in the platform's three-way merge (yours, the step before, this
+  step), built from the snapshot files the command keeps. The result goes into your file. The plugin never writes the git
+  index and never commits: staging is how you accept a change.
+- A step brought in from a terminal or from Talk shows at once: the plugin watches the command's state folder,
+  `${XDG_STATE_HOME:-~/.local/state}/adopt/`, through the IDE's file watcher.
+
 ## Requirements
 
 - **`uv` on your `PATH`** (`brew install uv`, or `curl -LsSf https://astral.sh/uv/install.sh | sh`). Every skill that
@@ -19,7 +34,7 @@ step of a code walkthrough in IntelliJ, and on any diff in VS Code. The answer a
 - **`python3` 3.9 or newer** on your `PATH`, standard library only: there is nothing to `pip install`.
 - **`bash` and `curl`**, and **`node`** to build or test the VS Code extension. macOS or Linux; Windows is not supported.
 - **The webcompanion daemon**, a separate always-on service (`uv tool install webcompanion && webcompanion install-service`,
-  from [github.com/petmakris/webcompanion](https://github.com/petmakris/webcompanion)). `/ask-diff`, `/walkthrough` and
+  from [pypi.org/project/webcompanion](https://pypi.org/project/webcompanion/)). `/ask-diff`, `/walkthrough` and
   `/show-diff`'s per-line comments need it; `/show-diff`'s read-only diff and `/app-map` do not.
 - **An IDE half** for each editor you use, see below.
 

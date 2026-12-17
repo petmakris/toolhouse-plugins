@@ -12,7 +12,7 @@ allowed-tools:
 # /ask-diff — per-line threaded Q&A on a PR diff
 
 > Requires the companion IntelliJ plugin. Without it this skill has nowhere to
-> render — install the `.zip` from the repository's Releases page first.
+> render — build and install it with `ide-review install intellij` first (needs JDK 25).
 
 > **The command renamed, the wire did not.** This skill answered to
 > `/interactive-review` until 2026-09-02; it was renamed because three separate

@@ -12,7 +12,7 @@ allowed-tools:
 # /walkthrough — guided code tours in IntelliJ
 
 > Requires the companion IntelliJ plugin. Without it this skill has nowhere to
-> render — install the `.zip` from the repository's Releases page first.
+> render — build and install it with `ide-review install intellij` first (needs JDK 25).
 
 Turn a question about a codebase into a path through it: 5–12 ordered steps, each
 anchored to a real `file:line`, walked step-by-step in IntelliJ. The user steps

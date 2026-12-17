@@ -1,0 +1,48 @@
+{
+ "v": 1,
+ "repo": "/work/ledger",
+ "branch": "feature-acme",
+ "source": "feature-ai-acme",
+ "state": "/home/acme/.local/state/adopt/36af705887c907922491b326d8e48c2c90859df4/feature-acme/state.json",
+ "steps": 2,
+ "from": 2,
+ "step": 2,
+ "name": "The ledger keeps a mode",
+ "why": "The ledger keeps a mode",
+ "then": "",
+ "files": [
+  {
+   "path": "src/ledger.py",
+   "result": "conflict",
+   "ranges": [
+    {
+     "at": 1,
+     "lines": 2,
+     "removed": 0
+    },
+    {
+     "at": 4,
+     "lines": 1,
+     "removed": 0
+    },
+    {
+     "at": 7,
+     "lines": 4,
+     "removed": 0
+    },
+    {
+     "at": 13,
+     "lines": 2,
+     "removed": 0
+    }
+   ],
+   "conflict": "conflict",
+   "open": true,
+   "base": "/home/acme/.local/state/adopt/36af705887c907922491b326d8e48c2c90859df4/feature-acme/replay/49c1446ae148ae51e8a39170de40963d5a048772804b5251769f3d7e4e98861b",
+   "ours": "/home/acme/.local/state/adopt/36af705887c907922491b326d8e48c2c90859df4/feature-acme/replay/fc65454e9f9ca412126e2e5073f6ede86438e24c93ffaea4dc1b2615ea7c8dad",
+   "theirs": "/home/acme/.local/state/adopt/36af705887c907922491b326d8e48c2c90859df4/feature-acme/replay/56634e656a90ae8f234345776a18b451e80a026d43869b090c847bdb8bca43a3"
+  }
+ ],
+ "next": null,
+ "updated": "2026-12-17T17:59:00+0100"
+}
