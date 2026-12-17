@@ -13,7 +13,7 @@ export const hasEditor = (src) => src.format === "buildup" && !!src.built?.edito
 // ---- The words ----------------------------------------------------------------------------------
 // The editor asks for every word it shows by its own key; the stage answers from words.js (`bu.<key>`).
 const COUNTED = { same: "n", add: "n", remove: "n", change: "n", addAt: "n", removeAt: "n", changeAt: "n",
-  replace: "take", replaceAt: "take" };
+  replace: "take", replaceAt: "take", more: "n", folded: "n" };
 const END_PARTS = ["shown", "folded", "same", "rest"];
 
 // `space` false: Space does not reach the board, so the hint does not name it.

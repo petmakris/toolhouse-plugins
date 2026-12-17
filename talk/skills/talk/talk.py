@@ -5,7 +5,7 @@
 #   "azure-cognitiveservices-speech>=1.40,<2",
 #   "faster-whisper>=1.1,<2; sys_platform == 'linux'",
 #   "piper-tts>=1.3,<2; sys_platform == 'linux'",
-#   "webcompanion>=1.18.0",
+#   "webcompanion>=1.19.0",
 # ]
 # ///
 """talk: a spoken conversation with a Claude Code session, one turn at a time.
@@ -389,7 +389,8 @@ def stage_view(item: dict) -> tuple[str, dict, str]:
     name = item.get("view") or view_slug(item.get("title") or "", item["kind"])
     if item["kind"] == "code":
         source = {"type": "inline", "format": "code", "path": item["path"], "start": item["start"],
-                  "lines": item["lines"], "highlight": item["highlight"], "lang": item["lang"]}
+                  "lines": item["lines"], "highlight": item["highlight"], "lang": item["lang"],
+                  **({"rev": item["rev"]} if item.get("rev") else {})}
     elif item["kind"] == "change":
         source = {k: item[k] for k in CHANGE_FIELDS}
     elif item["kind"] in STEPPED_KINDS or item["kind"] in ("depth", "world", "buildup"):
@@ -408,9 +409,20 @@ def buildup_sentences(source: dict) -> list[str]:
     return [one for t in texts for one in re.split(r"(?<=[.!?])\s+", t.strip()) if one]
 
 
+# How the line a session reads says where a build-up stands, by the phase the stage last said (call-build.js).
+BUILD_PHASES = {"before": "not started", "reason": "its reason open", "code": "its code being typed",
+                "held": "waiting before its next move", "paused": "paused while its code was typed", "done": "its code in"}
+
+
 def build_screen_line(build: dict) -> str:
-    """The line a session reads with a question asked while a build-up is in front."""
-    return f"On screen: build-up {build['title']}, step {build['step']} of {build['steps']}"
+    """The line a session reads with a question asked while a build-up is in front: the build-up, its step, and, when the
+    page said them, the phase and the file in front ("On screen: build-up T, step 3 of 5, its reason open, file a/b.py")."""
+    line = f"On screen: build-up {build['title']}, step {build['step']} of {build['steps']}"
+    if build.get("phase") in BUILD_PHASES:
+        line += f", {BUILD_PHASES[build['phase']]}"
+    if build.get("file"):
+        line += f", file {build['file']}"
+    return line
 
 
 def build_query(q) -> dict | None:
@@ -1395,13 +1407,6 @@ def check_table(title: str, body: str) -> tuple[str, list[str]]:
             notes.append(f'table "{title}" has a word of {len(max(long, key=len))} characters ("{max(long, key=len)[:30]}…") that cannot wrap: '
                          f"the stage scrolls the table sideways, or on a phone shows each row as a card; use a shorter word")
     return body, notes
-
-
-def file_lines(text: str) -> list[str]:
-    """A file's lines as its line numbers count them: split at newlines only, so a form feed, a vertical tab or a
-    U+2028 inside a line does not start a new one. A last newline ends the last line."""
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    return lines[:-1] if lines and lines[-1] == "" else lines
 
 
 def as_pointed(kind: str) -> str:
@@ -2641,64 +2646,20 @@ class Board:
         return True
 
     def add_code(self, spec: str, title: str) -> None:
-        m = re.match(r"(?P<path>.+?)(?::(?P<a>\d+)(?:\s*-\s*(?P<b>\d+))?)?"
-                     r"(?:\s+highlight\s+(?P<ha>\d+)(?:\s*-\s*(?P<hb>\d+))?)?\s*$", spec)
-        if not m:
-            self.problem(f"code not shown, expected <path> or <path>:<first>-<last>: {spec}")
-            return
+        """[[show code: <path>[:A-B] [at <rev>] [highlight C-D] | title]]: a file's lines, read by the stage's own reader
+        (model.read_code), at the working tree or at a commit, branch or tag. What it left out or did not mark is a board: line."""
         try:
-            _, path, shown = stage_model.locate(self.code_dir, m["path"].strip())
+            src, notes = stage_model.read_code(self.code_dir, spec, strict=False)
         except stage_model.SourceError as err:
             self.problem(f"code not shown, {err}")
             return
-        if not path.is_file():
-            where = "" if Path(m["path"].strip()).expanduser().is_absolute() else " in the code folder"
-            self.problem(f"code not shown, no such file{where}: {m['path'].strip()}")
-            return
-        # A bare path (or path:N) shows the file from its first line, up to the most a board holds.
-        whole = not m["b"]
-        a, b = (int(m["a"]), int(m["b"])) if m["b"] else (1, self.MAX_LINES)
-        if a < 1 or b < a:
-            self.problem(f"code not shown, bad line range {a}-{b} in {m['path'].strip()}")
-            return
-        raw = path.read_bytes()
-        try:
-            stage_model.check_binary(raw, m["path"].strip())
-        except stage_model.SourceError as err:
-            self.problem(f"code not shown, {err}")
-            return
-        all_lines = file_lines(raw.decode(errors="replace"))
-        if a > len(all_lines):
-            self.problem(f"code not shown, {m['path'].strip()} has only {len(all_lines)} lines")
-            return
-        title = title or path.name
-        if whole:
-            b = len(all_lines)  # the whole file, cut below only when it is more than a board holds
-        if b > len(all_lines):
-            b = len(all_lines)
-            if not whole:
-                self.problem(f"code cut at line {b}, the end of {m['path'].strip()}")
-        if b - a + 1 > self.MAX_LINES:
-            b = a + self.MAX_LINES - 1
+        for note in notes:
+            self.problem(note)
+        title = title or Path(src["path"]).name
+        if src["truncated"]:
             title += f" (first {self.MAX_LINES} lines)"
-            self.problem(f"code cut to lines {a}-{b} of {m['path'].strip()}: at most {self.MAX_LINES} lines")
-        lines = all_lines[a - 1 : b]
-        try:
-            stage_model.check_line_bytes(lines, m["path"].strip(), a)
-        except stage_model.SourceError as err:
-            self.problem(f"code not shown, {err}")
-            return
-        highlight = None
-        if m["ha"]:
-            ha, hb = int(m["ha"]), int(m["hb"] or m["ha"])
-            ha, hb = min(ha, hb), max(ha, hb)
-            if hb < a or ha > b:
-                self.problem(f"highlight {ha}-{hb} is outside lines {a}-{b} shown of {m['path'].strip()}; not marked")
-            else:
-                highlight = [max(ha, a), min(hb, b)]
-        self.add({"kind": "code", "title": title, "path": shown,
-                  "start": a, "lines": lines, "highlight": highlight,
-                  "lang": path.suffix.lstrip(".") or "text"})
+        self.add({"kind": "code", "title": title, "path": src["path"], "start": src["start"], "lines": src["lines"],
+                  "highlight": src["highlight"], "lang": src["lang"], **({"rev": src["rev"]} if src.get("rev") else {})})
 
     def add_change(self, spec: str, title: str) -> None:
         """[[show change: <path> [since <rev>] | title]]: what changed in a file, read from git."""
@@ -4771,16 +4732,24 @@ class Call:
         return entry
 
     def build_on_screen(self, build) -> dict | None:
-        """What a question said while a build-up is in front carries: {title, step, steps}, from the page's {view, step}. None
-        when the page sent none, or names no build-up of this call."""
+        """What a question said while a build-up is in front carries: {title, step, steps}, and phase and file when the page
+        sent them, from the page's {view, step, phase, file}. A phase the stage does not have, or a file that is not one of the
+        build-up's, is left out. None when the page sent none, or names no build-up of this call."""
         if not isinstance(build, dict):
             return None
         item = self.buildup_item(str(build.get("view") or ""))
         step = build.get("step")
         if item is None or isinstance(step, bool) or not isinstance(step, int):
             return None
-        steps = len((item.get("visual") or {}).get("built", {}).get("steps") or [])
-        return {"title": item.get("title") or "build-up", "step": max(0, min(step, steps)), "steps": steps}
+        built = (item.get("visual") or {}).get("built", {})
+        steps = len(built.get("steps") or [])
+        out = {"title": item.get("title") or "build-up", "step": max(0, min(step, steps)), "steps": steps}
+        if build.get("phase") in BUILD_PHASES:
+            out["phase"] = build["phase"]
+        file, known = build.get("file"), [f.get("path") for f in (built.get("editor") or {}).get("files") or [] if isinstance(f, dict)]
+        if isinstance(file, str) and (file in known if known else 0 < len(file) <= 300 and file.isprintable()):
+            out["file"] = file
+        return out
 
     async def answer_boards(self, text: str, number: int) -> tuple[int, str]:
         """Mend answer `number` with boards alone: the boards a reply holds are put on the stage and listed with

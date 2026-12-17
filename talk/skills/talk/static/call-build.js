@@ -1,8 +1,8 @@
 // A build-up on the stage: the call page's half (17 December 2026, plan buedit; the design is build.md, section 3).
 //
 // The stage owns the step. Its editor holds one controller, and every change of phase is said to this page as
-//   {type:'stage:build', view, step, steps, phase, say}   phase: before, reason, code, held, paused, done; {view: null} when
-//                                                         another board is in front
+//   {type:'stage:build', view, step, steps, phase, say, file}   phase: before, reason, code, held, paused, done; file: the
+//                                                         file in front of the editor; {view: null} when another board is in front
 // The page follows with the voice and owns the keys:
 //   - A reason opened to be read aloud (phase `reason`, `say` true) asks POST /api/build-part {view, step}: the server answers with
 //     the step's entry (made from the spec's own `why` and `then`, with no Claude turn) and makes the next one ahead. The entry is
@@ -12,11 +12,12 @@
 //     answer, so its end, a long pause and a seek never move the board (call-stage.js).
 //   - The word being said is sent as {type:'stage:build-word', view, step, at, len}, a place in the entry's text, which is the
 //     reason's text (`why`, a space, `then`). highlight() in call-shell.js calls buildWord.
-//   - While a build-up is in front, Space is the board's main button and ← → its back and next ({type:'stage:build-do', view, do}),
+//   - While a build-up is in front, Space is the board's main button and ← → one move back and forward ({type:'stage:build-do', view, do}),
 //     sent by this page (mediaKey asks buildKey first); with Manual and Hold Space, Space stays the microphone's. A spoken or typed
 //     "go on" or "continue" is `main` (runCommand, call-live.js). stage:steer carries `build`.
 //   - A question (the first character typed, a recording started, speech heard in live mode) sends `pause`, stops the voice, and
-//     the turn carries {view, step} (buildOnScreen), which the server turns into "On screen: build-up T, step 3 of 5".
+//     the turn carries {view, step, phase, file} (buildOnScreen), which the server turns into "On screen: build-up T, step 3
+//     of 5, its reason open, file a/b.py".
 //   - The walk's controls are not drawn and the message field keeps its place while the voice speaks (paintNext, paintDrawer).
 //     With the conversation hidden the pill stands at the right end of the board's bar (`data-bar` on #wpill, paintCell).
 //
@@ -25,11 +26,11 @@
 //   buildDo(what, step)   a press of the board, sent to the stage
 //   buildKey(key)         Space, ← or →: true taken, false left alone (a button's own Space), null not a build-up's key
 //   buildAsk()            a question begins: the board pauses, the voice stops
-//   buildOnScreen()           {view, step} for the turn being sent, or null
+//   buildOnScreen()       {view, step, phase, file} for the turn being sent, or null
 //   buildWord(e, k)       word k of entry e is being said
 //   paintBuild()          from paintAll: plays a step's entry that has arrived
 
-let build = null;        // the stage's latest stage:build with a view: {view, step, steps, phase, say}; null with none in front
+let build = null;        // the stage's latest stage:build with a view: {view, step, steps, phase, say, file}; null with none in front
 let buildWant = null;    // the step whose entry plays when it is here: {view, step, id}; id null until the server answered
 let buildLit = "";       // the word last sent to the board: "<entry>:<k>"
 
@@ -39,7 +40,7 @@ const isBuildEntry = (e) => !!(e && e.build);
 function onStageBuild(m) {
   const was = buildFront();
   build = m && m.view ? {view: String(m.view), step: Number(m.step) || 0, steps: Number(m.steps) || 0, phase: String(m.phase || ""),
-                         say: m.say === true} : null;
+                         say: m.say === true, file: typeof m.file === "string" ? m.file : ""} : null;
   if (build && build.phase === "reason" && build.say) buildFetch(build.view, build.step);
   else { buildWant = null; buildQuiet(); }
   if (buildFront() !== was) paintAll();
@@ -94,8 +95,8 @@ function buildKey(key) {
     if (keyboardFocus(document.activeElement)) return false;
     return buildDo("main");
   }
-  if (key === "ArrowLeft") return buildDo("back");
-  if (key === "ArrowRight") return buildDo("next");
+  if (key === "ArrowLeft") return buildDo("moveBack");   // the arrows walk the change one move at a time
+  if (key === "ArrowRight") return buildDo("moveNext");
   return null;
 }
 function buildAsk() {
@@ -105,7 +106,8 @@ function buildAsk() {
   buildQuiet();
 }
 function buildOnScreen() {
-  return buildFront() ? {view: build.view, step: build.step} : null;
+  if (!buildFront()) return null;
+  return {view: build.view, step: build.step, ...(build.phase ? {phase: build.phase} : {}), ...(build.file ? {file: build.file} : {})};
 }
 function buildWord(e, k) {
   if (!isBuildEntry(e) || !build || build.view !== e.build.view || build.step !== e.build.step) return;

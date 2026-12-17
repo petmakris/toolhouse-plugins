@@ -24,7 +24,8 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", ".idea"}
 MAX_FILES = 5000
 
 _CODE_RE = re.compile(
-    r"(?P<path>.+?):(?P<a>\d+)\s*-\s*(?P<b>\d+)"
+    r"(?P<path>.+?)(?::(?P<a>\d+)(?:\s*-\s*(?P<b>\d+))?)?"
+    r"(?:\s+at\s+(?P<rev>\S+))?"
     r"(?:\s+highlight\s+(?P<ha>\d+)(?:\s*-\s*(?P<hb>\d+))?)?\s*$")
 _CHANGE_RE = re.compile(r"(?P<path>.+?)(?:\s+since\s+(?P<rev>\S+))?(?:\s+hunks?\s+(?P<ha>\d+)(?:\s*-\s*(?P<hb>\d+))?)?\s*$")
 _REV_RE = re.compile(r"^[\w./~^-]{1,64}$")
@@ -303,23 +304,50 @@ def check_line_bytes(lines: list, rel: str, first: int = 1, numbers: list | None
 
 
 def code_source(cwd: Path, spec: str) -> dict:
-    """A range of a file's lines as a code board. At most MAX_CODE_LINES are kept: a longer range is cut and the
-    board carries `note`, a sentence for the author that says what was left out, for talk to print."""
+    """A range of a file's lines as a code board: read_code, refusing a highlight outside the range. A board cut short
+    carries `note`, the sentences for the author that say what was left out, for talk or stage.py to print."""
+    src, notes = read_code(cwd, spec)
+    return {**src, **({"note": "; ".join(notes)} if notes else {})}
+
+
+def check_rev(rev: str) -> str:
+    """A revision a board reads: a commit, branch or tag, never an option (a leading "-") and never a range."""
+    if not _REV_RE.match(rev) or rev.startswith("-"):
+        raise SourceError(f"not a git revision: {rev}")
+    if ".." in rev:
+        raise SourceError(f"{rev} is a range; a code board reads one revision (a change board takes since A..B)")
+    return rev
+
+
+def read_code(cwd: Path | None, spec: str, strict: bool = True) -> tuple[dict, list[str]]:
+    """The one reader of a code board, for stage.py and talk alike: `<path>[:<first>-<last>] [at <rev>] [highlight A-B]`.
+    It returns the board's source and the sentences for the author (a cut, a highlight not marked).
+
+    A bare path, or `path:N`, is the file from its first line. At most MAX_CODE_LINES are kept. `at <rev>` reads the file
+    as it is in that commit, branch or tag (`git show <rev>:<path>`, in the repository that holds it), so a file deleted
+    since can be shown; the board carries `rev`. The path is refused as `locate` refuses it whatever the revision: a file
+    git ignores now, one named like a secret, one in a hidden folder of the home folder. `strict`: a highlight outside
+    the lines is an error (stage.py); otherwise the lines are shown unmarked and a sentence says so (talk)."""
     m = _CODE_RE.match(spec.strip())
-    if not m:
-        raise SourceError(f"expected <path>:<first>-<last>: {spec}")
-    rel = m["path"].strip()
-    _, path, shown = locate(cwd, rel)
-    if not path.is_file():
-        raise SourceError(f"no such file in the project: {rel}")
-    a, b = int(m["a"]), int(m["b"])
-    if a < 1 or b < a:
-        raise SourceError(f"bad line range {a}-{b} in {rel}")
-    raw = path.read_bytes()
+    if not m or not m["path"].strip():
+        raise SourceError(f"expected <path>[:<first>-<last>] [at <rev>] [highlight A-B]: {spec}")
+    rel, rev = m["path"].strip(), m["rev"] and check_rev(m["rev"])
+    root, path, shown = locate(cwd, rel)
+    if rev is None:
+        if not path.is_file():
+            where = "" if Path(rel).expanduser().is_absolute() else " in the code folder"
+            raise SourceError(f"no such file{where}: {rel}")
+        raw = path.read_bytes()
+    else:
+        raw = _show_at(root, path, rel, rev)
     check_binary(raw, rel)
     lines = split_lines(raw.decode(errors="replace"))
+    whole = not m["b"]
+    a, b = (int(m["a"]), int(m["b"])) if not whole else (1, max(len(lines), 1))
+    if a < 1 or b < a:
+        raise SourceError(f"bad line range {a}-{b} in {rel}")
     if a > len(lines):
-        raise SourceError(f"{rel} has only {len(lines)} lines")
+        raise SourceError(f"{rel} has only {len(lines)} lines" + (f" at {rev}" if rev else ""))
     asked = b
     b = min(b, len(lines))
     truncated = b - a + 1 > MAX_CODE_LINES
@@ -337,12 +365,37 @@ def code_source(cwd: Path, spec: str) -> dict:
         ha, hb = int(m["ha"]), int(m["hb"] or m["ha"])
         ha, hb = min(ha, hb), max(ha, hb)
         if hb < a or ha > b:
-            raise SourceError(f"highlight {ha}-{hb} is outside lines {a}-{b} of {rel}")
-        highlight = [max(ha, a), min(hb, b)]
-    return {"type": "inline", "format": "code", "path": shown,
-            "start": a, "lines": lines[a - 1:b], "highlight": highlight,
-            "lang": path.suffix.lstrip(".") or "text", "truncated": truncated,
-            **({"note": "; ".join(notes)} if notes else {})}
+            if strict:
+                raise SourceError(f"highlight {ha}-{hb} is outside lines {a}-{b} of {rel}")
+            notes.append(f"highlight {ha}-{hb} is outside lines {a}-{b} shown of {rel}; not marked")
+        else:
+            highlight = [max(ha, a), min(hb, b)]
+    src = {"type": "inline", "format": "code", "path": shown,
+           "start": a, "lines": lines[a - 1:b], "highlight": highlight,
+           "lang": path.suffix.lstrip(".") or "text", "truncated": truncated}
+    if rev:
+        src["rev"] = rev
+    return src, notes
+
+
+def _show_at(root: Path, path: Path, rel: str, rev: str) -> bytes:
+    """A file's bytes as revision `rev` holds it, read with `git show` in the repository that holds the file."""
+    folder = _nearest_dir(path.parent)
+    repo = (_git_root(folder) if folder else None) or root
+    if repo != path and repo not in path.parents:
+        repo = root
+    inside = path.relative_to(repo).as_posix()
+    try:
+        _git(repo, "rev-parse", "--verify", "--quiet", rev + "^{commit}")
+    except SourceError as err:
+        if "not a git repository" in str(err):
+            raise SourceError(f"{repo} is not a git repository") from None
+        raise SourceError(f"not a git revision: {rev}") from None
+    try:
+        _git(repo, "cat-file", "-e", f"{rev}:{inside}")
+    except SourceError:
+        raise SourceError(f"{rel} is not in {rev}") from None
+    return _git(repo, "show", "--no-textconv", f"{rev}:{inside}").encode()
 
 
 def _git(cwd: Path, *args: str, ok: tuple = (0,)) -> str:
@@ -408,14 +461,16 @@ def parse_diff(text: str, pick: tuple[int, int] | None = None) -> tuple[list, in
 
 
 def change_source(cwd: Path, spec: str) -> dict:
-    """What changed in a file, read from git: the working tree against HEAD, or against `since <rev>`, in the git
+    """What changed in a file, read from git: the working tree against HEAD, or against `since <rev>`; `since A..B` is
+    the change from commit A to commit B, which never reads the working tree. One revision diffs against the working
+    tree, so it shows a branch's change only while the clone sits at that branch's head. Read in the git
     work tree that holds the file (a file in a repository nested inside the project is diffed in its own, not
     shown whole as new). `hunk N` or `hunks A-B` picks hunks of a long change. A file git does not track yet
     shows as all new. `hunks_total` is how many hunks the change has and `more` the changed lines of those left
     out; `note` says it in a sentence for the author when a long change is cut."""
     m = _CHANGE_RE.match(spec.strip())
     if not m or not m["path"].strip():
-        raise SourceError(f"expected <path> [since <rev>] [hunk N]: {spec}")
+        raise SourceError(f"expected <path> [since <rev> or since A..B] [hunk N]: {spec}")
     raw, rev = m["path"].strip(), m["rev"]
     if rev is not None and (not _REV_RE.match(rev) or rev.startswith("-")):
         raise SourceError(f"not a git revision: {rev}")

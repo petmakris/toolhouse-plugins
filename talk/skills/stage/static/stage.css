@@ -88,6 +88,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .prow{display:flex;align-items:center;gap:8px;min-height:40px}
 .vhead{position:relative;flex:1 1 auto;min-width:0;margin-left:var(--navw,0px);display:flex;align-items:center;gap:8px;border-radius:6px}
 .vhead .ico{color:var(--acc)}
+.vrev{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border-radius:999px;
+  font:600 11.5px/1.5 var(--mono);color:var(--muted);background:var(--row-alt);border:1px solid var(--line)}
 .vhead:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .vtitle{min-width:0;margin:0;font:600 14.5px/1.3 var(--sans);color:var(--ink);letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vtip{position:absolute;z-index:20;top:calc(100% + 8px);left:0;display:flex;flex-direction:column;gap:2px;max-width:min(560px,80vw);padding:6px 10px;

@@ -10,7 +10,8 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 - A file git ignores, a path through `.git` and a hidden folder of the home folder (`~/.ssh`, `~/.config`) are refused, since the stage is served to other machines.
 - A `page` file still has to be inside `--code`.
 - `code` shows at most 60 lines you read in this turn. `highlight 44-47` before the bar marks lines. The line range is optional: a bare path (`[[show code: talk/live_turns.py | How a turn waits]]`) is accepted.
-- `change` is read from git: the file against HEAD, or against another revision with `since <rev>` (`talk/talk.py since HEAD~2`). A new file shows as all added.
+- `at <rev>` on a `code` board, after the line range and before `highlight`, reads the file as a commit, branch or tag holds it (`git show <rev>:<path>`), also a file deleted since: `[[show code: ledger/flags.py:1-20 at main~3 | The Ledger flags]]`. The board's header says `at main~3` beside its title. Every refusal above holds at any revision, by today's ignore rules, and a revision that starts with `-` or is a range (`A..B`) is refused.
+- `change` is read from git: the file against HEAD, or against another revision with `since <rev>` (`talk/talk.py since HEAD~2`). One revision is diffed against the working tree, so it shows a branch's change only while the clone sits at that branch's head. `since A..B` compares two commits and never reads the working tree (`ledger/post.py since base..main`). A new file shows as all added, a file the range deletes as all removed.
 
 ## Map
 
@@ -178,7 +179,15 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
   `[[show buildup: limit.json | Daily limit]] This change refuses an order above the client's limit, in five steps. Each step waits for you.`
 
 - Never walk a build-up with `[[walk]]` answers and never say a step's cause yourself. The reader steps it with the board's main button, Space, ← and → or a spoken "go on". When a reason opens, the call page asks the server for that step's voice (`POST /api/build-part`): the step's `why` and `then`, word for word, with no turn of yours. The next step's voice is made ahead.
-- A question asked while it is in front pauses the board and reaches you with `on_screen` ("On screen: build-up Daily limit, step 3 of 5"). Answer it as any question. `[[point: step 3]]` shows step 3 with its lines lit; with no point the board stays where it was. The reader goes on from there.
+- A question asked while it is in front pauses the board and reaches you with `on_screen`: the step, where it stands and the file in front ("On screen: build-up Daily limit, step 3 of 5, its reason open, file shop/limits.py").
+- **A code question during a build-up is answered on the stage, never as a wall of text.** Say at most two sentences and show one board:
+  - a `code` board for lines the change does not touch, `at <rev>` when the old version matters (what a step replaced, how it was at the base);
+  - a `change ... since A..B` board for lines the change touches.
+  Read the files by absolute path in the clone the build-up was made from. The build-up stays behind the board as the reader left it, and the stage brings it to the front again when the answer ends, unless the reader picked another board meanwhile. Never point at the build-up in the same answer as a code board.
+
+  `[[show code: ~/scratch/ledger/flags.py at base | The flags step 3 replaces]] Before this change two Ledger flags chose the path. Step 3's Acme enum takes their place.`
+
+- Any other question is answered as any question. `[[point: step 3]]` shows step 3 with its lines lit; with no point the board stays where it was. The reader goes on from there.
 - Points move it: `[[point: step 3]]` to step 3, tab A, `[[point: step 3 B]]` to tab B, `[[point: step 3 B lines 10-12]]` also marks lines by the number on screen, `[[point: rest]]` shows the files left to the end, and `[[point: before]]` the first frame. Its sentences never step it.
 - While the voice says a sentence the board already shows, the reader strip under the stage stays empty.
 

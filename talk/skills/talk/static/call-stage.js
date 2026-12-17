@@ -78,7 +78,8 @@ function adoptStage(url) {
 //   {type:'stage:state', front, frames, keys, answer}  after a jump: the board in front, every scene's frame
 //                                       (of that answer's scenes), the key point lit
 //   {type:'stage:answer', n, follow}    answer n started playing; follow:false when the reader started it
-//   {type:'stage:rest', views, answer}  that answer ended a moment ago: these boards, still on its scenes, show whole
+//   {type:'stage:rest', views, answer}  that answer ended a moment ago: these boards, still on its scenes, show whole, and a
+//                                       build-up it covered with another board comes back; sent when it stepped or fronted a board
 //   {type:'stage:key', view, index}     key point number index (from 1) was just said: light it up
 //   {type:'stage:theme', theme}         'light' or 'dark': the theme chosen here
 //   {type:'stage:follow', on, front}    the gear's switch (or Back to the voice) turned following on or off; with front
@@ -565,7 +566,9 @@ let restTimer = 0;
 function restBoards(e) {
   if (e.build) return;   // a build-up step's end, or a long pause in it, never moves the board
   const views = [...new Set((e.cues || []).filter(c => c.kind === "frame").map(c => c.view))];
-  if (views.length) toStage({type: "stage:rest", views, answer: e.n || null});
+  // an answer that only fronted a board still ends on the stage: a build-up it covered comes back (buildReturn in stage.js)
+  const fronted = (e.cues || []).some(c => c.kind === "front" && c.view);
+  if (views.length || fronted) toStage({type: "stage:rest", views, answer: e.n || null});
 }
 let failedShown = null;
 function showFailedAnswer() {

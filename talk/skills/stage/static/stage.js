@@ -22,7 +22,8 @@
 //                                         view not here yet is dropped
 //     {type:'stage:rest', views, answer}  answer `answer` has ended: each of these views still on its scene goes
 //                                         to the rest frame (the whole board, nothing dimmed); never the view in
-//                                         front while following is off
+//                                         front while following is off; a build-up that answer covered with
+//                                         another board comes to the front again (buildReturn)
 //     {type:'stage:key', view, index}     key point number index (from 1) was just said: it gets the bar
 //                                         and a short glow; the Key points tab is never fronted for it
 //     {type:'stage:theme', theme}         'light' or 'dark', chosen on the call page
@@ -61,8 +62,9 @@
 //                                                                same-origin frame in it hand them up and take them from the board.
 //                                                                `build`: they reach the build-up in front. `space` false
 //                                                                takes the Space hint off its reason card
-//     {type:'stage:build', view, step, steps, phase, say}        the build-up in front, on every change of phase (before, reason,
+//     {type:'stage:build', view, step, steps, phase, say, file}  the build-up in front, on every change of phase (before, reason,
 //                                                                code, held, paused, done) and when it comes to the front.
+//                                                                `file`: the file in front of its editor.
 //                                                                `say`: a reason opened to be read aloud. {view:null}:
 //                                                                another board is in front
 //     {type:'stage:key', key}                                    Space, ArrowLeft or ArrowRight pressed here, on nothing
@@ -231,6 +233,7 @@ function metaText(src) {
     let t = `Code · ${src.path} · ${span(src.start, end)}`;
     if (src.highlight) t += ` · ${span(src.highlight[0], src.highlight[1])} marked`;
     if (src.truncated) t += " · showing the first 60 lines";
+    if (src.rev) t += ` · ${wd("rev.at", { rev: src.rev })}`;
     return t;
   }
   if (src.format === "table") return wdn("meta.table", tableRows(src.body));
@@ -295,6 +298,14 @@ function header(v) {
   h.innerHTML = `<div class="prow"><div class="vhead" tabindex="0">${icon(kindOf(src))}<h2 class="vtitle"></h2>
     <div class="vtip" role="tooltip"><p class="vmeta"><span></span></p><span class="vage"></span></div></div><div class="pbtns"></div></div>`;
   h.querySelector(".vtitle").textContent = shownTitle(v);
+  // A code board read at a revision, and a change from one, say it beside the title: old code is never taken for today's.
+  const rev = src.type === "inline" && src.rev && (src.format === "code" ? wd("rev.at", { rev: src.rev })
+    : src.format === "change" ? wd("rev.since", { rev: src.rev }) : "");
+  if (rev) {
+    const chip = document.createElement("span");
+    chip.className = "vrev"; chip.textContent = rev;
+    h.querySelector(".vtitle").after(chip);
+  }
   const meta = h.querySelector(".vmeta span");
   if (src.type === "inline" && src.format === "change") {
     meta.innerHTML = `Change · ${esc(src.path)} · <b class="plus">+${+src.added}</b> <b class="minus">−${+src.removed}</b>` +
@@ -1710,7 +1721,7 @@ if (!embedded) document.addEventListener("keydown", (e) => {
     return;
   }
   const by = e.key === "ArrowLeft" ? -1 : 1;
-  if (ed?.do(by < 0 ? "back" : "next")) { e.preventDefault(); return; }
+  if (ed?.do(by < 0 ? "moveBack" : "moveNext")) { e.preventDefault(); return; }
   const bu = front?.pane?.querySelector(".visual.buildup:not(.edboard)");
   if (bu && stepBuildup(front, bu, by)) { e.preventDefault(); return; }
   const btn = root.querySelector(by < 0 ? ".navbtn.prev" : ".navbtn.next");
@@ -1726,6 +1737,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !boardsE
 // changed is refilled the next time it is shown. `arrive`: fronted by Claude, not a click.
 function select(name, arrive = false) {
   const was = selectedName();
+  if (!arrive && was !== name) buildBack = null;   // the reader picked a board: the build-up an answer covered stays behind
   for (const [n, v] of views) {
     const on = n === name;
     if (on && (!v.filled || v.stale)) fillPane(v, false, v.stale ? "shown again after a change while hidden" : "shown for the first time");
@@ -1933,6 +1945,10 @@ let lateFront = null;
 // voice, the gear, a new answer with no board of its own) the stage returns to it: a board the reader picked by hand, Key
 // points among them, does not keep the stage once the voice is followed again.
 let voiceFront = null;
+// The build-up an answer covered with another board, {name, answer}: kept when that answer's voice first fronts another board
+// over it, and fronted again when the answer ends (stage:rest), unless the reader picked a board meanwhile or took the stage
+// off the voice. An answer to a question asked during a build-up shows its code and leaves the build-up where it was.
+let buildBack = null;
 function frontVoice() {
   const v = voiceFront && views.get(voiceFront);
   if (!v || v.body.pinned || selectedName() === voiceFront) return false;
@@ -1953,6 +1969,11 @@ function front(name, manual, answer = null) {
     select(name, true); toRest(views.get(name));
     if (embedded) setFollow(false);
     return true;
+  }
+  const covered = views.get(selectedName());
+  if (covered?.editor && covered.body.name !== name && buildBack?.answer !== answerKey(answer)) {
+    buildBack = { name: covered.body.name, answer: answerKey(answer) };
+    pm("buildup.covered", { view: covered.body.name, by: name }, { answer: answerKey(answer) });
   }
   // fronted by the voice of an answer that did not step this board: its picture is that answer's, from the start
   const v = views.get(name);
@@ -2262,7 +2283,8 @@ let buildSaid = builtInFront() ? "reloaded" : null;   // the build-up the call p
 function sayBuild(view, { step, steps, phase, say }) {
   buildSaid = `${view} ${step} ${steps} ${phase}`;
   builtInFront(true);
-  post({ type: "stage:build", view, step, steps, phase, say });
+  const file = views.get(view)?.editor?.state().file;   // the file in front, for the line a question carries
+  post({ type: "stage:build", view, step, steps, phase, say, ...(file ? { file } : {}) });
 }
 // The board in front changed, or was drawn again.
 function syncBuild() {
@@ -2361,6 +2383,18 @@ function restAfter(names, answer) {
   }
 }
 
+// The answer that covered a build-up has ended: the build-up comes to the front again as the reader left it, said to the call
+// page with say:false (syncBuild), so nothing is read aloud. Not when following is off: the reader holds the stage.
+function buildReturn(answer) {
+  const back = buildBack;
+  if (!back || back.answer !== answerKey(answer)) return;
+  buildBack = null;
+  const v = views.get(back.name);
+  if (!v?.editor || !follow || selectedName() === back.name) return;
+  pm("buildup.back", { view: back.name, from: selectedName() }, { answer: answerKey(answer) });
+  select(back.name, true);
+}
+
 // An answer with no board of its own leaves the board in front where it is, and that board is shown whole: never
 // stopped half way through the steps of an earlier answer (faint rows under "Following", a voice that is not on it).
 // The board the reader took in hand stays as it is.
@@ -2420,7 +2454,7 @@ function onMessage(m) {
     for (const [name, late] of lateFrames) if (late.answer !== answerKey(m.n)) lateFrames.delete(name);
     if (lateFront && lateFront.answer !== answerKey(m.n)) lateFront = null;
   }
-  else if (m.type === "stage:rest") restAfter(Array.isArray(m.views) ? m.views : [], m.answer);
+  else if (m.type === "stage:rest") { restAfter(Array.isArray(m.views) ? m.views : [], m.answer); buildReturn(m.answer); }
   else if (m.type === "stage:zoom") {
     const z = Number(m.zoom);
     if (z >= 0.5 && z <= 3) {
@@ -2636,6 +2670,6 @@ async function loadSnapshot() {
   }
 }
 
-window.__stageTest = { splitLines, highlightLines, onMessage, markRange, pairEdits,
+window.__stageTest = { splitLines, highlightLines, onMessage, markRange, pairEdits, editor: (name) => views.get(name)?.editor || null,
   frames: () => Object.fromEntries([...views].map(([name, v]) => [name, v.applied])) };
 await loadSnapshot();
