@@ -14,7 +14,7 @@ SKILL = Path(__file__).resolve().parents[1] / "SKILL.md"
 
 @pytest.mark.parametrize("shell", ["bash", "zsh"])
 @pytest.mark.parametrize("setting, folder", [
-    ("~/my maps", "{home}/my maps"), (None, "{home}/.config/claude-annotate/app-map"), ("/abs/maps", "/abs/maps")])
+    ("~/my maps", "{home}/my maps"), (None, "{home}/.config/ide-review/app-map"), ("/abs/maps", "/abs/maps")])
 def test_the_drawing_check_looks_in_the_folder_of_the_setting(tmp_path, shell, setting, folder):
     if not shutil.which(shell):
         pytest.skip(f"no {shell}")

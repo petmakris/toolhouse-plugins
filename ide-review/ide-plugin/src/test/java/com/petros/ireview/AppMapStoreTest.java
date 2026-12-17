@@ -121,4 +121,23 @@ class AppMapStoreTest {
         Files.setLastModifiedTime(f, FileTime.fromMillis(Files.getLastModifiedTime(f).toMillis() + 5000));
         assertEquals("again", store.find(repo).orElseThrow().map().name());
     }
+
+    @Test
+    void aLeadingTildeInTheSettingIsTheHomeFolder(@TempDir Path home) {
+        assertEquals(home.resolve("maps/x"), AppMapStore.resolveHome("~/maps/x", home));
+        assertEquals(home, AppMapStore.resolveHome("~", home));
+        assertEquals(Path.of("/abs/maps"), AppMapStore.resolveHome("/abs/maps", home));
+    }
+
+    @Test
+    void theDefaultFolderFallsBackToThePreRenameOneWhileOnlyThatExists(@TempDir Path home) throws Exception {
+        Path standard = home.resolve(".config/ide-review/app-map");
+        Path legacy = home.resolve(".config/claude-annotate/app-map");
+        assertEquals(standard, AppMapStore.resolveHome(null, home));
+        Files.createDirectories(legacy);
+        assertEquals(legacy, AppMapStore.resolveHome(null, home));
+        assertEquals(legacy, AppMapStore.resolveHome("~/.config/ide-review/app-map", home));
+        Files.createDirectories(standard);
+        assertEquals(standard, AppMapStore.resolveHome(null, home));
+    }
 }

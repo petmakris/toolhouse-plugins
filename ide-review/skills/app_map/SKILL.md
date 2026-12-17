@@ -22,7 +22,7 @@ user's own files below.
 
 ## Files
 
-All in `${user_config.app_map_home}/<name>/` (the plugin's `app_map_home` setting, handed to the program as `APP_MAP_HOME`; a value already set wins; if it reads as a placeholder, it is `~/.config/claude-annotate/app-map`), `<name>` a short slug such as
+All in `${user_config.app_map_home}/<name>/` (the plugin's `app_map_home` setting, handed to the program as `APP_MAP_HOME`; a value already set wins; if it reads as a placeholder, it is `~/.config/ide-review/app-map`), `<name>` a short slug such as
 the repo's folder name:
 
 - `source.json`: what you and the user write. Kept, so a rebuild starts from it.
@@ -121,7 +121,7 @@ writes the files. Files are counted from `git ls-files`, so untracked and ignore
    `boxes_without_part`, `duplicate_part_ids`, `map_errors`.
 5. Run `build <name>`, then check each drawing until it reports 0 faults:
 
-       maps="${APP_MAP_HOME:-$HOME/.config/claude-annotate/app-map}"
+       maps="${APP_MAP_HOME:-$HOME/.config/ide-review/app-map}"
        webcompanion draw check "${maps/#\~/$HOME}/<name>/top.svg"
 
    and the same for each `<part>.svg`.

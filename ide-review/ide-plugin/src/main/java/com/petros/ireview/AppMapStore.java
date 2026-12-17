@@ -29,11 +29,26 @@ public final class AppMapStore {
 
     public AppMapStore(Path home) { this.home = home; }
 
-    /** APP_MAP_HOME, else ~/.config/claude-annotate/app-map. */
+    /** APP_MAP_HOME with a leading ~ expanded, else ~/.config/ide-review/app-map. */
     public static Path defaultHome() {
-        String env = System.getenv("APP_MAP_HOME");
-        if (env != null && !env.isBlank()) return Paths.get(env);
-        return Paths.get(System.getProperty("user.home"), ".config", "claude-annotate", "app-map");
+        return resolveHome(System.getenv("APP_MAP_HOME"), Paths.get(System.getProperty("user.home")));
+    }
+
+    /**
+     * The folder a setting names. A leading ~ is the user's home, since the plugin setting's default is
+     * written that way and no shell expands it on its way to the IDE. The default folder falls back to the
+     * one the maps lived in before the rename, ~/.config/claude-annotate/app-map, while only that one exists.
+     */
+    static Path resolveHome(String setting, Path userHome) {
+        Path chosen;
+        if (setting == null || setting.isBlank()) chosen = userHome.resolve(".config/ide-review/app-map");
+        else if (setting.equals("~")) chosen = userHome;
+        else if (setting.startsWith("~/")) chosen = userHome.resolve(setting.substring(2));
+        else chosen = Paths.get(setting);
+        Path standard = userHome.resolve(".config/ide-review/app-map");
+        Path legacy = userHome.resolve(".config/claude-annotate/app-map");
+        if (chosen.equals(standard) && !Files.isDirectory(standard) && Files.isDirectory(legacy)) return legacy;
+        return chosen;
     }
 
     /**

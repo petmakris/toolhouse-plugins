@@ -4,7 +4,7 @@
     ide-review-run app_map.app_map check <name> [--repo DIR]
     ide-review-run app_map.app_map build <name> [--repo DIR]
 
-Files live in $APP_MAP_HOME/<name>/ (default ~/.config/claude-annotate/app-map/<name>/): source.json, written by
+Files live in $APP_MAP_HOME/<name>/ (default ~/.config/ide-review/app-map/<name>/): source.json, written by
 Claude and the user, and map.json, written here and read by the IntelliJ plugin, with top.svg and <part>.svg beside
 it for `webcompanion draw check`. `check` and `build` print one JSON report; a failure to start prints one line on stderr
 and exits 2, a map that does not pass exits 1."""
@@ -34,8 +34,15 @@ class Fail(Exception):
 
 
 def home() -> Path:
+    """$APP_MAP_HOME, else ~/.config/ide-review/app-map; the default falls back to the folder the maps lived in
+    before the rename, ~/.config/claude-annotate/app-map, while only that one exists."""
     env = os.environ.get("APP_MAP_HOME")
-    return Path(env).expanduser() if env else Path.home() / ".config" / "claude-annotate" / "app-map"
+    chosen = Path(env).expanduser() if env else Path.home() / ".config" / "ide-review" / "app-map"
+    standard = Path.home() / ".config" / "ide-review" / "app-map"
+    legacy = Path.home() / ".config" / "claude-annotate" / "app-map"
+    if chosen == standard and not standard.is_dir() and legacy.is_dir():
+        return legacy
+    return chosen
 
 
 def folder(name: str) -> Path:

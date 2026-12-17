@@ -39,8 +39,9 @@ ACTIVE when a watcher beats or the listener is alive (`DaemonSessionClient.liste
 
 **App map.** `/app-map` (`skills/app_map`) builds a map of an application that the IntelliJ key Cmd+Shift+M shows
 (`AppMapPromoter` puts it ahead of the stock "Move to another changelist" on the same key) over the editor with the open
-file's part lit. Its files live outside every repo, in `~/.config/claude-annotate/app-map/<name>/` (`APP_MAP_HOME` moves
-the root; the old name stays because users' maps are there; tests always set it to a temp folder and use only the
+file's part lit. Its files live outside every repo, in `~/.config/ide-review/app-map/<name>/` (`APP_MAP_HOME` moves
+the root, a leading `~` in it is the home folder in Python and Java alike; while only the pre-rename
+`~/.config/claude-annotate/app-map` exists, the default falls back to it; tests always set it to a temp folder and use only the
 made-up acme/shop project): `source.json` (Claude's and the user's) and the build's `map.json`, `top.svg` and `<part>.svg`.
 `app_map.py` is `facts`, `check` and `build`; `map_svg` (from webcompanion) does all the layout and `convert.py` turns
 its SVG into shapes the plugin paints with Java2D, failing on any element or class it does not know. The path matcher
@@ -62,7 +63,7 @@ imports and are tested on files the real command wrote (`src/test/resources/adop
 changes. `AdoptService` watches the state folder through `LocalFileSystem.addRootToWatch` (an event, not a timer), and
 Alt+N / Alt+P (`WalkthroughActions`) go to Adopt mode only while `AdoptService.ownsKeys()`.
 
-**Names kept on purpose, because users' files hold them:** the folder `~/.config/claude-annotate/app-map`, the git-hook
+**Names kept on purpose, because users' files hold them:** the git-hook
 marker `# claude-annotate: skills.ask_diff.sync` that `ask_diff` writes into a repository's `post-commit`, the IntelliJ
 plugin id `com.petros.claude-ide-review` and its settings file `claude-ide-review.xml`, and the VS Code extension id.
 
