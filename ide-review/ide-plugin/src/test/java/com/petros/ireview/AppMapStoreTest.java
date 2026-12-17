@@ -130,14 +130,7 @@ class AppMapStoreTest {
     }
 
     @Test
-    void theDefaultFolderFallsBackToThePreRenameOneWhileOnlyThatExists(@TempDir Path home) throws Exception {
-        Path standard = home.resolve(".config/ide-review/app-map");
-        Path legacy = home.resolve(".config/claude-annotate/app-map");
-        assertEquals(standard, AppMapStore.resolveHome(null, home));
-        Files.createDirectories(legacy);
-        assertEquals(legacy, AppMapStore.resolveHome(null, home));
-        assertEquals(legacy, AppMapStore.resolveHome("~/.config/ide-review/app-map", home));
-        Files.createDirectories(standard);
-        assertEquals(standard, AppMapStore.resolveHome(null, home));
+    void noSettingIsTheIdeReviewFolder(@TempDir Path home) {
+        assertEquals(home.resolve(".config/ide-review/app-map"), AppMapStore.resolveHome(null, home));
     }
 }

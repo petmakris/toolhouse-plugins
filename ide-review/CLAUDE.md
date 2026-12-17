@@ -40,8 +40,7 @@ ACTIVE when a watcher beats or the listener is alive (`DaemonSessionClient.liste
 **App map.** `/app-map` (`skills/app_map`) builds a map of an application that the IntelliJ key Cmd+Shift+M shows
 (`AppMapPromoter` puts it ahead of the stock "Move to another changelist" on the same key) over the editor with the open
 file's part lit. Its files live outside every repo, in `~/.config/ide-review/app-map/<name>/` (`APP_MAP_HOME` moves
-the root, a leading `~` in it is the home folder in Python and Java alike; while only the pre-rename
-`~/.config/claude-annotate/app-map` exists, the default falls back to it; tests always set it to a temp folder and use only the
+the root, a leading `~` in it is the home folder in Python and Java alike; tests always set it to a temp folder and use only the
 made-up acme/shop project): `source.json` (Claude's and the user's) and the build's `map.json`, `top.svg` and `<part>.svg`.
 `app_map.py` is `facts`, `check` and `build`; `map_svg` (from webcompanion) does all the layout and `convert.py` turns
 its SVG into shapes the plugin paints with Java2D, failing on any element or class it does not know. The path matcher

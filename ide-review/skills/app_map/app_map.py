@@ -34,15 +34,8 @@ class Fail(Exception):
 
 
 def home() -> Path:
-    """$APP_MAP_HOME, else ~/.config/ide-review/app-map; the default falls back to the folder the maps lived in
-    before the rename, ~/.config/claude-annotate/app-map, while only that one exists."""
     env = os.environ.get("APP_MAP_HOME")
-    chosen = Path(env).expanduser() if env else Path.home() / ".config" / "ide-review" / "app-map"
-    standard = Path.home() / ".config" / "ide-review" / "app-map"
-    legacy = Path.home() / ".config" / "claude-annotate" / "app-map"
-    if chosen == standard and not standard.is_dir() and legacy.is_dir():
-        return legacy
-    return chosen
+    return Path(env).expanduser() if env else Path.home() / ".config" / "ide-review" / "app-map"
 
 
 def folder(name: str) -> Path:

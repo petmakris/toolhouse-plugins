@@ -34,21 +34,12 @@ public final class AppMapStore {
         return resolveHome(System.getenv("APP_MAP_HOME"), Paths.get(System.getProperty("user.home")));
     }
 
-    /**
-     * The folder a setting names. A leading ~ is the user's home, since the plugin setting's default is
-     * written that way and no shell expands it on its way to the IDE. The default folder falls back to the
-     * one the maps lived in before the rename, ~/.config/claude-annotate/app-map, while only that one exists.
-     */
+    /** The folder a setting names; a leading ~ is the user's home, since no shell expands it on its way to the IDE. */
     static Path resolveHome(String setting, Path userHome) {
-        Path chosen;
-        if (setting == null || setting.isBlank()) chosen = userHome.resolve(".config/ide-review/app-map");
-        else if (setting.equals("~")) chosen = userHome;
-        else if (setting.startsWith("~/")) chosen = userHome.resolve(setting.substring(2));
-        else chosen = Paths.get(setting);
-        Path standard = userHome.resolve(".config/ide-review/app-map");
-        Path legacy = userHome.resolve(".config/claude-annotate/app-map");
-        if (chosen.equals(standard) && !Files.isDirectory(standard) && Files.isDirectory(legacy)) return legacy;
-        return chosen;
+        if (setting == null || setting.isBlank()) return userHome.resolve(".config/ide-review/app-map");
+        if (setting.equals("~")) return userHome;
+        if (setting.startsWith("~/")) return userHome.resolve(setting.substring(2));
+        return Paths.get(setting);
     }
 
     /**
