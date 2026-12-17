@@ -36,7 +36,9 @@ export function editorWords(key, vars = {}, space = true) {
 // ---- A point ------------------------------------------------------------------------------------
 // Where a point's frame puts the editor. `id` is the frame's key without `part:` (before, rest, 3, 3b) and `lines` the
 // first and last line pointed at, by the numbers the gutter shows with that step in. A tab after the first with no line
-// named goes to its file's first change of the step, which also brings the file to the front.
+// named goes to its file's first change of the step, which also brings the file to the front. A point at a step with a
+// `was` field and no line named stands on its first reference tab ("old code") with that range pointed, as the editor
+// does when the step's reason opens; the step's was rows and its other tabs are in as with any point.
 export function pointOf(built, id, lines) {
   const steps = built.steps || [];
   if (id === "before") return { step: 0 };
@@ -46,6 +48,8 @@ export function pointOf(built, id, lines) {
   const step = +m[1], tab = m[2] ? m[2].charCodeAt(0) - 97 : 0;
   const path = steps[step - 1]?.files?.[tab]?.path;
   if (path === undefined) return null;
+  const was = (built.editor?.steps?.[step - 1]?.was || [])[0], ref = was && built.editor.files[was.file];
+  if (!lines && !tab && ref && Array.isArray(was.lines)) return { step, lines: was.lines, path: ref.path };
   if (!lines && tab) {
     const file = built.editor.files.findIndex((f) => f.path === path);
     const move = (built.editor.steps[step - 1]?.moves || []).find((x) => x.file === file);

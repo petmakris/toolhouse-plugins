@@ -189,6 +189,7 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 
 - Any other question is answered as any question. `[[point: step 3]]` shows step 3 with its lines lit; with no point the board stays where it was. The reader goes on from there.
 - Points move it: `[[point: step 3]]` to step 3, tab A, `[[point: step 3 B]]` to tab B, `[[point: step 3 B lines 10-12]]` also marks lines by the number on screen, `[[point: rest]]` shows the files left to the end, and `[[point: before]]` the first frame. Its sentences never step it.
+- A point at a step shows the old code that step replaces: the lines its moves take out stay as struck "was" rows above their replacement, and a step whose spec has a `was` field stands on its reference tab, marked "old code", with that range lit. A point at another step takes them away.
 - While the voice says a sentence the board already shows, the reader strip under the stage stays empty.
 
 ## Depth
