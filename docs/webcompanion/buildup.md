@@ -13,6 +13,7 @@ The command uses the standard library and git, and runs on Python 3.9 and later.
 | `webcompanion buildup check SPEC` | Proves the spec. |
 | `webcompanion buildup build SPEC [-o FILE]` | Checks, then writes `<name>.built.json`. |
 | `webcompanion buildup text SPEC [--step N]` | Checks, then prints markdown. |
+| `webcompanion buildup verify SPEC --cmd 'CMD'` | Builds the files after each step in a temporary clone and runs CMD there, up to the first step that fails (`docs/adopt.md`). |
 
 Exit 0: no errors. Exit 1: the spec has errors. Exit 2: the file is not JSON, an argument is wrong, or git failed.
 
@@ -70,6 +71,10 @@ warning step 3: then has 25 words, better at most 22
 ```
 
 The check proves that no changed line is missing, doubled or invented. It does not prove that a cause is true or that the order explains the change.
+
+### The files after each step
+
+`buildup.replay(plan)` gives the bytes of every changed file after each step, for `webcompanion adopt` and `verify`. Unlike the editor section, it covers every file, and it moves imports and blank lines to the step that needs them. `docs/adopt.md` lists its rules.
 
 ## The spec
 
