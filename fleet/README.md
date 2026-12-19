@@ -90,8 +90,8 @@ fleet doctor | install               check, and fix, this computer's setup
 
 The page also has a **Profiles** view (where to start: tick the tools you need and get the folder and the start
 command, see what a folder gives with each start command, and move folders between launch profiles), a **Compare
-logins** view (the logins side by side: the plugins, MCP servers and skills one has and another lacks, and clean-ups
-for the entries that do not work) and a **Skills** view (every skill this computer's accounts can reach, what each
+logins** view (the logins side by side: the plugins, MCP servers and skills one has and another lacks, as a grid of icons;
+a cell that does not work opens its fixes) and a **Skills** view (every skill this computer's accounts can reach, what each
 costs every session, and switches per account). The full design, state and every flag: [docs/fleet.md](docs/fleet.md).
 
 ## Install

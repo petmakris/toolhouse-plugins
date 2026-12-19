@@ -1,9 +1,9 @@
 "use strict";
-// Compare logins (GET /api/accounts, fleet_accounts.py and fleet_cleanup.py), its own tab: one column per Claude login of
-// this computer, one row per plugin, MCP server and skill, the rows whose logins do not agree marked, and the
-// clean-ups: a "needs sign-in" or "failed" label is a button with what can be done about it, the clean-ups sit in a card
-// below the comparison and the logins, one row per login, and every change waits in a bar until Save (POST /api/accounts/save). It reads when its view
-// first opens, on Read again and after a Save; nothing polls. Loaded after kit.js and skills.js, so el(), $(), getJSON(),
+// Compare logins (GET /api/accounts, fleet_accounts.py and fleet_cleanup.py), its own tab: only the grid and its
+// filters (19 December 2026: one purpose per screen, no helper text). One column per Claude login of this computer, one
+// row per plugin, MCP server and skill; each cell is an icon whose word is its tooltip. A "needs sign-in", "failed" or
+// "hidden" cell is a button with what can be done about it, and every change waits in a bar until Save
+// (POST /api/accounts/save). It reads when its view first opens, on Read again and after a Save; nothing polls. Loaded after kit.js and skills.js, so el(), $(), getJSON(),
 // post() and flash() are there. Every value reaches the page through textContent, never as markup. The tab sat inside
 // Skills until 0.8.2; a tester could not find it there.
 
@@ -11,10 +11,8 @@
 const AC = { data: null, loading: false, filter: null, group: "mcp", staged: new Map(), busy: false, open: new Set(), ticks: new Map(), details: false, barOpen: null };
 const VIEW = () => $("view-logins");
 const narrow = () => matchMedia("(max-width: 700px)").matches;
-const GROUPS = [["plugin", "Plugins", "Installed for the login, and on or off in its settings."],
-  ["mcp", "MCP servers", "What claude mcp list reports for the login, with the servers its settings deny. Press a yellow or red label to fix that one entry."],
-  ["skill", "Skills", "How each skill loads for the login."]];
-// what each word means, in plain words: the legend above the table and each label's tooltip
+const GROUPS = [["plugin", "Plugins"], ["mcp", "MCP servers"], ["skill", "Skills"]];
+// what each word means, in plain words: each cell's tooltip
 const MEANS = { "connected": "works in this login", "needs sign-in": "listed, but nobody signed in, so it gives no tools",
   "failed": "listed, but it does not answer", "absent": "this login does not have it", "hidden": "a profile hides it from its sessions",
   "denied": "this login's settings switch it off", "on": "switched on", "off": "installed but switched off", "not installed": "this login does not have it" };
@@ -23,6 +21,21 @@ const TONE = { "on": "ok", "connected": "ok", "every session": "ok", "name only"
   "needs sign-in": "warn", "failed": "warn", "warning": "warn", "unknown": "warn",
   "off": "off", "denied": "off", "absent": "off", "not installed": "off" };
 const BAD = (w) => w === "needs sign-in" || w === "failed";
+// word -> icon (Lucide 0.460.0, ISC license, path data copied unchanged): the cell shows the icon, the word is its tooltip
+Object.assign(ICONS, {
+  "circle-check": [["circle", { cx: "12", cy: "12", r: "10" }], ["path", { d: "m9 12 2 2 4-4" }]],
+  "circle-x": [["circle", { cx: "12", cy: "12", r: "10" }], ["path", { d: "m15 9-6 6" }], ["path", { d: "m9 9 6 6" }]],
+  "circle-help": [["circle", { cx: "12", cy: "12", r: "10" }], ["path", { d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" }], ["path", { d: "M12 17h.01" }]],
+  "log-in": [["path", { d: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" }], ["polyline", { points: "10 17 15 12 10 7" }], ["line", { x1: "15", x2: "3", y1: "12", y2: "12" }]],
+  "ban": [["circle", { cx: "12", cy: "12", r: "10" }], ["path", { d: "m4.9 4.9 14.2 14.2" }]],
+  "minus": [["path", { d: "M5 12h14" }]],
+  "eye-off": [["path", { d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" }], ["path", { d: "M14.084 14.158a3 3 0 0 1-4.242-4.242" }], ["path", { d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" }], ["path", { d: "m2 2 20 20" }]],
+  "refresh-cw": [["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" }], ["path", { d: "M21 3v5h-5" }], ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" }], ["path", { d: "M8 16H3v5" }]],
+});
+const GLYPH = { "on": "circle-check", "connected": "circle-check", "every session": "circle-check", "name only": "circle-dot", "typed only": "circle-dot",
+  "needs sign-in": "log-in", "failed": "circle-x", "warning": "circle-help", "unknown": "circle-help",
+  "off": "ban", "denied": "ban", "absent": "minus", "not installed": "minus", "hidden": "eye-off" };
+const said = (w) => w + (MEANS[w] ? ": " + MEANS[w] : "");
 
 // ---- facts about a cell
 
@@ -39,7 +52,7 @@ const keepOf = (profile, server) => { const k = (D().keep || {})[profile]; retur
 const hiddenIn = (server) => profiles().filter((p) => p.hidden.includes(server)).map((p) => p.name);
 // hidden for a login: hidden in a profile whose preferred start command uses that login
 const hiddenFor = (server, login) => prefOf(login).filter((p) => p.hidden.includes(server)).map((p) => p.name);
-const key = (c) => c.kind === "addback" ? "addback|" + c.id : c.kind === "remove" ? "remove|" + c.login + "|" + c.server : c.kind + "|" + c.profile + "|" + c.server;
+const key = (c) => c.kind === "remove" ? "remove|" + c.login + "|" + c.server : c.kind + "|" + c.profile + "|" + c.server;
 const staged = (c) => AC.staged.has(key(c));
 
 function unstage(...cs) { for (const c of cs) AC.staged.delete(key(c)); render(); }
@@ -56,7 +69,7 @@ function stage(...cs) {
 
 function actions(r, login) {
   const w = r.cells[login], s = r.label, out = [], ent = entryOf(login, s), pref = prefOf(login);
-  if (ent && ent.local) out.push({ info: true, t: "Leave it", l: "It is a server on this computer. It answers only while its app runs." });
+  if (ent && ent.local) out.push({ info: true, t: "Runs on this computer: answers only while its app runs" });
   const sign = signFor(s, login);
   if (w === "needs sign-in") {
     const kept = pref.map((p) => keepOf(p.name, s)).find(Boolean);
@@ -81,9 +94,9 @@ function actions(r, login) {
 function howSteps(server, login) {
   const cmd = cmdOf(login), start = cmd.startsWith("@") ? cmd : "CLAUDE_CONFIG_DIR=" + login + " claude";
   if (isConnector(server)) return ["Open claude.ai in a browser signed in to the account of " + cmd + ".",
-    "Go to Settings, then Connectors, and connect " + server.slice("claude.ai ".length) + ".", "Come back here and press Read again."];
+    "Go to Settings, then Connectors, and connect " + server.slice("claude.ai ".length) + ".", "Come back here and refresh."];
   return ["Start Claude with " + start + ".", "Type /mcp, pick " + server + " and press Enter.",
-    "Your browser opens the sign-in. When it says done, press Read again here."];
+    "Your browser opens the sign-in. When it says done, refresh here."];
 }
 
 // ---- the menu on a label
@@ -117,8 +130,7 @@ function openMenu(btn, head, items) {
 }
 
 function item(a, onPick) {
-  const kids = [el("b", {}, a.t, a.rec ? el("span", { class: "ac-rec" }, "Recommended") : null), el("span", { class: "ac-l" }, a.l)];
-  if (a.rec) kids.push(el("span", { class: "ac-l ac-why" }, "Why: " + a.rec));
+  const kids = [el("b", {}, a.t, a.rec ? el("span", { class: "ac-rec", title: a.rec }, "Recommended") : null)];
   if (a.info) return el("div", { class: "ac-mi ac-info" }, ...kids);
   return el("button", { type: "button", class: "ac-mi", role: "menuitem", click: () => onPick(a) }, ...kids);
 }
@@ -138,7 +150,6 @@ function showHow(btn, server, login) {
   const close = el("button", { type: "button", class: "act", click: () => { closeMenu(); btn.focus(); } }, "Close");
   const m = el("div", { class: "ac-menu", id: "ac-menu", role: "dialog", "aria-label": "How to sign in to " + server },
     el("div", { class: "ac-menu-h" }, "Sign in to " + server + " for " + cmdOf(login)),
-    el("p", { class: "ac-how-lead" }, "You do this step, once. Fleet cannot sign in for you."),
     el("ol", { class: "ac-how" }, ...howSteps(server, login).map((t) => el("li", {}, t))), el("div", { class: "ac-menu-btns" }, close));
   document.body.append(m);
   placeMenu(m, btn);
@@ -154,12 +165,14 @@ function hiddenMenu(btn, r, profile) {
 
 // ---- cells
 
-const tag = (word, cls) => el("span", { class: "ac-tag " + (cls || "ac-" + (TONE[word] || "mid")), title: MEANS[word] || "" }, word);
+const glyph = (word) => { const i = icon(GLYPH[word] || "circle-help"); i.setAttribute("aria-hidden", "true"); return i; };
+const tag = (word) => el("span", { class: "ac-ic ac-" + (TONE[word] || "mid"), title: said(word), role: "img", "aria-label": word }, glyph(word));
 // a staged cell: pressing it again takes the change back
 function stagedTag(word, c, was) {
-  const b = el("button", { type: "button", class: "ac-tag ac-staged ac-unstage", title: "Press to take this change back", "aria-label": word + ": press to take this change back" }, word);
+  const b = el("button", { type: "button", class: "ac-staged ac-unstage", title: "Press to take this change back", "aria-label": word + ": press to take this change back" }, word);
   b.addEventListener("click", () => unstage(c));
-  return el("td", { class: "ac-cell" }, b, el("span", { class: "ac-was" }, was));
+  b.title = word + " (was " + was + "). Press to take it back";
+  return el("td", { class: "ac-cell" }, b);
 }
 
 function mcpCell(r, login) {
@@ -170,12 +183,12 @@ function mcpCell(r, login) {
   if (hid.length && w !== "absent") {
     const showing = AC.staged.has(key({ kind: "show", profile: hid[0], server: s }));
     if (showing) return stagedTag("will show again", { kind: "show", profile: hid[0], server: s }, "hidden in " + hid[0]);
-    const b = el("button", { type: "button", class: "ac-tag ac-off ac-btn", "aria-haspopup": "menu", "aria-label": "hidden in profile " + hid[0] + ": " + s + " for " + login + ". Open actions" }, "hidden");
+    const b = el("button", { type: "button", class: "ac-ic ac-off ac-btn", title: "hidden in profile " + hid[0] + " (" + w + ")", "aria-haspopup": "menu", "aria-label": "hidden in profile " + hid[0] + ": " + s + " for " + login + ". Open actions" }, glyph("hidden"));
     b.addEventListener("click", () => hiddenMenu(b, r, hid[0]));
-    return el("td", { class: "ac-cell" }, b, el("span", { class: "ac-was" }, w + " · profile " + hid[0]));
+    return el("td", { class: "ac-cell" }, b);
   }
   if (!BAD(w)) return el("td", { class: "ac-cell" }, tag(w));
-  const b = el("button", { type: "button", class: "ac-tag ac-" + (TONE[w] || "mid") + " ac-btn", title: MEANS[w] + ". Press for what you can do", "aria-haspopup": "menu", "aria-label": w + ": " + s + " for " + login + ". Open actions" }, w);
+  const b = el("button", { type: "button", class: "ac-ic ac-" + (TONE[w] || "mid") + " ac-btn", title: said(w), "aria-haspopup": "menu", "aria-label": w + ": " + s + " for " + login + ". Open actions" }, glyph(w));
   b.addEventListener("click", () => cellMenu(b, r, login));
   return el("td", { class: "ac-cell" }, b);
 }
@@ -190,31 +203,26 @@ const isHidden = (r) => r.group === "mcp" && hiddenIn(r.label).length > 0;
 
 function filterButtons() {
   const rows = D().rows || [], att = rows.filter(needsAttention).length, hid = rows.filter(isHidden).length;
-  const opts = [["attention", "Needs attention (" + att + ")"]];
-  if (hid) opts.push(["hidden", "Hidden (" + hid + ")"]);
-  opts.push(["diff", "Only differences"], ["all", "Everything"]);
+  const opts = [["attention", "Needs attention", att]];
+  if (hid) opts.push(["hidden", "Hidden", hid]);
+  opts.push(["diff", "Differences"], ["all", "All"]);
   if (AC.filter === "hidden" && !hid) AC.filter = "diff";
-  $("ac-only").replaceChildren(...opts.map(([v, label]) => el("button", { type: "button", "aria-pressed": String(AC.filter === v),
-    click: () => { AC.filter = v; render(); } }, label)));
+  $("ac-only").replaceChildren(...opts.map(([v, label, n]) => el("button", { type: "button", "aria-pressed": String(AC.filter === v),
+    click: () => { AC.filter = v; render(); } }, label, n === undefined ? null : el("span", { class: "ac-n" }, String(n)))));
 }
 
 function table(g, label, rows, accts) {
-  const head = el("tr", {}, el("th", { class: "ac-name", scope: "col" }, "Name"),
+  const head = el("tr", {}, el("th", { class: "ac-name", scope: "col" }),
     ...accts.map((a) => {
-      const p = prefOf(a.name).map((x) => "profile " + x.name).join(", ");
-      const about = (D().about || {})[a.name];
-      return el("th", { scope: "col", title: a.shared.length ? "Turning a plugin on or off here also does it for " + a.shared.map(cmdOf).join(", ") : a.name },
-        el("div", { class: "ac-acct" }, cmdOf(a.name)), about ? el("div", { class: "ac-about" }, about) : null,
-        el("div", { class: "ac-also dim" }, a.name + (p ? " · " + p : "")),
-        a.shared.length ? el("div", { class: "ac-also dim" }, "same plugin switches as " + a.shared.map(cmdOf).join(", ")) : null);
+      const about = (D().about || {})[a.name], p = prefOf(a.name).map((x) => "profile " + x.name).join(", ");
+      const tip = [a.name, about, p, a.shared.length ? "same plugin switches as " + a.shared.map(cmdOf).join(", ") : ""].filter(Boolean).join("\n");
+      return el("th", { scope: "col", title: tip }, el("div", { class: "ac-acct" }, cmdOf(a.name)));
     }));
   return el("table", { class: "ac-table", "aria-label": label, style: "min-width:" + (160 + 170 * accts.length) + "px" }, el("thead", {}, head),
     el("tbody", {}, ...rows.map((r) => {
       const hid = g === "mcp" ? hiddenIn(r.label) : [];
-      return el("tr", { class: r.differs ? "ac-diff" : "", "data-row": r.label },
-        el("th", { class: "ac-name", scope: "row" }, el("div", { class: "ac-t" }, r.label),
-          r.sub ? el("div", { class: "ac-sub dim" }, r.sub) : null,
-          hid.length ? el("div", { class: "ac-sub dim" }, "hidden in profile " + hid.join(", ")) : null),
+      return el("tr", { class: r.differs && AC.filter === "all" ? "ac-diff" : "", "data-row": r.label },
+        el("th", { class: "ac-name", scope: "row", title: [r.sub, hid.length ? "hidden in profile " + hid.join(", ") : ""].filter(Boolean).join("\n") }, el("div", { class: "ac-t" }, r.label)),
         ...accts.map((a) => g === "mcp" ? mcpCell(r, a.name) : cell(r.cells[a.name] || "unknown")));
     })));
 }
@@ -224,29 +232,21 @@ function render() {
   if (!d) return;
   if (!AC.filter) AC.filter = "diff";
   filterButtons();
-  $("n-differ").textContent = d.differ + (d.differ === 1 ? " row differs" : " rows differ") + " between logins";
-  $("ac-count-say").textContent = "Needs attention counts the tools that do not work in some login. Only differences shows every row where the logins disagree, working or not.";
   groupButtons();
-  $("ac-notes").replaceChildren(...(d.readAt ? [el("p", { class: "dim" }, "Read " + ago(d.readAt) + ".")] : []), ...(d.notes || []).map((n) => el("p", { class: "dim" }, n)));
-  const accts = d.accounts || [], blocks = [legend()];
+  $("ac-notes").replaceChildren();
+  const accts = d.accounts || [], blocks = [];
   const only = AC.filter === "attention" || AC.filter === "hidden";
-  for (const [g, label, hint] of GROUPS) {
+  for (const [g, label] of GROUPS) {
     if (g !== (only ? "mcp" : AC.group)) continue;
     const all = (d.rows || []).filter((r) => r.group === g);
     const rows = AC.filter === "attention" ? all.filter(needsAttention) : AC.filter === "hidden" ? all.filter(isHidden)
       : AC.filter === "diff" ? all.filter((r) => r.differs) : all;
+    const none = el("div", { class: "ac-none ac-ok", role: "img", "aria-label": "Nothing to show" }, icon("circle-check"));
     blocks.push(el("section", { class: "ac-group", id: "ac-" + g },
-      el("p", { class: "ac-hint dim" }, hint),
-      rows.length ? el("div", { class: "ac-wrap" }, el("p", { class: "ac-swipe", hidden: true }, "Swipe sideways to see every login →"),
-        el("div", { class: "ac-scroll" }, table(g, label, rows, accts)))
-        : el("p", { class: "ac-none dim" }, AC.filter === "attention" ? "Nothing needs attention." : all.length ? "Every login agrees." : "None.")));
+      rows.length ? el("div", { class: "ac-wrap" }, el("div", { class: "ac-scroll" }, table(g, label, rows, accts))) : none));
   }
-  if (only) blocks.push(el("p", { class: "ac-none dim" }, "Plugins and skills have nothing to fix here: press Only differences or Everything to compare them."));
   body.replaceChildren(...blocks);
   swipeHints();
-  renderLogins();
-  renderSuggestions();
-  renderRemoved();
   renderBar();
 }
 
@@ -256,135 +256,21 @@ function groupButtons() {
   $("ac-groups").replaceChildren(...[GROUPS[1], GROUPS[0], GROUPS[2]].map(([g, label]) => {
     const all = rows.filter((r) => r.group === g);
     return el("button", { type: "button", "aria-pressed": String(g === (only ? "mcp" : AC.group)), "data-group": g, disabled: only && g !== "mcp",
-      click: () => { AC.group = g; render(); } }, label + " · " + all.filter((r) => r.differs).length + " of " + all.length + " differ");
+      title: all.filter((r) => r.differs).length + " of " + all.length + " differ", click: () => { AC.group = g; render(); } }, label, el("span", { class: "ac-n" }, String(all.filter((r) => r.differs).length)));
   }));
-}
-
-// ---- the logins: one small card each
-
-function renderLogins() {
-  const d = D(), rows = (d.rows || []).filter((r) => r.group === "mcp");
-  $("lg-n").textContent = String((d.accounts || []).length);
-  $("lg-body").replaceChildren(...(d.accounts || []).map((a) => {
-    const ok = rows.filter((r) => r.cells[a.name] === "connected").length, si = rows.filter((r) => r.cells[a.name] === "needs sign-in").length;
-    const prof = prefOf(a.name).map((p) => p.name).join(", ");
-    return el("div", { class: "lg-login", "data-login": a.name },
-      el("div", { class: "lg-lh" }, el("code", {}, cmdOf(a.name)), el("span", { class: "dim" }, a.name)),
-      el("p", { class: "dim" }, (d.about || {})[a.name] || ""),
-      el("dl", {}, el("dt", {}, "Default login of profiles"), el("dd", {}, prof || "none"),
-        el("dt", {}, "Settings shared with"), el("dd", {}, a.shared.length ? a.shared.map(cmdOf).join(", ") : "none"),
-        el("dt", {}, "MCP servers"), el("dd", {}, ok + " connected, " + si + " need a sign-in")));
-  }));
-}
-
-function legend() {
-  const words = ["connected", "needs sign-in", "failed", "absent", "hidden"];
-  return el("div", { class: "ac-legend", "aria-label": "What the labels mean" },
-    ...words.map((w) => el("span", { class: "ac-leg" }, tag(w, w === "hidden" ? "ac-off" : ""), el("span", {}, MEANS[w]))));
 }
 
 // a table wider than its box says so, and the box shows a fade on the side that has more
 function swipeHints() {
   for (const w of document.querySelectorAll("#ac-body .ac-wrap")) {
     const sc = w.querySelector(".ac-scroll"), more = sc.scrollWidth > sc.clientWidth + 2;
-    w.querySelector(".ac-swipe").hidden = !more;
     const edge = () => sc.classList.toggle("ac-more", more && sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2);
     sc.onscroll = edge; edge();
   }
 }
 addEventListener("resize", () => { if (AC.data) swipeHints(); });
 
-// ---- the clean-ups: one row per login, built from the suggestions
-
-function hideMany(s) {
-  if (!AC.ticks.has(s.id)) AC.ticks.set(s.id, new Map(s.items.map((i) => [i.name, !i.keep])));
-  const ticks = AC.ticks.get(s.id), n = [...ticks.values()].filter(Boolean).length, isOpen = AC.open.has(s.id);
-  const done = s.items.every((i) => !ticks.get(i.name) || staged({ kind: "hide", profile: s.profile, server: i.name })) && n > 0;
-  const toggle = el("button", { type: "button", class: "act", "aria-expanded": String(isOpen), "data-pick": s.profile,
-    click: () => { isOpen ? AC.open.delete(s.id) : AC.open.add(s.id); render(); } }, isOpen ? "Close the list" : "Choose which to hide…");
-  const mine = s.items.map((i) => ({ kind: "hide", profile: s.profile, server: i.name })).filter(staged);
-  const kids = [el("div", { class: "cu-acts" }, toggle, done || mine.length ? el("button", { type: "button", class: "act cu-undo", "data-unstage-hide": s.profile,
-    click: () => unstage(...mine), "aria-label": mine.length + " staged. Press to undo" }, "Staged · undo") : null)];
-  if (isOpen) {
-    const list = s.items.map((i) => {
-      const cb = el("input", { type: "checkbox", "aria-label": i.name });
-      cb.checked = !!ticks.get(i.name);
-      cb.addEventListener("change", () => { ticks.set(i.name, cb.checked); render(); });
-      return el("label", {}, cb, el("span", {}, i.name, i.keep ? el("span", { class: "cu-keep" }, "kept: " + (s.keepWhy || "on the keep list")) : null));
-    });
-    kids.push(el("div", { class: "cu-pick" },
-      el("div", { class: "cu-pick-h" }, el("b", {}, "Hide in profile " + s.profile), el("span", { class: "dim" }, n + " of " + s.items.length + " ticked"), el("span", { class: "grow" }),
-        el("button", { type: "button", class: "act", click: () => { for (const k of ticks.keys()) ticks.set(k, true); render(); } }, "Tick all"),
-        el("button", { type: "button", class: "act primary", disabled: n === 0, "data-stage-hide": s.profile, click: () => {
-          AC.open.delete(s.id);
-          stage(...s.items.filter((i) => ticks.get(i.name) && !staged({ kind: "hide", profile: s.profile, server: i.name })).map((i) => ({ kind: "hide", profile: s.profile, server: i.name })));
-        } }, "Stage " + n + " to hide")),
-      el("div", { class: "cu-list" }, ...list)));
-  }
-  return kids;
-}
-
-function removeMany(s) {
-  const cs = s.logins.map((l) => ({ kind: "remove", login: l, server: s.server })), done = cs.every(staged);
-  return [el("div", { class: "cu-acts" }, el("button", { type: "button", class: "act" + (done ? " cu-undo" : ""), "data-stage-remove": s.server,
-    click: () => done ? unstage(...cs) : stage(...cs.filter((c) => !staged(c))) },
-    done ? "Staged · undo" : "Stage removing " + s.server + " from " + s.logins.length + (s.logins.length === 1 ? " login" : " logins")))];
-}
-
-function renderSuggestions() {
-  const card = $("cu-card"), list = sugg();
-  card.hidden = !list.length;
-  if (!list.length) return;
-  const multi = list.filter((s) => s.kind === "remove-many"), per = list.filter((s) => s.kind !== "remove-many");
-  const order = logins().filter((l) => per.some((s) => s.login === l)), rows = [];
-  for (const l of order) {
-    const mine = per.filter((s) => s.login === l), signs = mine.filter((s) => s.kind === "sign-in"), hide = mine.find((s) => s.kind === "hide-many");
-    const hk = hide ? hideMany(hide) : [];
-    const chips = signs.map((s) => el("button", { type: "button", class: "cu-chip", "data-kind": "sign-in", "aria-expanded": String(AC.open.has(s.id)), title: s.why,
-      click: () => { AC.open.has(s.id) ? AC.open.delete(s.id) : AC.open.add(s.id); render(); } }, s.server));
-    rows.push(el("tr", { class: "cu-row", "data-login": l },
-      el("th", { scope: "row" }, el("code", {}, cmdOf(l)), el("div", { class: "dim cu-sub" }, prefOf(l).map((p) => "profile " + p.name).join(", "))),
-      el("td", {}, ...(chips.length ? chips : [el("span", { class: "dim" }, "none")])),
-      el("td", {}, hide ? el("span", {}, hide.items.length + " listed server" + (hide.items.length === 1 ? "" : "s") + " in profile " + hide.profile,
-        hide.items.some((i) => i.keep) ? el("span", { class: "dim cu-sub" }, hide.items.filter((i) => i.keep).length + " kept: " + (hide.keepWhy || "on the keep list")) : null)
-        : el("span", { class: "dim" }, "none")),
-      el("td", { class: "cu-act" }, ...(hk[0] ? [hk[0]] : []))));
-    for (const s of signs.filter((x) => AC.open.has(x.id)))
-      rows.push(el("tr", { class: "cu-extra" }, el("td", { colspan: "4" }, el("div", { class: "cu-how" }, el("b", {}, s.server + ": you do this step, once. Fleet cannot sign in for you."),
-        el("ol", {}, ...howSteps(s.server, s.login).map((t) => el("li", {}, t)))))));
-    if (hk[1]) rows.push(el("tr", { class: "cu-extra" }, el("td", { colspan: "4" }, hk[1])));
-  }
-  $("cu-n").textContent = String(order.length + multi.length);
-  const many = multi.map((s) => el("div", { class: "cu-multi", "data-kind": "remove-many" }, el("span", {}, el("b", {}, s.server), " is an entry of " + s.logins.map(cmdOf).join(", ") + ". " + s.why), ...removeMany(s)));
-  $("cu-body").replaceChildren(
-    ...(rows.length ? [el("div", { class: "cu-scroll" }, el("table", { class: "cu-table", "aria-label": "Clean-ups per login" },
-      el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Login"), el("th", { scope: "col" }, "Needs a sign-in you do"), el("th", { scope: "col" }, "Can be hidden in its profile"), el("th", { scope: "col" }))),
-      el("tbody", {}, ...rows)))] : []), ...many);
-}
-
-// Removed by Fleet: always shown, so Add back can be found before anything is removed
-function renderRemoved() {
-  const gone = (AC.data && AC.data.removed) || [], soon = [...AC.staged.values()].filter((c) => c.kind === "remove");
-  $("rm-n").textContent = gone.length ? String(gone.length) : "";
-  const pending = soon.length ? el("ul", { class: "cu-gone rm-soon", "aria-label": "Staged removals" }, ...soon.map((c) =>
-    el("li", {}, el("span", {}, el("b", {}, c.server), " from " + cmdOf(c.login)), el("span", { class: "rm-later" }, "will be listed here after Save, with Add back")))) : null;
-  $("rm-body").replaceChildren(...(pending ? [pending] : []), gone.length
-    ? el("div", { class: "cu-item rm-item" }, el("p", {}, "Fleet keeps a copy of each entry it removed. Add back puts it back in its login."),
-      el("ul", { class: "cu-gone" }, ...gone.map((g) => {
-        const c = { kind: "addback", id: g.id, login: g.login, server: g.name }, on = staged(c);
-        return el("li", {}, el("span", {}, el("b", {}, g.name), " from " + cmdOf(g.login) + (g.at ? ", " + new Date(g.at * 1000).toLocaleDateString() : "")),
-          el("button", { type: "button", class: "act" + (on ? " cu-undo" : ""), "data-addback": g.name, click: () => on ? unstage(c) : stage(c) }, on ? "Staged · undo" : "Add back"));
-      })))
-    : el("p", { class: "rm-empty dim" }, soon.length ? "Nothing removed yet." : "Nothing removed yet. Whatever you remove shows up here, with Add back."));
-}
-
 // ---- the staged-change bar, as on the Profiles tab
-
-// Each line says the change in plain words. Undo says how to take it back after Save. The technical line (what is
-// written where) shows under Details.
-const W = (t) => el("span", { class: "w" }, el("b", {}, "Writes: "), t);
-const U = (t) => el("span", { class: "u" }, el("b", {}, "Undo after Save: "), t);
-const whose = (login) => cmdOf(login) + ((D().about || {})[login] ? " (" + D().about[login].split(/[.,]/)[0] + ")" : "");
 
 function lines() {
   const list = [...AC.staged.values()], out = [], byProf = {}, byServer = {};
@@ -393,19 +279,11 @@ function lines() {
     else if (c.kind === "remove") (byServer[c.server] = byServer[c.server] || []).push(c);
   }
   for (const [p, hs] of Object.entries(byProf)) out.push({
-    say: hs.length === 1 ? "Hide " + hs[0].server + " from sessions in profile " + p + "."
-      : "Hide " + hs.length + " tools from sessions in profile " + p + ": " + hs.map((c) => c.server).join(", ") + ".",
-    w: hs.length + (hs.length === 1 ? " line" : " lines") + " into deniedMcpServers of profile " + p + "'s settings file, then one commit",
-    u: "pick Hidden above, press a “hidden” label and choose Show again" });
+    say: "Hide in profile " + p + ": " + hs.map((c) => c.server).join(", ") });
   for (const [srv, rs] of Object.entries(byServer)) out.push({
-    say: "Remove " + srv + " from " + (rs.length === 1 ? whose(rs[0].login) : rs.length + " logins: " + rs.map((c) => cmdOf(c.login)).join(", ")) + ".",
-    w: rs.map((c) => "claude mcp remove " + srv + " -s user, for " + c.login).join("; ") + ". Fleet keeps a copy first",
-    u: "press Add back under Removed by Fleet, at the bottom of this page" });
+    say: "Remove " + srv + " from " + rs.map((c) => cmdOf(c.login)).join(", ") });
   for (const c of list) {
-    if (c.kind === "show") out.push({ say: "Show " + c.server + " again in sessions in profile " + c.profile + ".",
-      w: "its line goes from deniedMcpServers of profile " + c.profile + "'s settings file, then a commit", u: "hide it again from its label" });
-    if (c.kind === "addback") out.push({ say: "Put " + c.server + " back in " + whose(c.login) + ".",
-      w: "the kept copy back into " + c.login + "/.claude.json", u: "remove it again from its label" });
+    if (c.kind === "show") out.push({ say: "Show in profile " + c.profile + ": " + c.server });
   }
   return out;
 }
@@ -414,14 +292,12 @@ function renderBar() {
   const old = $("ac-bar");
   if (!AC.staged.size || VIEW().hidden) { if (old) old.remove(); document.body.classList.remove("ac-has-bar"); roomForBar(); return; }
   const ls = lines(), n = AC.staged.size, open = AC.barOpen === null ? !narrow() : AC.barOpen;
-  const items = ls.map((x) => el("li", {}, x.say, U(x.u), AC.details ? W(x.w) : null));
+  const items = ls.map((x) => el("li", {}, x.say));
   const toggles = el("div", { class: "bar-tg" },
     el("button", { type: "button", class: "linkish", id: "ac-list", "aria-expanded": String(open), click: () => { AC.barOpen = !open; renderBar(); } },
-      open ? "Hide the list" : "Show the " + (n === 1 ? "change" : n + " changes")),
-    open ? el("button", { type: "button", class: "linkish", id: "ac-details", "aria-pressed": String(AC.details), click: () => { AC.details = !AC.details; renderBar(); } },
-      AC.details ? "Hide details" : "Details") : null);
+      open ? "Hide" : "Show"));
   const bar = el("div", { class: "st-bar ac-bar" + (old ? "" : " st-new") + (open ? "" : " ac-folded"), id: "ac-bar", role: "region", "aria-label": "Changes not saved" },
-    el("b", { class: "bar-t" }, n + (n === 1 ? " change waits" : " changes wait") + ". Nothing is written until you press Save."), toggles,
+    el("b", { class: "bar-t" }, n + (n === 1 ? " change" : " changes")), toggles,
     open ? el("ul", {}, ...items) : null,
     el("div", { class: "bar-btns" }, el("button", { type: "button", class: "act", id: "ac-revert", disabled: AC.busy, click: () => { AC.staged.clear(); render(); } }, "Revert"),
       el("button", { type: "button", class: "act primary", id: "ac-save", disabled: AC.busy, click: save }, AC.busy ? "Saving…" : "Save")));
@@ -442,14 +318,13 @@ addEventListener("resize", roomForBar);
 async function save() {
   if (AC.busy || !AC.staged.size) return;
   AC.busy = true; renderBar();
-  const changes = [...AC.staged.values()].map((c) => c.kind === "addback" ? { kind: "addback", id: c.id }
-    : c.kind === "remove" ? { kind: "remove", login: c.login, server: c.server } : { kind: c.kind, profile: c.profile, server: c.server });
+  const changes = [...AC.staged.values()].map((c) => c.kind === "remove" ? { kind: "remove", login: c.login, server: c.server } : { kind: c.kind, profile: c.profile, server: c.server });
   try {
     const res = await post("/api/accounts/save", { changes });
     AC.staged.clear();
     const pushErr = (res.done || []).filter((x) => x.pushError).map((x) => "profile " + x.profile + " was committed but not pushed: " + x.pushError);
     const errs = (res.errors || []).concat(pushErr);
-    flash("lg-msg", errs.length ? "Saved " + (res.done || []).length + ", not saved: " + errs.join("; ") : "Saved. Reading the logins again…", errs.length > 0);
+    flash("lg-msg", errs.length ? "Saved " + (res.done || []).length + ", not saved: " + errs.join("; ") : "Saved", errs.length > 0);
     AC.busy = false;
     await load();
   } catch (e) {
@@ -461,20 +336,11 @@ async function save() {
 
 // ---- reading, when the tab opens
 
-function ago(t) {
-  const m = Math.round((Date.now() / 1000 - t) / 60);
-  if (m < 1) return "less than a minute ago";
-  if (m < 60) return m + (m === 1 ? " minute ago" : " minutes ago");
-  const h = Math.round(m / 60);
-  return h < 24 ? h + (h === 1 ? " hour ago" : " hours ago") : Math.round(h / 24) + " days ago";
-}
-
 async function load() {
   if (AC.loading) return;
   AC.loading = true;
   closeMenu();
   $("ac-card").hidden = false;
-  const say = (text) => el("p", { class: "ac-loading", role: "status" }, el("span", { class: "ac-spin", "aria-hidden": "true" }), el("span", {}, text));
   // The last reading is on disk: it shows at once, with its age, while the live one is read.
   if (!AC.data) {
     try {
@@ -484,25 +350,24 @@ async function load() {
   }
   if (!AC.data) {
     const skel = el("div", { class: "ac-skel", "aria-hidden": "true" }, ...Array.from({ length: 6 }, () => el("div", { class: "ac-skel-row" })));
-    $("ac-body").replaceChildren(legend(), say("Reading the tools of every login. This takes about ten seconds."), skel);
-  } else {
-    $("ac-notes").replaceChildren(say(AC.data.readAt ? "Showing the reading from " + ago(AC.data.readAt) + ". Reading the logins again…" : "Reading the logins again…"));
+    $("ac-body").replaceChildren(skel);
   }
+  $("ac-refresh").classList.add("ac-busy");
   try {
     AC.data = await getJSON("/api/accounts");
     AC.ticks.clear();
     render();
   } catch (e) {
-    if (AC.data) $("ac-notes").replaceChildren(el("p", { class: "ac-none bad" }, "Could not read the logins again: " + e.message + ". Showing the reading from " + (AC.data.readAt ? ago(AC.data.readAt) : "earlier") + "."));
+    if (AC.data) $("ac-notes").replaceChildren(el("p", { class: "ac-none bad" }, "Could not read the logins: " + e.message));
     else $("ac-body").replaceChildren(el("p", { class: "ac-none bad" }, "Could not read the logins: " + e.message));
   } finally {
     AC.loading = false;
+    $("ac-refresh").classList.remove("ac-busy");
   }
 }
 
+$("ac-refresh").append(icon("refresh-cw"));
 $("ac-refresh").addEventListener("click", load);
-renderRemoved();
-$("ac-body").replaceChildren(legend(), el("p", { class: "ac-none dim" }, "Open this tab to read the logins."));
 // app.js calls this when the Compare logins tab opens: the first time it reads, later it only shows the bar again.
 window.loadLogins = function () { if (!AC.data) load(); else swipeHints(); renderBar(); };
 // Leaving the tab takes the bar away; coming back brings it again. The staged changes stay.
