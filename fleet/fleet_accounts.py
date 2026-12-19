@@ -233,7 +233,7 @@ def columns(ctx, cfgs):
 
 def compare(ctx, skills_env=None):
     """This computer's accounts side by side. skills_env: a fleet_skills.scan answer to reuse (one is made when
-    absent). The per-account commands run at once, one thread each, so the wait is the slowest account's."""
+    absent). Every account's two commands run at once, one thread each, so the wait is the slowest `claude mcp list`."""
     every = columns(ctx, sk.config_dirs(ctx))
     cfgs = [c for c in every if signed_in(c["dir"])]
     left_out = [c["name"] for c in every if c not in cfgs]
@@ -241,12 +241,14 @@ def compare(ctx, skills_env=None):
     plugins, mcps, denied = {}, {}, {}
     lock = threading.Lock()
 
-    def read(cfg):
-        p, m = plugins_of(ctx, cfg["dir"]), mcp_of(ctx, cfg["dir"])
+    def read(cfg, fn, into):
+        got = fn(ctx, cfg["dir"])
         with lock:
-            plugins[cfg["name"]], mcps[cfg["name"]] = p, m
+            into[cfg["name"]] = got
 
-    threads = [threading.Thread(target=read, args=(c,), daemon=True) for c in cfgs]
+    # one thread per command and login: `plugin list` (about a second) never waits behind `mcp list` (health checks)
+    threads = [threading.Thread(target=read, args=(c, fn, into), daemon=True)
+               for c in cfgs for fn, into in ((plugins_of, plugins), (mcp_of, mcps))]
     for t in threads:
         t.start()
     for t in threads:

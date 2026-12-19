@@ -131,3 +131,29 @@ def test_the_page_answers_accounts_from_its_fixture(tmp_path, monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_the_last_reading_is_kept_and_answers_at_once(tmp_path, monkeypatch):
+    import fleet_page
+    (tmp_path / "h").mkdir(mode=0o700)
+    monkeypatch.setenv("FLEET_HOME", str(tmp_path / "h"))
+    b = fleet_page.Backend()
+    assert b.accounts_last() == {"none": True}
+    b._keep_accounts({"accounts": [{"name": "~/.claude", "shared": [], "bad": ""}], "rows": [], "notes": [],
+                      "differ": 0, "readAt": 1.0})
+    last = b.accounts_last()
+    assert last["readAt"] == 1.0 and last["accounts"][0]["name"] == "~/.claude" and "suggestions" in last
+
+
+def test_a_slow_mcp_list_does_not_hold_back_plugins_or_other_logins(tmp_path, monkeypatch):
+    import time
+    home = tmp_path / "home"
+    for n in (".claude", ".claude-b"):
+        put(str(home / n / "settings.json"), {})
+        put(str(home / n / ".claude.json"), {"oauthAccount": {"x": 1}})
+    monkeypatch.setattr(acc, "plugins_of", lambda ctx, d: (time.sleep(0.5), {})[1])
+    monkeypatch.setattr(acc, "mcp_of", lambda ctx, d: (time.sleep(0.5), {})[1])
+    ctx = sk.Ctx(home=str(home), config_dir=str(home / ".claude"), claude_bin="claude")
+    t = time.time()
+    acc.compare(ctx, skills_env={"sources": []})
+    assert time.time() - t < 0.9  # four commands of half a second each ran together

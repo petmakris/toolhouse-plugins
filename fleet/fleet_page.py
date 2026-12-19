@@ -6,6 +6,7 @@ list, Profiles and Skills (restored on 12 December 2026, for this computer only)
   GET  /api/clusters          fleet_watch.show(name) for every cluster
   GET  /api/profiles          fleet_profiles.read_config: each folder's launch profile, what each profile keeps
   GET  /api/skills            fleet_skills.scan under one machine node, with the last undoable change
+  GET  /api/accounts/last     the last /api/accounts answer, from disk at once ({"none": true} before the first)
   GET  /api/accounts          fleet_accounts.compare: plugins, MCP servers and skills of every account side by side
   GET  /api/start             fleet_start.build: what every start command and profile gives, joined (?refresh=1)
   POST /api/open              {id} or {cluster, member}      -> fleet_tab.open(target)
@@ -48,6 +49,7 @@ PAGE_POSTS = ("/api/open", "/api/clusters/brief", "/api/stop", "/api/profiles/fo
 FIXTURES_ENV = "FLEET_PAGE_FIXTURES"
 START_TTL = 600  # seconds the logins' plugins and MCP servers are kept for /api/start
 START_LOCK = threading.Lock()
+ACCOUNTS_LAST = "accounts-last.json"  # the last reading of the logins, in the fleet home
 NAME_MAX, TEXT_MAX = 80, 2000
 
 
@@ -326,11 +328,41 @@ class Backend:
         return sk.merge({ctx.machine: env})
 
     def accounts(self):
+        """Reads every login (seconds: `claude mcp list` checks each server) and keeps the answer as the last
+        reading, which /api/accounts/last shows at once the next time the tab opens."""
         import fleet_accounts as acc
+        data = acc.compare(self._skills_ctx())
+        data["readAt"] = time.time()
+        self._keep_accounts(data)
+        return self._accounts_decorated(data)
+
+    def accounts_last(self):
+        """The last reading of the logins, from disk in milliseconds, or {"none": true} before the first."""
+        try:
+            with open(os.path.join(fleet_home(), ACCOUNTS_LAST)) as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {"none": True}
+        if not isinstance(data, dict) or not isinstance(data.get("accounts"), list):
+            return {"none": True}
+        return self._accounts_decorated(data)
+
+    def _keep_accounts(self, data):
+        path = os.path.join(fleet_home(), ACCOUNTS_LAST)
+        tmp = "%s.%d.tmp" % (path, os.getpid())
+        try:
+            os.makedirs(fleet_home(), exist_ok=True)
+            with open(tmp, "w") as f:
+                json.dump(data, f)
+            os.replace(tmp, path)
+        except OSError as e:
+            log_line("page: could not keep the last reading of the logins: %s" % e)
+
+    def _accounts_decorated(self, data):
+        """What is read from local files each time (profiles, hidden servers, clean-up hints), never kept."""
         import fleet_cleanup as cu
         import fleet_profiles as prof
         ctx = self._skills_ctx()
-        data = acc.compare(ctx)
         cfg = self._profile_config()
         profiles = prof.read_profiles(cfg) if cfg.configured else []
         data.update(cu.extras(prof.settings(fleet_home()), profiles, ctx.home))
@@ -434,6 +466,9 @@ class FixtureBackend(Backend):
 
     def skills(self):
         return self._read("skills.json")
+
+    def accounts_last(self):
+        return {"none": True}
 
     def accounts(self):
         import fleet_cleanup as cu
@@ -543,7 +578,8 @@ def make_handler(backend, token):
     writes = PAGE_POSTS
     api = {"/api/sessions": backend.sessions, "/api/clusters": backend.clusters,  # loopback only, like the writes
            "/api/profiles": backend.profiles, "/api/skills": backend.skills,
-           "/api/accounts": backend.accounts, "/api/start": backend.start}
+           "/api/accounts": backend.accounts, "/api/accounts/last": backend.accounts_last,
+           "/api/start": backend.start}
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "fleet-page"

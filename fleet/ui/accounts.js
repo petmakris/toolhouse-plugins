@@ -226,7 +226,7 @@ function render() {
   filterButtons();
   $("n-differ").textContent = d.differ + (d.differ === 1 ? " row differs" : " rows differ") + " between logins";
   $("ac-count-say").textContent = "Needs attention counts the tools that do not work in some login. Only differences shows every row where the logins disagree, working or not.";
-  $("ac-notes").replaceChildren(...(d.notes || []).map((n) => el("p", { class: "dim" }, n)));
+  $("ac-notes").replaceChildren(...(d.readAt ? [el("p", { class: "dim" }, "Read " + ago(d.readAt) + ".")] : []), ...(d.notes || []).map((n) => el("p", { class: "dim" }, n)));
   const accts = d.accounts || [], blocks = [legend()];
   for (const [g, label, hint] of GROUPS) {
     const all = (d.rows || []).filter((r) => r.group === g);
@@ -427,21 +427,40 @@ async function save() {
 
 // ---- reading, when the tab opens
 
+function ago(t) {
+  const m = Math.round((Date.now() / 1000 - t) / 60);
+  if (m < 1) return "less than a minute ago";
+  if (m < 60) return m + (m === 1 ? " minute ago" : " minutes ago");
+  const h = Math.round(m / 60);
+  return h < 24 ? h + (h === 1 ? " hour ago" : " hours ago") : Math.round(h / 24) + " days ago";
+}
+
 async function load() {
   if (AC.loading) return;
   AC.loading = true;
   closeMenu();
   $("ac-card").hidden = false;
-  const say = el("span", {}, "Reading the tools of every login. This takes about ten seconds.");
-  const skel = el("div", { class: "ac-skel", "aria-hidden": "true" }, ...Array.from({ length: 6 }, () => el("div", { class: "ac-skel-row" })));
-  if (!AC.data) $("ac-body").replaceChildren(legend(), el("p", { class: "ac-none ac-loading", role: "status" }, el("span", { class: "ac-spin", "aria-hidden": "true" }), say), skel);
-  else $("ac-notes").replaceChildren(el("p", { class: "ac-loading", role: "status" }, el("span", { class: "ac-spin", "aria-hidden": "true" }), say));
+  const say = (text) => el("p", { class: "ac-loading", role: "status" }, el("span", { class: "ac-spin", "aria-hidden": "true" }), el("span", {}, text));
+  // The last reading is on disk: it shows at once, with its age, while the live one is read.
+  if (!AC.data) {
+    try {
+      const last = await getJSON("/api/accounts/last");
+      if (!last.none) { AC.data = last; AC.ticks.clear(); render(); }
+    } catch (e) { /* no last reading: the wait below says so */ }
+  }
+  if (!AC.data) {
+    const skel = el("div", { class: "ac-skel", "aria-hidden": "true" }, ...Array.from({ length: 6 }, () => el("div", { class: "ac-skel-row" })));
+    $("ac-body").replaceChildren(legend(), say("Reading the tools of every login. This takes about ten seconds."), skel);
+  } else {
+    $("ac-notes").replaceChildren(say(AC.data.readAt ? "Showing the reading from " + ago(AC.data.readAt) + ". Reading the logins again…" : "Reading the logins again…"));
+  }
   try {
     AC.data = await getJSON("/api/accounts");
     AC.ticks.clear();
     render();
   } catch (e) {
-    $("ac-body").replaceChildren(el("p", { class: "ac-none bad" }, "Could not read the logins: " + e.message));
+    if (AC.data) $("ac-notes").replaceChildren(el("p", { class: "ac-none bad" }, "Could not read the logins again: " + e.message + ". Showing the reading from " + (AC.data.readAt ? ago(AC.data.readAt) : "earlier") + "."));
+    else $("ac-body").replaceChildren(el("p", { class: "ac-none bad" }, "Could not read the logins: " + e.message));
   } finally {
     AC.loading = false;
   }
