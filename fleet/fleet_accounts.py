@@ -46,7 +46,7 @@ def server_key(name):
 
 
 def _env(cfg_dir):
-    env = dict(os.environ)
+    env = sk.prof.mcp_list_env()
     env["CLAUDE_CONFIG_DIR"] = cfg_dir
     return env
 

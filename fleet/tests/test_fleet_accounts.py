@@ -157,3 +157,12 @@ def test_a_slow_mcp_list_does_not_hold_back_plugins_or_other_logins(tmp_path, mo
     t = time.time()
     acc.compare(ctx, skills_env={"sources": []})
     assert time.time() - t < 0.9  # four commands of half a second each ran together
+
+
+def test_mcp_list_waits_ten_seconds_for_a_server_unless_the_person_set_a_wait(monkeypatch):
+    import fleet_profiles as prof
+    monkeypatch.delenv("MCP_TIMEOUT", raising=False)
+    assert prof.mcp_list_env()["MCP_TIMEOUT"] == "10000"
+    assert acc._env("/x")["MCP_TIMEOUT"] == "10000" and acc._env("/x")["CLAUDE_CONFIG_DIR"] == "/x"
+    monkeypatch.setenv("MCP_TIMEOUT", "45000")
+    assert acc._env("/x")["MCP_TIMEOUT"] == "45000"

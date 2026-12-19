@@ -229,6 +229,19 @@ def mcp_deny_prefix(name):
     return "mcp__" + re.sub(r"[^A-Za-z0-9_-]", "_", n)
 
 
+# How long `claude mcp list` waits for one server to connect, in milliseconds (Claude Code's MCP_TIMEOUT; its own
+# default is 30 s). A server that hangs held a read of the logins that long; a working one connects in a few seconds.
+# A value the person set in their environment wins.
+SERVER_WAIT_MS = "10000"
+
+
+def mcp_list_env(env=None):
+    """A copy of env (default os.environ) with MCP_TIMEOUT set to SERVER_WAIT_MS unless it is set already."""
+    env = dict(os.environ if env is None else env)
+    env.setdefault("MCP_TIMEOUT", SERVER_WAIT_MS)
+    return env
+
+
 def parse_mcp_list(out):
     """Servers from `claude mcp list`, leaving out plugin-provided ones (their plugin has its own switch)."""
     servers = []
@@ -528,7 +541,7 @@ class ToolCache:
                 try:
                     # From the home folder, so no project .mcp.json leaks in; stdin closed, so nothing waits on it.
                     r = subprocess.run([self.claude_bin(), "mcp", "list"], cwd=home(), stdin=subprocess.DEVNULL,
-                                       capture_output=True, text=True, timeout=90)
+                                       capture_output=True, text=True, timeout=90, env=mcp_list_env())
                     if r.returncode != 0:
                         raise OSError((r.stderr or r.stdout or "exit %d" % r.returncode).strip()[-300:])
                     self.mcp = (time.time(), parse_mcp_list(r.stdout), None)

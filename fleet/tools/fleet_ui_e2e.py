@@ -293,6 +293,7 @@ def main():
             check("Profiles: a move is staged with its gains and losses, Revert drops it, Save writes it through its own route", stage_a_move)
 
             def profiles():
+                expect(page.locator("#st-main")).to_contain_text("A profile is a folder's tool set. The folder you start in picks it, and it applies whatever login the session uses.")
                 page.locator("[data-edit=personal]").click()
                 expect(page.locator("#p-old")).to_be_visible()
                 expect(page.locator("#p-tree .t-row:not(.t-all)").first).to_be_visible()
@@ -377,6 +378,8 @@ def main():
                 expect(page.locator("#ac-mcp table")).to_be_visible()
                 assert page.locator("#ac-plugin").count() == 0, "one kind of tool shows at a time"
                 assert page.locator(".lg-map a").count() == 3 and page.locator(".lg-login").count() == 4
+                tall = page.evaluate("[...document.querySelectorAll('.lg-login dt, .lg-login dd')].map(d => d.getBoundingClientRect().height / parseFloat(getComputedStyle(d).lineHeight)).filter(n => n > 1.5).length")
+                assert tall == 0, "%d lines of a login card wrap" % tall
                 ids = page.eval_on_selector_all("#view-logins section.card", "els => els.map(e => e.id)")
                 assert ids[:3] == ["ac-card", "lg-card", "cu-card"], ids  # the comparison comes first
                 heads = page.locator("#ac-mcp thead th").all_inner_texts()
@@ -484,6 +487,27 @@ def main():
                 page.goto(URL + "/#accounts")  # an older link to the comparison
                 expect(page.locator("#view-logins")).to_be_visible()
             check("Clean-ups: a pick list stages hides, a label's menu puts the recommended action first, sign-in only shows steps, Show again and Add back undo, Save sends only names", cleanups)
+
+            def last_reading():
+                # A new page has no reading yet: it shows the saved one at once, says how old it is, then the live one.
+                last = json.load(open(os.path.join(FIX, "accounts.json")))
+                last["readAt"] = time.time() - 600
+                last["about"] = dict(last.get("about") or {}, **{"~/.claude-work": "Saved reading."})
+                json.dump(last, open(os.path.join(FIX, "accounts_last.json"), "w"))
+                open(os.path.join(FIX, "accounts_delay"), "w").write("3")
+                try:
+                    p2 = ctx.new_page()
+                    p2.goto(URL + "/#logins")
+                    expect(p2.locator("#ac-notes")).to_contain_text("Showing the reading from 10 minutes ago", timeout=2000)
+                    expect(p2.locator(".lg-login[data-login='~/.claude-work']")).to_contain_text("Saved reading.")
+                    expect(p2.locator("#ac-mcp table")).to_be_visible()
+                    expect(p2.locator("#ac-notes")).not_to_contain_text("Showing the reading from", timeout=8000)
+                    expect(p2.locator(".lg-login[data-login='~/.claude-work']")).not_to_contain_text("Saved reading.")
+                    p2.close()
+                finally:
+                    os.remove(os.path.join(FIX, "accounts_last.json"))
+                    os.remove(os.path.join(FIX, "accounts_delay"))
+            check("Compare logins shows the saved last reading at once with its age, then the live reading", last_reading)
 
             def dark():
                 page.emulate_media(color_scheme="dark")

@@ -127,7 +127,7 @@ const ST_FOOT = "Most used first. Folders inside a hidden folder show when you t
 // ---- small parts: a note behind "?", a menu, a line to copy
 
 const ST_HELP = {
-  rule: "A login is one Claude account on this computer, with its own installs and sign-ins. A profile is a named set of changes for a group of folders. A running session keeps its tools. A change applies to the next session.",
+  rule: "A login is one Claude account on this computer, with its own installs and sign-ins. A profile is the tool set of a group of folders: it adds some tools and turns others off. The folder a session starts in picks the profile, and the profile applies whatever login the session uses. A running session keeps its tools. A change applies to the next session.",
   file: "A profile file is a small file named .claude-launch in a folder. It names the profile. Every folder below it follows it.",
   claudeai: "A tool through claude.ai is connected once in the claude.ai settings of a login. Claude Code calls it a connector.",
   server: "A local server is a tool that runs on this computer. Claude Code calls it an MCP server. Each login keeps its own list.",
@@ -362,7 +362,7 @@ function stDraw() {
     stEl("section", { class: "card st-rule" }, stEl("h2", {}, "The start command picks the login" + (adds.length ? ", and " + adds.join(", and ") : "") + ". The folder picks the profile, which adds some tools and turns others off."), stHelp("rule", true), stEl("span", { class: "grow" }), refresh),
     d.toolsError ? stEl("p", { class: "h-msg bad" }, "The server list could not be read: " + d.toolsError) : null,
     !d.hasCommands ? stEl("section", { class: "card st-card" }, stEl("div", { class: "st-body" }, stEl("p", {}, "No start command is set up yet. Add a \"commands\" list to profiles.json in the fleet's folder: for each command its name, its login folder, one sentence about it and the plugin folders it adds."))) : [stNeed(), stCheck()],
-    stEl("div", { class: "st-sec" }, stEl("h2", {}, "Your profiles"), stEl("span", { class: "dim" }, stPlural(d.profiles.length, "profile") + ". The folder you start in picks one." + (d.jobProfile ? " Profile " + d.jobProfile + " is for background jobs." : ""))),
+    stEl("div", { class: "st-sec" }, stEl("h2", {}, "Your profiles"), stEl("span", { class: "dim" }, stPlural(d.profiles.length, "profile") + ". A profile is a folder's tool set. The folder you start in picks it, and it applies whatever login the session uses." + (d.jobProfile ? " Profile " + d.jobProfile + " is for background jobs." : ""))),
     stEl("div", { class: "st-profs" }, d.profiles.filter((p) => !p.job).sort((x, y) => y.folders - x.folders).concat(d.profiles.filter((p) => p.job)).map(stProfileCard)),
     d.hasCommands ? [stEl("div", { class: "st-sec" }, stEl("h2", {}, "Your start commands"), stEl("span", { class: "dim" }, "Each one is a login with its own installs and sign-ins." + (d.noCommand.length ? " " + (d.noCommand.length === 1 ? "One more login, " : "More logins, ") + d.noCommand.join(", ") + (d.noCommand.length === 1 ? ", has" : ", have") + " no start command." : ""))),
       stEl("div", { class: "st-cmds4" }, d.commands.map((c) => stEl("section", { class: "card st-cc" }, stEl("span", { class: "mono st-cn" }, c.name), stEl("span", { class: "st-about" }, c.about), c.adds.length ? stEl("span", { class: "dim st-small" }, "It always adds " + stAnd(c.adds) + ", wherever you start.") : null, c.known ? null : stEl("span", { class: "st-no st-small" }, "Its login folder " + c.dir + " was not found."))))] : null,

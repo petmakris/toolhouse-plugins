@@ -468,10 +468,18 @@ class FixtureBackend(Backend):
         return self._read("skills.json")
 
     def accounts_last(self):
-        return {"none": True}
+        """accounts_last.json of the folder when it is there (the e2e check writes one), else no last reading."""
+        try:
+            return self._read("accounts_last.json")
+        except FleetError:
+            return {"none": True}
 
     def accounts(self):
         import fleet_cleanup as cu
+        try:  # accounts_delay holds seconds a live read takes, so a check can see the last reading shown meanwhile
+            time.sleep(min(float(open(os.path.join(self.folder, "accounts_delay")).read()), 10))
+        except (OSError, ValueError):
+            pass
         data = self._read("accounts.json")
         if "suggestions" not in data:
             data["suggestions"] = cu.suggest(data)

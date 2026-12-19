@@ -120,9 +120,10 @@ body.ac-has-bar main { padding-bottom: max(240px, var(--ac-bar-room, 0px)); }
 .lg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 4px 16px 16px; }
 .lg-login { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 10px 12px; min-width: 0; }
 .lg-login p { margin: 4px 0 8px; font-size: 13px; }
-.lg-login dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 13px; }
-.lg-login dt { color: var(--dim); }
-.lg-login dd { margin: 0; }
+.lg-login dl { margin: 0; font-size: 13px; }
+.lg-login dt { color: var(--dim); font-size: 12px; }
+.lg-login dd { margin: 0 0 6px; }
+.lg-login dd:last-child { margin-bottom: 0; }
 .lg-lh { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .lg-lh code, .cu-table code { font-family: var(--mono); font-size: 12.5px; }
 .lg-lh .dim { font-size: 12px; }

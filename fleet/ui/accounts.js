@@ -271,7 +271,7 @@ function renderLogins() {
     return el("div", { class: "lg-login", "data-login": a.name },
       el("div", { class: "lg-lh" }, el("code", {}, cmdOf(a.name)), el("span", { class: "dim" }, a.name)),
       el("p", { class: "dim" }, (d.about || {})[a.name] || ""),
-      el("dl", {}, el("dt", {}, "Profile"), el("dd", {}, prof || "none"),
+      el("dl", {}, el("dt", {}, "Default login of profiles"), el("dd", {}, prof || "none"),
         el("dt", {}, "Settings shared with"), el("dd", {}, a.shared.length ? a.shared.map(cmdOf).join(", ") : "none"),
         el("dt", {}, "MCP servers"), el("dd", {}, ok + " connected, " + si + " need a sign-in")));
   }));
