@@ -373,32 +373,39 @@ def main():
                 expect(page.locator(".ac-legend")).to_contain_text("needs sign-in")
                 expect(page.locator(".ac-legend")).to_contain_text("listed, but nobody signed in, so it gives no tools")
                 expect(page.locator("#cu-removed")).to_be_visible()
-                expect(page.locator("#ac-only button[aria-pressed=true]")).to_contain_text("Needs attention")
+                expect(page.locator("#ac-only button[aria-pressed=true]")).to_contain_text("Only differences")
                 expect(page.locator("#ac-mcp table")).to_be_visible()
-                assert page.locator("#ac-plugin").count() == 0, "plugins show under Needs attention"
+                assert page.locator("#ac-plugin").count() == 0, "one kind of tool shows at a time"
+                assert page.locator(".lg-map a").count() == 3 and page.locator(".lg-login").count() == 4
+                ids = page.eval_on_selector_all("#view-logins section.card", "els => els.map(e => e.id)")
+                assert ids[:3] == ["ac-card", "lg-card", "cu-card"], ids  # the comparison comes first
                 heads = page.locator("#ac-mcp thead th").all_inner_texts()
                 assert any("@work" in h and "The work login." in h and "~/.claude-work" in h for h in heads), heads
                 assert any("@main" in h and "profile personal" in h for h in heads), heads
                 assert not any("~/.claude-tool" in h for h in heads), heads
                 expect(page.locator("#ac-notes")).to_contain_text("~/.claude-tool is left out")
                 page.locator("#ac-only button", has_text="Everything").click()
+                page.locator("#ac-groups button", has_text="Plugins").click()
                 expect(page.locator("#ac-plugin table")).to_be_visible()
                 expect(page.locator("#n-differ")).to_contain_text("15 rows differ between logins")
                 expect(page.locator("#ac-count-say")).to_contain_text("Needs attention counts the tools that do not work")
                 row = page.locator("#ac-plugin tbody tr", has_text="lint")
                 assert row.locator(".ac-tag").all_inner_texts() == ["off", "off", "on", "not installed"], row.inner_text()
+                page.locator("#ac-groups button", has_text="Skills").click()
                 assert page.locator("#ac-skill tbody tr:not(.ac-diff)").count() >= 1
                 page.locator("#ac-only button", has_text="Only differences").click()
-                assert page.locator("tr:not(.ac-diff) td").count() == 0, "a row that agrees shows under Only differences"
+                assert page.locator("#ac-body tr:not(.ac-diff) td").count() == 0, "a row that agrees shows under Only differences"
                 expect(page.locator("#ac-notes")).to_contain_text("could not be read")
+                page.locator("#ac-groups button", has_text="MCP servers").click()
                 page.locator("#ac-only button", has_text="Needs attention").click()
                 page.screenshot(path=os.path.join(SHOTS, "accounts.png"), full_page=True)
             check("Accounts side by side opens on what needs attention, one column per login, and leaves out a folder nobody signed in to", accounts)
 
             def cleanups():
                 expect(page.locator("#cu-card")).to_be_visible()
-                expect(page.locator("#cu-card .cu-item[data-kind]")).to_have_count(5)
-                expect(page.locator("#cu-card .ac-rec")).to_have_count(5)
+                expect(page.locator("#cu-card tr.cu-row")).to_have_count(2)  # one line per login, not one card per server
+                expect(page.locator("#cu-card .cu-chip")).to_have_count(3)
+                expect(page.locator("#cu-card .cu-multi[data-kind=remove-many]")).to_have_count(1)
                 page.locator("[data-pick=personal]").click()
                 expect(page.locator(".cu-list label")).to_have_count(2)
                 cal = page.locator(".cu-list label", has_text="claude.ai Calendar")
@@ -435,7 +442,11 @@ def main():
                 page.locator("#ac-menu .ac-mi").first.click()
                 expect(page.locator("tr[data-row=wiki] .ac-staged")).to_have_text("will remove")
                 expect(page.locator("#rm-body .rm-soon")).to_contain_text("will be listed here after Save, with Add back")
-                expect(page.locator(".cu-item[data-kind=sign-in] .ac-rec").first).to_have_text("To do yourself")
+                page.locator(".cu-chip", has_text="tracker").first.click()
+                expect(page.locator(".cu-extra .cu-how")).to_contain_text("Fleet cannot sign in for you")
+                expect(page.locator(".cu-extra .cu-how")).to_contain_text("Type /mcp, pick tracker")
+                page.locator(".cu-chip", has_text="tracker").first.click()
+                expect(page.locator(".cu-extra .cu-how")).to_have_count(0)
                 page.locator("tr[data-row=ide] .ac-btn").click()
                 expect(page.locator("#ac-menu .ac-mi").first).to_contain_text("Leave it")
                 page.keyboard.press("Escape")

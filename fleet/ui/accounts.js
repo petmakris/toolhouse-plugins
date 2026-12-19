@@ -1,14 +1,14 @@
 "use strict";
 // Compare logins (GET /api/accounts, fleet_accounts.py and fleet_cleanup.py), its own tab: one column per Claude login of
 // this computer, one row per plugin, MCP server and skill, the rows whose logins do not agree marked, and the
-// clean-ups: a "needs sign-in" or "failed" label is a button with what can be done about it, the suggested clean-ups
-// sit in a card above, and every change waits in a bar until Save (POST /api/accounts/save). It reads when its view
-// first opens, on Refresh and after a Save; nothing polls. Loaded after kit.js and skills.js, so el(), $(), getJSON(),
+// clean-ups: a "needs sign-in" or "failed" label is a button with what can be done about it, the clean-ups sit in a card
+// below the comparison and the logins, one row per login, and every change waits in a bar until Save (POST /api/accounts/save). It reads when its view
+// first opens, on Read again and after a Save; nothing polls. Loaded after kit.js and skills.js, so el(), $(), getJSON(),
 // post() and flash() are there. Every value reaches the page through textContent, never as markup. The tab sat inside
 // Skills until 0.8.2; a tester could not find it there.
 
 (() => {
-const AC = { data: null, loading: false, filter: null, staged: new Map(), busy: false, open: new Set(), ticks: new Map(), details: false, barOpen: null };
+const AC = { data: null, loading: false, filter: null, group: "mcp", staged: new Map(), busy: false, open: new Set(), ticks: new Map(), details: false, barOpen: null };
 const VIEW = () => $("view-logins");
 const narrow = () => matchMedia("(max-width: 700px)").matches;
 const GROUPS = [["plugin", "Plugins", "Installed for the login, and on or off in its settings."],
@@ -81,9 +81,9 @@ function actions(r, login) {
 function howSteps(server, login) {
   const cmd = cmdOf(login), start = cmd.startsWith("@") ? cmd : "CLAUDE_CONFIG_DIR=" + login + " claude";
   if (isConnector(server)) return ["Open claude.ai in a browser signed in to the account of " + cmd + ".",
-    "Go to Settings, then Connectors, and connect " + server.slice("claude.ai ".length) + ".", "Come back here and press Refresh."];
+    "Go to Settings, then Connectors, and connect " + server.slice("claude.ai ".length) + ".", "Come back here and press Read again."];
   return ["Start Claude with " + start + ".", "Type /mcp, pick " + server + " and press Enter.",
-    "Your browser opens the sign-in. When it says done, press Refresh here."];
+    "Your browser opens the sign-in. When it says done, press Read again here."];
 }
 
 // ---- the menu on a label
@@ -222,32 +222,59 @@ function table(g, label, rows, accts) {
 function render() {
   const d = AC.data, body = $("ac-body");
   if (!d) return;
-  if (!AC.filter) AC.filter = (d.rows || []).some(needsAttention) ? "attention" : "diff";
+  if (!AC.filter) AC.filter = "diff";
   filterButtons();
   $("n-differ").textContent = d.differ + (d.differ === 1 ? " row differs" : " rows differ") + " between logins";
   $("ac-count-say").textContent = "Needs attention counts the tools that do not work in some login. Only differences shows every row where the logins disagree, working or not.";
+  groupButtons();
   $("ac-notes").replaceChildren(...(d.readAt ? [el("p", { class: "dim" }, "Read " + ago(d.readAt) + ".")] : []), ...(d.notes || []).map((n) => el("p", { class: "dim" }, n)));
   const accts = d.accounts || [], blocks = [legend()];
+  const only = AC.filter === "attention" || AC.filter === "hidden";
   for (const [g, label, hint] of GROUPS) {
+    if (g !== (only ? "mcp" : AC.group)) continue;
     const all = (d.rows || []).filter((r) => r.group === g);
-    if ((AC.filter === "attention" || AC.filter === "hidden") && g !== "mcp") continue;
     const rows = AC.filter === "attention" ? all.filter(needsAttention) : AC.filter === "hidden" ? all.filter(isHidden)
       : AC.filter === "diff" ? all.filter((r) => r.differs) : all;
-    const n = all.filter((r) => r.differs).length;
     blocks.push(el("section", { class: "ac-group", id: "ac-" + g },
-      el("div", { class: "ac-ghead" }, el("h4", {}, label), el("span", { class: "dim" }, AC.filter === "attention" || AC.filter === "hidden" ? rows.length + " shown" : n + " of " + all.length + " differ")),
       el("p", { class: "ac-hint dim" }, hint),
       rows.length ? el("div", { class: "ac-wrap" }, el("p", { class: "ac-swipe", hidden: true }, "Swipe sideways to see every login →"),
         el("div", { class: "ac-scroll" }, table(g, label, rows, accts)))
         : el("p", { class: "ac-none dim" }, AC.filter === "attention" ? "Nothing needs attention." : all.length ? "Every login agrees." : "None.")));
   }
-  if (AC.filter === "attention" || AC.filter === "hidden")
-    blocks.push(el("p", { class: "ac-none dim" }, "Plugins and skills have nothing to fix here: press Only differences or Everything to compare them."));
+  if (only) blocks.push(el("p", { class: "ac-none dim" }, "Plugins and skills have nothing to fix here: press Only differences or Everything to compare them."));
   body.replaceChildren(...blocks);
   swipeHints();
+  renderLogins();
   renderSuggestions();
   renderRemoved();
   renderBar();
+}
+
+// which kind of tool the table shows: MCP servers, plugins or skills, each with how many rows differ
+function groupButtons() {
+  const only = AC.filter === "attention" || AC.filter === "hidden", rows = D().rows || [];
+  $("ac-groups").replaceChildren(...[GROUPS[1], GROUPS[0], GROUPS[2]].map(([g, label]) => {
+    const all = rows.filter((r) => r.group === g);
+    return el("button", { type: "button", "aria-pressed": String(g === (only ? "mcp" : AC.group)), "data-group": g, disabled: only && g !== "mcp",
+      click: () => { AC.group = g; render(); } }, label + " · " + all.filter((r) => r.differs).length + " of " + all.length + " differ");
+  }));
+}
+
+// ---- the logins: one small card each
+
+function renderLogins() {
+  const d = D(), rows = (d.rows || []).filter((r) => r.group === "mcp");
+  $("lg-n").textContent = String((d.accounts || []).length);
+  $("lg-body").replaceChildren(...(d.accounts || []).map((a) => {
+    const ok = rows.filter((r) => r.cells[a.name] === "connected").length, si = rows.filter((r) => r.cells[a.name] === "needs sign-in").length;
+    const prof = prefOf(a.name).map((p) => p.name).join(", ");
+    return el("div", { class: "lg-login", "data-login": a.name },
+      el("div", { class: "lg-lh" }, el("code", {}, cmdOf(a.name)), el("span", { class: "dim" }, a.name)),
+      el("p", { class: "dim" }, (d.about || {})[a.name] || ""),
+      el("dl", {}, el("dt", {}, "Profile"), el("dd", {}, prof || "none"),
+        el("dt", {}, "Settings shared with"), el("dd", {}, a.shared.length ? a.shared.map(cmdOf).join(", ") : "none"),
+        el("dt", {}, "MCP servers"), el("dd", {}, ok + " connected, " + si + " need a sign-in")));
+  }));
 }
 
 function legend() {
@@ -267,9 +294,7 @@ function swipeHints() {
 }
 addEventListener("resize", () => { if (AC.data) swipeHints(); });
 
-// ---- the suggested clean-ups
-
-function rec(why) { return el("div", { class: "cu-why" }, el("b", {}, "Why: "), why); }
+// ---- the clean-ups: one row per login, built from the suggestions
 
 function hideMany(s) {
   if (!AC.ticks.has(s.id)) AC.ticks.set(s.id, new Map(s.items.map((i) => [i.name, !i.keep])));
@@ -306,26 +331,35 @@ function removeMany(s) {
     done ? "Staged · undo" : "Stage removing " + s.server + " from " + s.logins.length + (s.logins.length === 1 ? " login" : " logins")))];
 }
 
-function signIn(s) {
-  const isOpen = AC.open.has(s.id);
-  const kids = [el("div", { class: "cu-acts" }, el("button", { type: "button", class: "act", "aria-expanded": String(isOpen),
-    click: () => { isOpen ? AC.open.delete(s.id) : AC.open.add(s.id); render(); } }, isOpen ? "Close" : "How to sign in"))];
-  if (isOpen) kids.push(el("div", { class: "cu-how" }, el("b", {}, "You do this step, once. Fleet cannot sign in for you."),
-    el("ol", {}, ...howSteps(s.server, s.login).map((t) => el("li", {}, t)))));
-  return kids;
-}
-
 function renderSuggestions() {
   const card = $("cu-card"), list = sugg();
   card.hidden = !list.length;
   if (!list.length) return;
-  $("cu-n").textContent = String(list.length);
-  const items = list.map((s, i) => el("div", { class: "cu-item", "data-kind": s.kind },
-    el("span", { class: "cu-n" }, String(i + 1)),
-    el("h5", {}, s.title, s.kind === "sign-in" ? el("span", { class: "ac-rec ac-self" }, "To do yourself") : el("span", { class: "ac-rec" }, "Recommended")),
-    el("p", {}, s.text), rec(s.why),
-    ...(s.kind === "hide-many" ? hideMany(s) : s.kind === "remove-many" ? removeMany(s) : signIn(s))));
-  $("cu-body").replaceChildren(...items);
+  const multi = list.filter((s) => s.kind === "remove-many"), per = list.filter((s) => s.kind !== "remove-many");
+  const order = logins().filter((l) => per.some((s) => s.login === l)), rows = [];
+  for (const l of order) {
+    const mine = per.filter((s) => s.login === l), signs = mine.filter((s) => s.kind === "sign-in"), hide = mine.find((s) => s.kind === "hide-many");
+    const hk = hide ? hideMany(hide) : [];
+    const chips = signs.map((s) => el("button", { type: "button", class: "cu-chip", "data-kind": "sign-in", "aria-expanded": String(AC.open.has(s.id)), title: s.why,
+      click: () => { AC.open.has(s.id) ? AC.open.delete(s.id) : AC.open.add(s.id); render(); } }, s.server));
+    rows.push(el("tr", { class: "cu-row", "data-login": l },
+      el("th", { scope: "row" }, el("code", {}, cmdOf(l)), el("div", { class: "dim cu-sub" }, prefOf(l).map((p) => "profile " + p.name).join(", "))),
+      el("td", {}, ...(chips.length ? chips : [el("span", { class: "dim" }, "none")])),
+      el("td", {}, hide ? el("span", {}, hide.items.length + " listed server" + (hide.items.length === 1 ? "" : "s") + " in profile " + hide.profile,
+        hide.items.some((i) => i.keep) ? el("span", { class: "dim cu-sub" }, hide.items.filter((i) => i.keep).length + " kept: " + (hide.keepWhy || "on the keep list")) : null)
+        : el("span", { class: "dim" }, "none")),
+      el("td", { class: "cu-act" }, ...(hk[0] ? [hk[0]] : []))));
+    for (const s of signs.filter((x) => AC.open.has(x.id)))
+      rows.push(el("tr", { class: "cu-extra" }, el("td", { colspan: "4" }, el("div", { class: "cu-how" }, el("b", {}, s.server + ": you do this step, once. Fleet cannot sign in for you."),
+        el("ol", {}, ...howSteps(s.server, s.login).map((t) => el("li", {}, t)))))));
+    if (hk[1]) rows.push(el("tr", { class: "cu-extra" }, el("td", { colspan: "4" }, hk[1])));
+  }
+  $("cu-n").textContent = String(order.length + multi.length);
+  const many = multi.map((s) => el("div", { class: "cu-multi", "data-kind": "remove-many" }, el("span", {}, el("b", {}, s.server), " is an entry of " + s.logins.map(cmdOf).join(", ") + ". " + s.why), ...removeMany(s)));
+  $("cu-body").replaceChildren(
+    ...(rows.length ? [el("div", { class: "cu-scroll" }, el("table", { class: "cu-table", "aria-label": "Clean-ups per login" },
+      el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Login"), el("th", { scope: "col" }, "Needs a sign-in you do"), el("th", { scope: "col" }, "Can be hidden in its profile"), el("th", { scope: "col" }))),
+      el("tbody", {}, ...rows)))] : []), ...many);
 }
 
 // Removed by Fleet: always shown, so Add back can be found before anything is removed

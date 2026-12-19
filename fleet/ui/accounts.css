@@ -1,15 +1,10 @@
 /* Compare logins (accounts.js), its own tab. The page's own tokens only, light only. */
 #view-logins > * { min-width: 0; }
-.lg-intro { font-size: 14px; margin: 0; padding: 0 4px; color: var(--text); line-height: 1.5; }
-.lg-intro code { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
 .ac-notes:empty { display: none; }
 .ac-notes { padding: 10px 16px 0; font-size: 13px; }
 .ac-notes p { margin: 0 0 4px; }
 .ac-body { padding: 4px 16px 16px; }
 .ac-group { margin-top: 14px; }
-.ac-ghead { display: flex; align-items: baseline; gap: 12px; }
-.ac-ghead h4 { margin: 0; font-size: 15px; }
-.ac-ghead .dim { font-size: 13px; }
 .ac-hint { margin: 2px 0 8px; font-size: 13px; }
 .ac-none { margin: 8px 0; font-size: 14px; }
 .ac-none.bad { color: var(--bad); }
@@ -56,16 +51,12 @@ button.ac-tag.ac-unstage::after { content: "\00D7"; font-size: 13px; margin-left
 .ac-off::before { background: transparent; border: 1.5px solid var(--dim); width: 5px; height: 5px; }
 /* The clean-ups: suggestions card, label menus, staged cells and the bar (accounts.js). */
 .cu-say { font-size: 13px; }
-.cu-item { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.cu-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .cu-item:last-child { border-bottom: 0; }
-.cu-item > :not(.cu-n) { grid-column: 2; }
-.cu-n { grid-row: 1 / span 3; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); font-weight: 800; font-size: 14px; }
 .cu-item h5 { margin: 0; font-size: 14.5px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .cu-item p { margin: 0; font-size: 13.5px; color: var(--dim); }
 .ac-rec { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line)); border-radius: 99px; padding: 0 8px; line-height: 20px; white-space: nowrap; }
 .ac-rec::before { content: "\2713"; }
-.cu-why { font-size: 13px; color: var(--text); background: color-mix(in srgb, var(--ok) 6%, var(--card)); border-left: 3px solid var(--ok); border-radius: 0 6px 6px 0; padding: 5px 10px; margin-top: 6px; }
-.cu-why b { color: var(--ok); }
 .cu-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
 .cu-pick { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--chip); padding: 10px 12px; }
 .cu-pick-h { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; margin-bottom: 6px; }
@@ -116,3 +107,43 @@ body.ac-has-bar main { padding-bottom: max(240px, var(--ac-bar-room, 0px)); }
 .ac-skel-row { height: 34px; border-radius: 6px; background: linear-gradient(90deg, var(--chip), var(--line), var(--chip)); background-size: 200% 100%; animation: ac-sk 1.4s ease-in-out infinite; }
 @keyframes ac-sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .ac-skel-row { animation: none; } }
+
+/* the quieter tab: a map of its three sections, the logins as small cards, the clean-ups as one row per login */
+.lg-map { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lg-map a { display: block; color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 12px; }
+.lg-map a:hover, .lg-map a:focus-visible { border-color: var(--accent); }
+.lg-map b { display: block; font-size: 14px; }
+.lg-map span { font-size: 13px; color: var(--dim); }
+.ac-groups { padding: 0 16px 8px; }
+#ac-groups button:disabled { opacity: .45; cursor: default; }
+#ac-card > .ac-count-say, #lg-card > .ac-count-say, #cu-card > .ac-count-say { padding: 0 16px; }
+.lg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 4px 16px 16px; }
+.lg-login { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 10px 12px; min-width: 0; }
+.lg-login p { margin: 4px 0 8px; font-size: 13px; }
+.lg-login dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 13px; }
+.lg-login dt { color: var(--dim); }
+.lg-login dd { margin: 0; }
+.lg-lh { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.lg-lh code, .cu-table code { font-family: var(--mono); font-size: 12.5px; }
+.lg-lh .dim { font-size: 12px; }
+.cu-scroll { overflow-x: auto; padding: 0 16px 12px; }
+.cu-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cu-table th, .cu-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.cu-table thead th { font-size: 13px; color: var(--dim); font-weight: 600; }
+.cu-table tbody th { font-weight: 400; white-space: nowrap; }
+.cu-table .cu-act { text-align: right; }
+.cu-table .cu-acts { margin-top: 0; justify-content: flex-end; }
+.cu-table .cu-extra td { padding-top: 0; }
+.cu-sub { display: block; font-size: 12px; }
+.cu-chip { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 99px; padding: 1px 10px; margin: 1px 4px 1px 0; cursor: pointer; }
+.cu-chip:hover, .cu-chip[aria-expanded=true] { border-color: var(--accent); color: var(--accent); }
+.cu-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cu-multi { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 16px 12px; font-size: 13.5px; }
+.cu-multi .cu-acts { margin-top: 0; }
+@media (max-width: 900px) { .lg-map { grid-template-columns: 1fr; } .cu-chip { min-height: 44px; } }
+@media (max-width: 700px) {
+  .cu-table thead { display: none; }
+  .cu-table, .cu-table tbody, .cu-table tr, .cu-table th, .cu-table td { display: block; }
+  .cu-table .cu-act { text-align: left; }
+  .cu-table .cu-acts { justify-content: flex-start; }
+}

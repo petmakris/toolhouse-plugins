@@ -53,19 +53,31 @@
   </section>
   <section class="view" id="view-logins" role="tabpanel" aria-labelledby="tab-logins" hidden>
     <div id="lg-msg" role="status" class="h-msg toast"></div>
-    <p class="lg-intro">Each start command (<code>@claude</code>, <code>@claude-acme</code> and so on) signs in to its own <b>login</b>, and each login has its own tools. A <b>profile</b> belongs to a folder and can hide some of them. This page puts the logins side by side, so you can see what each has and clean up what does not work.</p>
-    <section class="card cu" id="cu-card" hidden>
-      <div class="card-head"><h3>Suggested clean-ups</h3><span class="count" id="cu-n"></span><span class="grow"></span>
-        <span class="dim cu-say">Each one is only staged until you press Save.</span></div>
-      <div id="cu-body"></div>
-    </section>
+    <nav class="lg-map" aria-label="Sections of this tab">
+      <a href="#ac-card"><b>1. Comparison</b><span>What each login has, side by side.</span></a>
+      <a href="#lg-card"><b>2. Logins</b><span>The Claude config folders of this computer and the profile each one serves.</span></a>
+      <a href="#cu-card"><b>3. Clean-ups</b><span>Per login: what needs a sign-in, or can be hidden in its profile.</span></a>
+    </nav>
     <section class="card" id="ac-card">
-      <div class="card-head"><h3>Your logins side by side</h3><span class="count" id="n-differ"></span>
+      <div class="card-head"><h3>Comparison</h3><span class="count" id="n-differ"></span>
         <span class="grow"></span><div id="ac-only" class="seg" role="group" aria-label="Rows shown"></div>
-        <button class="act ic-btn" type="button" id="ac-refresh">Refresh</button></div>
+        <button class="act ic-btn" type="button" id="ac-refresh">Read again</button></div>
+      <p class="ac-count-say dim">One row per tool, one column per login. Press a yellow or red label to see what can be done about that entry.</p>
+      <div class="ac-groups"><div id="ac-groups" class="seg" role="group" aria-label="Kind of tool"></div></div>
       <p id="ac-count-say" class="ac-count-say dim"></p>
       <div id="ac-notes" role="status" class="ac-notes"></div>
       <div id="ac-body" class="ac-body"></div>
+    </section>
+    <section class="card" id="lg-card">
+      <div class="card-head"><h3>Logins</h3><span class="count" id="lg-n"></span></div>
+      <p class="ac-count-say dim">A login is a Claude config folder with its own account. Each start command signs in to one login; a profile belongs to a folder and can hide some of that login's tools.</p>
+      <div id="lg-body" class="lg-cards"></div>
+    </section>
+    <section class="card cu" id="cu-card" hidden>
+      <div class="card-head"><h3>Clean-ups</h3><span class="count" id="cu-n"></span><span class="grow"></span>
+        <span class="dim cu-say">Each one is only staged until you press Save.</span></div>
+      <p class="ac-count-say dim">A login lists a server nobody signed in to, so it gives no tools there. Per login: sign in to it yourself, or hide it in the login's profile.</p>
+      <div id="cu-body"></div>
     </section>
     <section class="card cu" id="cu-removed">
       <div class="card-head"><h3>Removed by Fleet</h3><span class="count" id="rm-n"></span></div>
