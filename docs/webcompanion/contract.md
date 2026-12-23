@@ -35,7 +35,7 @@ every client kind that talks to it.
   deck
   dataflow
   walkthrough
-  interactive-review
+  ask-diff
   show-diff
   atlas
   journey
@@ -43,19 +43,8 @@ every client kind that talks to it.
   icons
   ```
 
-  Note the hyphen in `interactive-review`. `webcompanion migrate` derives a
-  kind from the old per-skill directory name, and the directory that skill
-  writes is `~/.claude/interactive-review`, so a migrated session arrives
-  under the hyphenated kind — the same one a client should push. A session
-  migrated from a directory named `interactive_review` would arrive under
-  that kind instead, and the two are different partitions to the daemon; a
-  client that finds nothing under one spelling should try the other before
-  concluding a session is gone.
-
-  `show-diff` is hyphenated too, and is the one kind `migrate` will never
-  produce: it never had a per-skill server or a `~/.claude/show-diff`
-  directory to migrate from, having been written against this contract in
-  the first place.
+  `ask-diff` and `show-diff` are kinds `migrate` never produces: neither has
+  an old per-skill directory to migrate from.
 
   `journey` is glasshouse's `/journey`: one session per app (slug
   `mealy`, `billpod`, `tunatutor`), whose page is the app's journey canvas.
