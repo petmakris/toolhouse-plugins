@@ -39,7 +39,9 @@ public final class AppMapEditorPill implements EditorFactoryListener {
 
     @Override public void editorCreated(@NotNull EditorFactoryEvent event) {
         Editor editor = event.getEditor();
-        if (!(editor instanceof EditorImpl impl) || editor.getEditorKind() != EditorKind.MAIN_EDITOR) return;
+        // A diff's side that is the file on disk gets the pill too; a past revision's side has no file and none.
+        if (!(editor instanceof EditorImpl impl)) return;
+        if (editor.getEditorKind() != EditorKind.MAIN_EDITOR && editor.getEditorKind() != EditorKind.DIFF) return;
         Project project = editor.getProject();
         VirtualFile file = FileDocumentManager.getInstance().getFile(editor.getDocument());
         if (project == null || file == null || !file.isInLocalFileSystem() || file.getParent() == null) return;
@@ -74,16 +76,15 @@ public final class AppMapEditorPill implements EditorFactoryListener {
         return new Info(module, teams(map, CodeOwners.at(f.repoRoot()).owners(rel)));
     }
 
-    /** The file's teams as pills, coloured as on the map; a file no CODEOWNERS rule covers gets the grey "No owner". */
+    /** The file's teams as pills, coloured as on the map; a file no CODEOWNERS rule covers gets the neutral "No owner". */
     static List<AppMapCanvas.Tag> teams(AppMapFile map, List<String> owners) {
-        Map<String, Color> colours = AppMapCanvas.teamColours(map);
-        Color grey = AppMapCanvas.Palette.light().muted();
+        Map<String, Integer> slots = AppMapCanvas.teamSlots(map);
         List<AppMapCanvas.Tag> out = new ArrayList<>();
         for (String team : owners) {
             if (out.size() == 3) break;
-            out.add(new AppMapCanvas.Tag(map.label(team), colours.getOrDefault(team, grey)));
+            out.add(new AppMapCanvas.Tag(map.label(team), slots.getOrDefault(team, AppMapCanvas.NO_TEAM)));
         }
-        if (out.isEmpty()) out.add(new AppMapCanvas.Tag(AppMapFile.NO_OWNER, grey));
+        if (out.isEmpty()) out.add(new AppMapCanvas.Tag(AppMapFile.NO_OWNER, AppMapCanvas.NO_TEAM));
         return out;
     }
 
@@ -117,7 +118,8 @@ public final class AppMapEditorPill implements EditorFactoryListener {
             try {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                int pad = JBUI.scale(10), gap = JBUI.scale(6), h = JBUI.scale(24), tagH = JBUI.scale(17), tagPad = JBUI.scale(7);
+                AppMapCanvas.Palette p = AppMapOverlay.themePalette();
+                int pad = JBUI.scale(10), gap = JBUI.scale(6), h = JBUI.scale(24), tagH = JBUI.scale(17), tagPad = JBUI.scale(8);
                 FontMetrics fmMono = g.getFontMetrics(mono(12f)), fmTag = g.getFontMetrics(tagFont());
                 int w = pad * 2;
                 if (info.module() != null) w += fmMono.stringWidth(info.module()) + gap;
@@ -128,15 +130,15 @@ public final class AppMapEditorPill implements EditorFactoryListener {
                 RoundRectangle2D shape = new RoundRectangle2D.Double(pill.x, pill.y, pill.width, pill.height, h, h);
                 g.setColor(new Color(0, 0, 0, 60));
                 g.fill(new RoundRectangle2D.Double(pill.x, pill.y + JBUI.scale(2), pill.width, pill.height, h, h));
-                g.setColor(new Color(0xF6F8FA));
+                g.setColor(p.boxFill());
                 g.fill(shape);
-                g.setColor(new Color(0xC8D1DC));
+                g.setColor(p.line());
                 g.draw(shape);
 
                 int x = pill.x + pad, cy = pill.y + h / 2;
                 if (info.module() != null) {
                     g.setFont(mono(12f));
-                    g.setColor(new Color(0x1F2328));
+                    g.setColor(p.ink());
                     g.drawString(info.module(), x, cy + (fmMono.getAscent() - fmMono.getDescent()) / 2);
                     x += fmMono.stringWidth(info.module()) + gap;
                 }
@@ -144,11 +146,11 @@ public final class AppMapEditorPill implements EditorFactoryListener {
                 for (AppMapCanvas.Tag t : info.teams()) {
                     int tw = fmTag.stringWidth(t.text()) + 2 * tagPad;
                     RoundRectangle2D tag = new RoundRectangle2D.Double(x, cy - tagH / 2.0, tw, tagH, tagH, tagH);
-                    g.setColor(AppMapCanvas.mix(t.color(), Color.WHITE, 0.82));
+                    g.setColor(AppMapCanvas.pillFill(p, t));
                     g.fill(tag);
-                    g.setColor(AppMapCanvas.mix(t.color(), Color.WHITE, 0.35));
+                    g.setColor(AppMapCanvas.pillLine(p, t));
                     g.draw(tag);
-                    g.setColor(AppMapCanvas.mix(t.color(), Color.BLACK, 0.45));
+                    g.setColor(AppMapCanvas.pillText(p, t));
                     g.drawString(t.text(), x + tagPad, cy + (fmTag.getAscent() - fmTag.getDescent()) / 2);
                     x += tw + gap;
                 }

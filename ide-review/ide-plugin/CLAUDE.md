@@ -109,6 +109,16 @@ Always size through **`JBUI.Fonts.label(float)`**, which has no int overload:
 `ShortcutCatalogTest.thePanelNeverSizesAFontThroughDeriveFont` fails the build if
 `deriveFont(` reappears in `ShortcutsPanel`.
 
+The Walkthrough panel's bottom bar (`WalkthroughBar`: the ask field, the state line, previous, position, next,
+copy, dismiss) is built without a project, so `WalkthroughBarTest` paints it. To see it, run
+
+    WALKTHROUGH_BAR_PNG=<folder> ./gradlew test --tests '*WalkthroughBarTest'
+
+which writes `walkthrough-bar-light.png` and `-dark.png` there. The colours are the New UI's, put into `UIManager`
+by hand, and the icons are the platform's; the IDE's own look and feel does not load without an application. The
+walkthrough draws nothing over the editor but its gutter badges: the step's text, its thread and every control are
+in the panel.
+
 The same lesson as the Chromium `<pre>` note above: the defect is invisible in
 source and obvious in a screenshot. For a Swing panel there is no browser to
 measure in — deploy with `./reload`, restart, and look at it.

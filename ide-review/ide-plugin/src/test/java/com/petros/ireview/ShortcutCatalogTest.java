@@ -85,7 +85,7 @@ class ShortcutCatalogTest {
             SmartDiffActions.FORWARD_ID, SmartDiffActions.BACK_ID,
             SmartDiffActions.BASE_ID, SmartDiffActions.HEAD_ID,
             WalkthroughActions.NEXT_ID, WalkthroughActions.PREV_ID,
-            WalkthroughActions.ASK_ID, WalkthroughActions.TOGGLE_ID,
+            WalkthroughActions.ASK_ID,
             AppMapActions.SHOW_ID, ShortcutCatalog.PANEL_ID)), ids.toString());
     }
 

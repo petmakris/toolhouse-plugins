@@ -130,7 +130,7 @@ fi
 # webcompanion daemon, checked below. A server.json still on disk is debris
 # from before that move — reported for removal rather than probed, because
 # nothing will ever answer on its port again.
-for skill in annotate walkthrough interactive-review deck dataflow; do
+for skill in annotate walkthrough deck dataflow; do
   dir="$HOME/.claude/$skill"
   [ -f "$dir/server.json" ] || continue
   info "$skill — leftover server.json from before the daemon cutover"

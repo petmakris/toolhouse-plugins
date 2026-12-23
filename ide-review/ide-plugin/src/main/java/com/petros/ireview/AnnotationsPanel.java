@@ -445,7 +445,7 @@ public final class AnnotationsPanel implements com.intellij.openapi.Disposable {
             "End the review of " + session.get().prRef()
                 + "? This stops the watcher and removes the session from the IDE. "
                 + "It cannot be undone.",
-            "End Interactive Review",
+            "End Ask Diff",
             "End review", "Keep it",
             com.intellij.openapi.ui.Messages.getWarningIcon());
         if (choice != com.intellij.openapi.ui.Messages.YES) return;
@@ -455,7 +455,7 @@ public final class AnnotationsPanel implements com.intellij.openapi.Disposable {
                 refreshTitle(); // re-enable the button if it's still attached
                 com.intellij.notification.Notifications.Bus.notify(
                     new com.intellij.notification.Notification(
-                        "Interactive Review",
+                        "Claude IDE Review",
                         "Couldn't end review",
                         t.getMessage() == null ? t.toString() : t.getMessage(),
                         com.intellij.notification.NotificationType.ERROR),
@@ -618,7 +618,7 @@ public final class AnnotationsPanel implements com.intellij.openapi.Disposable {
                 list.repaint();
                 com.intellij.notification.Notifications.Bus.notify(
                     new com.intellij.notification.Notification(
-                        "Interactive Review",
+                        "Claude IDE Review",
                         "Delete failed",
                         t.getMessage() == null ? t.toString() : t.getMessage(),
                         com.intellij.notification.NotificationType.ERROR),

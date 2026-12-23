@@ -124,7 +124,7 @@ class AppMapFileTest {
         var m = sample();
         var tags = AppMapEditorPill.teams(m, java.util.List.of("@acme/orders", "@acme/core"));
         assertEquals(java.util.List.of("ORD", "CORE"), tags.stream().map(AppMapCanvas.Tag::text).toList());
-        assertEquals(AppMapCanvas.teamColours(m).get("@acme/orders"), tags.get(0).color());
+        assertEquals(AppMapCanvas.teamSlots(m).get("@acme/orders"), tags.get(0).team());
         assertEquals(java.util.List.of("No owner"),
             AppMapEditorPill.teams(m, java.util.List.of()).stream().map(AppMapCanvas.Tag::text).toList());
     }

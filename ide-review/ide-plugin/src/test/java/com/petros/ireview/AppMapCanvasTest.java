@@ -131,12 +131,11 @@ class AppMapCanvasTest {
         var p = AppMapCanvas.Palette.light();
         g.setColor(p.background());
         g.fillRect(0, 0, 1200, 600);
-        Color team = new Color(200, 30, 140);
-        AppMapCanvas.paint(g, d, AREA, 2.0, null, p,
-            java.util.Map.of("box:web", java.util.List.of(new AppMapCanvas.Tag("WEB", team))));
+        AppMapCanvas.Tag tag = new AppMapCanvas.Tag("WEB", 3);
+        AppMapCanvas.paint(g, d, AREA, 2.0, null, p, java.util.Map.of("box:web", java.util.List.of(tag)));
         g.dispose();
         // The pill starts at the line's x (398) and is centred 4.5 px above its baseline (172).
-        Color fill = AppMapCanvas.mix(team, Color.WHITE, 0.82);
+        Color fill = AppMapCanvas.pillFill(p, tag);
         assertEquals(fill.getRGB(), img.getRGB((398 + 3) * 2, (172 - 4) * 2));
         // The right end of the name line above stays clear of it.
         assertNotEquals(fill.getRGB(), img.getRGB((560 - 15) * 2, (150 - 4) * 2));
@@ -150,13 +149,12 @@ class AppMapCanvasTest {
         var p = AppMapCanvas.Palette.light();
         g.setColor(p.background());
         g.fillRect(0, 0, 1200, 600);
-        Color team = new Color(200, 30, 140);
-        AppMapCanvas.paint(g, d, AREA, 2.0, null, p,
-            java.util.Map.of("box:web", java.util.List.of(new AppMapCanvas.Tag("WEB", team))));
+        AppMapCanvas.Tag tag = new AppMapCanvas.Tag("WEB", 3);
+        AppMapCanvas.paint(g, d, AREA, 2.0, null, p, java.util.Map.of("box:web", java.util.List.of(tag)));
         g.dispose();
         // box:web is x 380..560, y 120..180; its only text line has its baseline at y 150. The pill ends 12 px
-        // inside the right edge and is centred 4.5 px above the baseline; its fill is the team colour mixed toward white.
-        Color fill = AppMapCanvas.mix(team, Color.WHITE, 0.82);
+        // inside the right edge and is centred 4.5 px above the baseline; its fill is the team colour tinted toward the box fill.
+        Color fill = AppMapCanvas.pillFill(p, tag);
         assertEquals(fill.getRGB(), img.getRGB((560 - 12 - 3) * 2, (150 - 4) * 2));
         // Outside the box, to its right, there is no pill.
         assertEquals(p.background().getRGB(), img.getRGB((560 + 6) * 2, (150 - 4) * 2));
@@ -174,12 +172,12 @@ class AppMapCanvasTest {
     }
 
     @Test
-    void aUserIsFilledAmberAndTheOpenFilesPartKeepsTheAccent() throws Exception {
+    void aUserIsFilledInTheUserColourAndTheOpenFilesPartKeepsTheAccent() throws Exception {
         BufferedImage img = paintMarks(java.util.Map.of(
             "orders", new AppMapLights.Mark(AppMapLights.Kind.HERE, 1, null),
             "web", new AppMapLights.Mark(AppMapLights.Kind.USER, 1, null)), java.util.List.of());
         assertEquals(AppMapCanvas.Palette.light().accentFill().getRGB(), img.getRGB(ORDERS_X, ORDERS_Y));
-        assertEquals(AppMapCanvas.USER_FILL.getRGB(), img.getRGB(WEB_X, WEB_Y));
+        assertEquals(AppMapCanvas.Palette.light().look().userFill().getRGB(), img.getRGB(WEB_X, WEB_Y));
     }
 
     @Test
@@ -212,5 +210,54 @@ class AppMapCanvasTest {
         BufferedImage none = paintMarks(java.util.Map.of(
             "orders", new AppMapLights.Mark(AppMapLights.Kind.HERE, 1, null)), java.util.List.of());
         assertNotEquals(accent, none.getRGB((220 - 22 - 9) * 2, (196 + 22) * 2));
+    }
+
+    @Test
+    void aTeamPillIsATagInItsTeamsColourAndNoOwnerIsNeutralInBothThemes() {
+        for (var p : java.util.List.of(AppMapCanvas.Palette.light(), AppMapCanvas.Palette.dark())) {
+            assertEquals(10, p.look().teams().size());
+            for (int slot = 0; slot < 10; slot++) {
+                var tag = new AppMapCanvas.Tag("TEAM", slot);
+                assertEquals(p.team(slot), AppMapCanvas.pillLine(p, tag));
+                assertTrue(contrast(AppMapCanvas.pillText(p, tag), AppMapCanvas.pillFill(p, tag)) >= 4.5, "label on its tint, slot " + slot);
+                assertTrue(contrast(AppMapCanvas.pillLine(p, tag), p.boxFill()) >= 3, "border on the box, slot " + slot);
+            }
+            var none = new AppMapCanvas.Tag("No owner", AppMapCanvas.NO_TEAM);
+            assertEquals(p.look().pillFill(), AppMapCanvas.pillFill(p, none));
+            assertEquals(p.look().pillLine(), AppMapCanvas.pillLine(p, none));
+            assertEquals(p.muted(), AppMapCanvas.pillText(p, none));
+        }
+    }
+
+    @Test
+    void bothThemesKeepTheirTextReadableOnTheBox() {
+        for (var p : java.util.List.of(AppMapCanvas.Palette.light(), AppMapCanvas.Palette.dark())) {
+            assertTrue(contrast(p.ink(), p.boxFill()) >= 7);
+            assertTrue(contrast(p.muted(), p.boxFill()) >= 7);
+            assertTrue(contrast(p.muted(), p.look().zoneFill()) >= 4.5);
+            assertTrue(contrast(p.accent(), p.background()) >= 3);
+            assertTrue(contrast(p.look().edge(), p.background()) >= 3);
+        }
+    }
+
+    @Test
+    void aZoneIsATintedSurfaceWithNoOutline() throws Exception {
+        // Just inside the zone's top edge, near its right end and clear of its label, the colour is the flat zone fill.
+        BufferedImage img = paint(null);
+        AppMapFile.Shape zone = AppMapFile.read(AppMapFileTest.SAMPLE).drawing("top").shapes.stream()
+            .filter(s -> "rect".equals(s.kind) && "zone".equals(s.role)).findFirst().orElseThrow();
+        int zx = (int) ((zone.x + zone.w - 14) * 2), zy = (int) ((zone.y + 1) * 2);
+        assertEquals(AppMapCanvas.Palette.light().look().zoneFill().getRGB(), img.getRGB(zx, zy));
+    }
+
+    private static double contrast(Color a, Color b) {
+        double x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    private static double luminance(Color c) {
+        double[] v = {c.getRed() / 255.0, c.getGreen() / 255.0, c.getBlue() / 255.0};
+        for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.04045 ? v[i] / 12.92 : Math.pow((v[i] + 0.055) / 1.055, 2.4);
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
     }
 }

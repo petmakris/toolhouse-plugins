@@ -24,7 +24,7 @@ def test_no_woken_skill_names_a_removed_fleet_verb_or_the_old_first_line():
 
 
 def test_each_woken_skill_gives_the_first_line_webcompanion_sends():
-    for rel, kind in (("skills/walkthrough/SKILL.md", "walkthrough"), ("skills/ask_diff/SKILL.md", "interactive-review"),
+    for rel, kind in (("skills/walkthrough/SKILL.md", "walkthrough"), ("skills/ask_diff/SKILL.md", "ask-diff"),
                       ("skills/show-diff/references/line-comments.md", "show-diff")):
         assert re.search(r"`WEBCOMPANION_EVENT skill=%s sid=<sid>\s+event_id=<id>`" % re.escape(kind), read(rel)), rel
 

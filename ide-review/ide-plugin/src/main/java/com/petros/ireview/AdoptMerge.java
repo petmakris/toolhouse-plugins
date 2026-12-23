@@ -61,7 +61,11 @@ final class AdoptMerge {
             MergeRequest request = DiffRequestFactory.getInstance().createMergeRequest(project, output,
                 List.of(ours, base, theirs), "Step " + state.current().step() + ": " + file.path(),
                 titles(state, file), result -> {
-                    if (result == MergeResult.CANCEL) return;
+                    if (result == MergeResult.CANCEL) {
+                        // The dialog put the file's text back, which took the tints away.
+                        AdoptService.get(project).fire();
+                        return;
+                    }
                     // The merge wrote the document; the command reads the file on disk.
                     Document doc = FileDocumentManager.getInstance().getDocument(output);
                     if (doc != null) FileDocumentManager.getInstance().saveDocument(doc);

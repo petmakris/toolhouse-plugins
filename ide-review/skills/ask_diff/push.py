@@ -12,13 +12,7 @@ The mapping:
     __meta__    pr_ref, title, head, base, author, url, head_oid, fetched_at
                 -- the same field set the old meta.json carried
 
-The daemon `kind` for this skill is the literal string "interactive-review",
-not "ask_diff" -- the rename that gave this skill its module path and its
-`/ask-diff` command name deliberately left the wire identifier alone, since
-changing it needs the separately-installed webcompanion daemon and the
-shipped plugin .zip released together, unlike the command name. See
-`skills/ask_diff/SKILL.md`'s header note and this phase's plan's Global
-Constraints.
+The daemon `kind` for this skill is "ask-diff".
 
 Supersede scope: `create_or_attach(..., supersede=True)` cancels every other
 live `(kind, cwd)` session, same mechanism `skills/walkthrough/push.py` uses.
@@ -58,7 +52,7 @@ import time
 from webcompanion import api as wc
 from skills.ask_diff import diff as diff_module
 
-KIND = "interactive-review"
+KIND = "ask-diff"
 DIFF_ANCHOR = "__diff__"
 META_ANCHOR = "__meta__"
 

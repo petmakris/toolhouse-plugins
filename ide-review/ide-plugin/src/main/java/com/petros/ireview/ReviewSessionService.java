@@ -101,7 +101,7 @@ public final class ReviewSessionService implements Disposable {
             ? lastSegment(parts[0]) + ":" + parts[2]
             : (ReviewAnchor.isGeneral(anchor) ? "whole PR" : anchor);
         com.intellij.notification.Notification n = new com.intellij.notification.Notification(
-            "Interactive Review",
+            "Claude IDE Review",
             "Claude answered",
             where,
             com.intellij.notification.NotificationType.INFORMATION);

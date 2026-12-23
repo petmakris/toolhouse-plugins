@@ -13,8 +13,7 @@ import java.awt.event.MouseEvent;
 
 /**
  * Status-bar progress indicator: "Walkthrough: 3/7". Click opens the
- * Walkthrough tool window — the show/hide control for the inline card lives
- * on that panel, not here.
+ * Walkthrough tool window.
  */
 public final class WalkthroughModeWidget implements StatusBarWidget, StatusBarWidget.TextPresentation {
 

@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 import static com.petros.ireview.WebCompanionHttp.str;
 
 /**
- * Talks to the shared webcompanion daemon under {@code kind=interactive-review}:
+ * Talks to the shared webcompanion daemon under {@code kind=ask-diff}:
  * follows the newest ask_diff session for the project (see {@link
  * DaemonSessionClient} for the lifecycle), caches per-anchor syntheses, and
  * posts comments. Adds the session's PR reference, read once per session from
@@ -40,7 +40,7 @@ public final class ReviewSessionClient extends DaemonSessionClient<
         default void onThreadDeleted(String anchor) {}
     }
 
-    private static final String KIND = "interactive-review";
+    private static final String KIND = "ask-diff";
 
     /** Three strikes: a review panel holds the user's whole PR conversation. */
     private static final int DISCOVERY_FAILURE_THRESHOLD = 3;

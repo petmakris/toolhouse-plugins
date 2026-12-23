@@ -356,7 +356,7 @@ fi
 echo "  files     $FILES"
 
 # ---------------------------------------------------------------------------
-# Interactive review: create a webcompanion session for this diff so VS
+# Ask on a line: create a webcompanion session for this diff so VS
 # Code's comment UI (vscode-plugin) has something to talk to. A missing or
 # unreachable webcompanion is not a reason to fail a diff that already
 # opened -- it degrades to the old read-only behavior, silently.

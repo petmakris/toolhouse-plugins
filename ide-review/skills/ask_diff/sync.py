@@ -1,4 +1,4 @@
-"""Live-sync engine for ask_diff (daemon `kind` "interactive-review"): keeps
+"""Live-sync engine for ask_diff (daemon `kind` "ask-diff"): keeps
 a PR review session's diff and comment-thread anchors from going stale after
 a local push/rebase/squash on the reviewed branch.
 
@@ -191,7 +191,7 @@ def _parse_anchor(anchor: str) -> tuple[str, str, int, int] | None:
 
 
 def find_matching_sessions(cwd: str, head: str) -> list[str]:
-    """Every live `interactive-review` session at `cwd` whose recorded head
+    """Every live `ask-diff` session at `cwd` whose recorded head
     branch (from its own `__meta__` item) equals `head`.
 
     The daemon's session rows carry no head-branch field of their own

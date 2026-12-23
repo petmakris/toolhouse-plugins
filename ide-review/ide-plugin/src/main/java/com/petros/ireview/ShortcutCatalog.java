@@ -66,7 +66,6 @@ public final class ShortcutCatalog {
         new Row(WALK, "Next step (Adopt: next change)", WalkthroughActions.NEXT_ID, "", true),
         new Row(WALK, "Previous step (Adopt: change before)", WalkthroughActions.PREV_ID, "", true),
         new Row(WALK, "Ask about this step", WalkthroughActions.ASK_ID, "", true),
-        new Row(WALK, "Show / hide inline card", WalkthroughActions.TOGGLE_ID, "", true),
         new Row(WALK, "Dismiss walkthrough", WalkthroughActions.DISMISS_ID, "", true),
         new Row(WALK, "Bigger text", WalkthroughZoom.IN_ID, "", true),
         new Row(WALK, "Smaller text", WalkthroughZoom.OUT_ID, "", true),
@@ -83,6 +82,8 @@ public final class ShortcutCatalog {
 
         new Row(GENERAL, "Prettify JSON in a text block", "com.petros.ireview.PrettifyJsonStringAction",
             "the Java text block under the caret — {{placeholders}} survive", true),
+        new Row(GENERAL, "Every shortcut, full window", ShowShortcutsAction.ID,
+            "the shared list of both IDEs, searchable", true),
         new Row(GENERAL, "Keyboard shortcuts", PANEL_ID, "", false)
     );
 

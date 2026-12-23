@@ -4,18 +4,18 @@ Moved out of SKILL.md. Read it when the push prints an error, when the diff is l
 
 This fetches the PR diff via `gh pr diff`/`gh pr view`, then does two things
 in one call: creates (or attaches to) the daemon session for `kind=
-interactive-review` at this `cwd`, and writes the diff and its metadata as
+ask-diff` at this `cwd`, and writes the diff and its metadata as
 that session's `__diff__`/`__meta__` items. When `gh pr diff` refuses (GitHub
 will not serve a diff over 300 files), the diff is built locally instead —
 `git diff <base>...<head>` against the PR's base branch (`origin/<base>` when
 this clone has it), leaving out `*.json` unless
-`INTERACTIVE_REVIEW_LOCAL_EXCLUDE` names other globs (the plugin's `ask_diff_local_exclude` setting, `*.json` unless changed in `/config`, is handed over as that variable; a value already set wins). The output is JSON:
+`ASK_DIFF_LOCAL_EXCLUDE` names other globs (the plugin's `ask_diff_local_exclude` setting, `*.json` unless changed in `/config`, is handed over as that variable; a value already set wins). The output is JSON:
 
 ```json
 {
   "sid": "...",
   "slug": "...",
-  "kind": "interactive-review",
+  "kind": "ask-diff",
   "cwd": "...",
   "title": "...",
   "url": "http://127.0.0.1:PORT/s/<sid>/",
@@ -34,7 +34,7 @@ session ready" sentence below so the user knows they are not in the IDE. Save
 
 **One active review per `(cwd, kind)` — enforced by `supersede=True` on this
 call.** Opening a new review for this repo ends any other live
-`interactive-review` session at this same `cwd` first, in the same call — no
+`ask-diff` session at this same `cwd` first, in the same call — no
 separate list-then-cancel step. This is coarser than the pre-daemon server's
 own per-Claude-session supersede: two PR reviews opened concurrently in
 *different* repos from the same Claude conversation no longer auto-cancel

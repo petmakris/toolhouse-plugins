@@ -6,15 +6,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The single source of truth for a walk: which step is active. The rail panel
- * is always live; the inline card is a complementary layer over the editor
- * whose visibility is toggled here — hiding it never disturbs the current
- * index.
+ * and the gutter badges listen to it.
  */
 public final class WalkthroughController {
 
     public interface Listener {
         default void onStepActivated(WalkthroughStep step, int index, int total) {}
-        default void onInlineVisibleChanged(boolean visible) {}
         default void onDocChanged(WalkthroughDoc doc) {}
     }
 
@@ -23,7 +20,6 @@ public final class WalkthroughController {
 
     private volatile WalkthroughDoc doc = WalkthroughDoc.EMPTY;
     private volatile int index = 0;
-    private volatile boolean inlineVisible = true;
 
     public WalkthroughController(WalkthroughNavigator navigator) {
         this.navigator = navigator;
@@ -39,8 +35,6 @@ public final class WalkthroughController {
         List<WalkthroughStep> steps = doc.steps();
         return (index >= 0 && index < steps.size()) ? Optional.of(steps.get(index)) : Optional.empty();
     }
-
-    public boolean inlineVisible() { return inlineVisible; }
 
     public void addListener(Listener l) { listeners.add(l); }
 
@@ -64,13 +58,6 @@ public final class WalkthroughController {
         index = target;
         activate();
         return true;
-    }
-
-    /** Showing/hiding the inline card keeps the current step; no re-navigation. */
-    public void setInlineVisible(boolean visible) {
-        if (visible == inlineVisible) return;
-        inlineVisible = visible;
-        for (Listener l : listeners) l.onInlineVisibleChanged(inlineVisible);
     }
 
     private void activate() {

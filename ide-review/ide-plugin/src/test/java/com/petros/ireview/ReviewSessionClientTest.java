@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ReviewSessionClientTest {
 
-    private static final String KIND = "interactive-review";
+    private static final String KIND = "ask-diff";
 
     private static void await(BooleanSupplier cond) throws Exception {
         long deadline = System.currentTimeMillis() + 5000;
@@ -51,7 +51,7 @@ class ReviewSessionClientTest {
         return "{\"pr_ref\":\"" + prRef + "\"}";
     }
 
-    /** Builds the bulk {@code /threads?kind=interactive-review} shape for one
+    /** Builds the bulk {@code /threads?kind=ask-diff} shape for one
      *  anchor with a single agent message (and, optionally, a preceding user
      *  question and/or a thread-level anchor_text). Values passed here must
      *  already be JSON-safe (no embedded quotes) — tests needing tricky

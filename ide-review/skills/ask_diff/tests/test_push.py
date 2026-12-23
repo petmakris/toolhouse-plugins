@@ -25,7 +25,7 @@ def test_push_creates_session_and_pushes_both_items():
     with patch("skills.ask_diff.push.diff_module.fetch_pr_diff",
               return_value=_fetch_ok()) as mock_fetch, \
          patch("skills.ask_diff.push.wc.create_or_attach",
-              return_value={"sid": "s1", "slug": "s1", "kind": "interactive-review",
+              return_value={"sid": "s1", "slug": "s1", "kind": "ask-diff",
                             "url": "http://127.0.0.1:3080/s/s1/", "token": "tok"}) as mock_create, \
          patch("skills.ask_diff.push.wc.put_items") as mock_put, \
          patch("skills.ask_diff.push.wc.register_assets") as mock_assets, \
@@ -34,7 +34,7 @@ def test_push_creates_session_and_pushes_both_items():
 
     mock_fetch.assert_called_once_with("42", "/repo")
     mock_create.assert_called_once_with(
-        "interactive-review", "/repo", title="Fix the frobnicator",
+        "ask-diff", "/repo", title="Fix the frobnicator",
         slug=None, supersede=True)
     mock_put.assert_called_once_with(
         "s1",
@@ -52,7 +52,7 @@ def test_push_creates_session_and_pushes_both_items():
                 "omitted_files": [],
             },
         },
-        kind="interactive-review", replace=True)
+        kind="ask-diff", replace=True)
     mock_assets.assert_not_called()
     assert res["sid"] == "s1"
     assert res["url"] == "http://127.0.0.1:3080/s/s1/"
@@ -85,7 +85,7 @@ def test_push_attaches_by_slug():
         push.push("42", "/repo", "claude-session-abc", slug="my-slug")
 
     mock_create.assert_called_once_with(
-        "interactive-review", "/repo", title="Fix the frobnicator",
+        "ask-diff", "/repo", title="Fix the frobnicator",
         slug="my-slug", supersede=True)
 
 

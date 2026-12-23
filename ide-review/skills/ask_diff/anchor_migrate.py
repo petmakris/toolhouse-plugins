@@ -11,7 +11,7 @@ Kept pure and dependency-free (no I/O — callers supply `lines`) so both
 implementations can be tested against one shared fixture
 (`tests/anchor_migration_fixtures.json`, of which
 `ide-plugin/src/test/resources/` holds an identical copy for
-`AnchorResolverTest.java`) without either drifting from the other. See docs/superpowers/specs/2026-09-01-interactive-review-live-sync-design.md.
+`AnchorResolverTest.java`) without either drifting from the other. 
 """
 from __future__ import annotations
 

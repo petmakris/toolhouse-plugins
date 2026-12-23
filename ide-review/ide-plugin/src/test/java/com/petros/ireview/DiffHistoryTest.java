@@ -128,4 +128,16 @@ class DiffHistoryTest {
         DiffHistory h = new DiffHistory(THREE, false);
         assertEquals(1, h.clamp(0));
     }
+
+    @Test
+    void aCommitSideIsLabelledByItsDateAndMessageNotItsHashAlone() {
+        var utc = java.time.ZoneId.of("UTC");
+        long dec2 = java.time.LocalDate.of(2026, 12, 2).atTime(15, 27).toEpochSecond(java.time.ZoneOffset.UTC);
+        assertEquals("2 Dec · Fix the order check · d334958e",
+            DiffHistory.title("d334958e", dec2, "Fix the order check", utc, java.time.LocalDate.of(2026, 12, 22)));
+        assertEquals("2 Dec 2026 · Fix the order check · d334958e",
+            DiffHistory.title("d334958e", dec2, "Fix the order check", utc, java.time.LocalDate.of(2027, 1, 5)));
+        String long_ = DiffHistory.title("d334958e", dec2, "x".repeat(80), utc, java.time.LocalDate.of(2026, 12, 22));
+        assertTrue(long_.contains("x".repeat(59) + "…"), long_);
+    }
 }

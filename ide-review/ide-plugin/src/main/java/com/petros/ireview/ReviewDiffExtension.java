@@ -236,7 +236,7 @@ public final class ReviewDiffExtension extends DiffExtension {
         props.setValue("ireview.gutterHintShown", true);
         com.intellij.notification.Notifications.Bus.notify(
             new com.intellij.notification.Notification(
-                "Interactive Review",
+                "Claude IDE Review",
                 "Ask Claude about any line",
                 "Hover a changed line in this diff and click the 💬 in the gutter to ask. "
                     + "Answered lines get a yellow marker; a line you've asked about shows an amber "

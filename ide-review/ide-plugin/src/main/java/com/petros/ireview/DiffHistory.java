@@ -88,6 +88,19 @@ public final class DiffHistory {
         };
     }
 
+    /**
+     * The label over one commit's side of the diff: "2 Dec · ABC-123: add the order check · d334958e".
+     * The year shows only when it is not this year; a long message is cut at 60 characters.
+     */
+    public static String title(String shortHash, long epochSeconds, String subject, java.time.ZoneId zone, java.time.LocalDate today) {
+        java.time.LocalDate day = java.time.Instant.ofEpochSecond(epochSeconds).atZone(zone).toLocalDate();
+        String date = day.format(java.time.format.DateTimeFormatter.ofPattern(
+            day.getYear() == today.getYear() ? "d MMM" : "d MMM yyyy", java.util.Locale.ENGLISH));
+        String text = subject.strip();
+        if (text.length() > 60) text = text.substring(0, 59).strip() + "…";
+        return date + " · " + text + " · " + shortHash;
+    }
+
     /** The two sides to show at {@code depth}. */
     public Step at(int depth) {
         if (isEmpty() || depth < firstDepth() || depth > levels() - 1) {

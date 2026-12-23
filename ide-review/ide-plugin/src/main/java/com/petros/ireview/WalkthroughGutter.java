@@ -56,7 +56,7 @@ public final class WalkthroughGutter implements EditorFactoryListener {
     @Override public void editorCreated(@NotNull EditorFactoryEvent event) {
         Editor editor = event.getEditor();
         Project project = editor.getProject();
-        // Diff editors are handled separately (ReviewDiffExtension paints interactive-review's
+        // Diff editors are handled separately (ReviewDiffExtension paints ask-diff's
         // ask icon there). The kind check here is just a cheap bypass to skip registering
         // the project listener from a diff editor's open event; repaint() below enforces
         // the same guard for every subsequent controller-driven repaint, so this one being

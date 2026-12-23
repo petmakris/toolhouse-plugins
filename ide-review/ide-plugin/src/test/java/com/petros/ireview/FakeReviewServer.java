@@ -194,7 +194,7 @@ public final class FakeReviewServer implements AutoCloseable {
         }
         // The daemon's real bulk items route: GET /s/<sid>/items?kind=walkthrough
         // returns {"__steps__": {"body": <stepsJson>, "version": <int>}}; for
-        // ReviewSessionClientTest (kind=interactive-review) it also carries
+        // ReviewSessionClientTest (kind=ask-diff) it also carries
         // {"__meta__": {"body": <metaJson>, "version": 1}} when metaJson is set.
         if (path.endsWith("/items")) {
             itemsCount.incrementAndGet();

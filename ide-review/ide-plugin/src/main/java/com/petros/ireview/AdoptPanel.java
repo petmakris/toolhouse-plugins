@@ -4,6 +4,7 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
 import com.intellij.ui.ColoredListCellRenderer;
 import com.intellij.ui.JBColor;
+import com.intellij.ui.OnePixelSplitter;
 import com.intellij.ui.SimpleTextAttributes;
 import com.intellij.ui.components.JBList;
 import com.intellij.ui.components.JBScrollPane;
@@ -18,7 +19,6 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -81,9 +81,10 @@ final class AdoptPanel implements Disposable {
         JPanel stepsBox = new JPanel(new BorderLayout());
         stepsBox.add(caption("Steps"), BorderLayout.NORTH);
         stepsBox.add(new JBScrollPane(stepList), BorderLayout.CENTER);
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, filesBox, stepsBox);
-        split.setResizeWeight(0.35);
-        split.setBorder(null);
+        // Swing's own split pane draws a white dotted bar on a dark theme.
+        OnePixelSplitter split = new OnePixelSplitter(true, 0.35f);
+        split.setFirstComponent(filesBox);
+        split.setSecondComponent(stepsBox);
 
         back.setToolTipText("webcompanion adopt undo: takes the last step back when its files are untouched");
         next.setToolTipText("webcompanion adopt next: brings the next step in as unstaged changes");

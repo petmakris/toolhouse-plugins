@@ -51,7 +51,9 @@ the Java tests too. Change either file only together with the Java side. A map c
 file only against its own repo's parts, found by the checkout's origin remote (`AppMapFile.repoNameFor`). The overlay has
 modes, picked by its header buttons or F, B, T, U, W: this file, the branch's changes against its base, the open tabs,
 who uses the open file's classes, and the walkthrough's steps. `AppMapLights` decides what each mode lights and has no
-IntelliJ imports; `AppMapSources` reads the files. No mode shows a number of files. `AppMapEditorPill` puts the open
+IntelliJ imports; `AppMapSources` reads the files. No mode shows a number of files. A diff tab (a commit's, the changes view's) is a
+virtual file of its own: `AppMapEditorFile` finds the file on disk behind any tab, and every mode and the pill go
+through it. `AppMapEditorPill` puts the open
 file's build module and CODEOWNERS teams in a pill at the top right of each editor on a mapped repo; a click opens the map.
 
 **Adopt mode.** The plugin follows `webcompanion adopt` (its formats are in webcompanion's `docs/adopt.md`): it reads
@@ -59,8 +61,13 @@ file's build module and CODEOWNERS teams in a pill at the top right of each edit
 URL-quoted>/` and changes the adoption only by running `webcompanion adopt -C <root> next|undo|status`. It never runs
 `git add`, never writes the index and never commits. `AdoptLocation`, `AdoptState` and `AdoptRanges` have no IntelliJ
 imports and are tested on files the real command wrote (`src/test/resources/adopt/`); regenerate those when the format
-changes. `AdoptService` watches the state folder through `LocalFileSystem.addRootToWatch` (an event, not a timer), and
+changes. `AdoptWatch` watches the state folder with Java's `WatchService` (an event, not a timer): the IDE's own file watcher
+reports a change only once the IDE window gets the focus.
 Alt+N / Alt+P (`WalkthroughActions`) go to Adopt mode only while `AdoptService.ownsKeys()`.
+
+**One key for "next".** A keymap may put the walkthrough's step on the same key as the stock next difference, search result
+and changed line. `SteppingPromoter` then says which goes first (the list in front, a diff, the walkthrough, search results,
+changes), and the IDE runs the first one that is enabled. A key without a walkthrough step on it is left as it is.
 
 **Names kept on purpose, because users' files hold them:** the git-hook
 marker `# claude-annotate: skills.ask_diff.sync` that `ask_diff` writes into a repository's `post-commit`, the IntelliJ

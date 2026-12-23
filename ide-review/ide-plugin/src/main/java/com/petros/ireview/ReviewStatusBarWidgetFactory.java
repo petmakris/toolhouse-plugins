@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 
 public final class ReviewStatusBarWidgetFactory implements StatusBarWidgetFactory {
     @Override public @NotNull String getId() { return ReviewStatusBarWidget.WIDGET_ID; }
-    @Override public @NotNull String getDisplayName() { return "Interactive Review"; }
+    @Override public @NotNull String getDisplayName() { return "Ask Diff"; }
     @Override public boolean isAvailable(@NotNull Project project) { return true; }
     @Override public @NotNull StatusBarWidget createWidget(@NotNull Project project) {
         return new ReviewStatusBarWidget(project, ReviewSessionService.get(project).client());

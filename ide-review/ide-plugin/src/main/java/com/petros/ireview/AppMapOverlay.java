@@ -20,8 +20,7 @@ import java.util.TreeSet;
 
 /**
  * The app map over the IDE window: a plain child of the window's layered pane at
- * POPUP_LAYER (not a JBPopup, so focus changes never close it, as with
- * {@link WalkthroughHud}). It dims the IDE and paints a header row, the drawing
+ * POPUP_LAYER (not a JBPopup, so focus changes never close it). It dims the IDE and paints a header row, the drawing
  * and a footer of buttons. Keys are read by {@link AppMapActions}, which calls
  * {@link #enter}, {@link #back} and {@link #close}.
  */
@@ -216,10 +215,12 @@ public final class AppMapOverlay extends JComponent {
         return detailId != null && p != null && detailId.equals(p.part()) && p.subPart() == null;
     }
 
-    private AppMapCanvas.Palette palette() {
+    private AppMapCanvas.Palette palette() { return themePalette(); }
+
+    /** The map's colours for the IDE's theme, light or dark, in the IDE's label font. The editor's pill uses it too. */
+    static AppMapCanvas.Palette themePalette() {
         String sans = UIUtil.getLabelFont().getFamily();
-        // Always light, whatever the IDE theme: the user asked for a light map (23 November 2026).
-        return AppMapCanvas.Palette.light().withSans(sans);
+        return (com.intellij.ui.JBColor.isBright() ? AppMapCanvas.Palette.light() : AppMapCanvas.Palette.dark()).withSans(sans);
     }
 
     private static String day(String stamp) { return stamp.length() >= 10 ? stamp.substring(0, 10) : stamp; }
@@ -406,19 +407,17 @@ public final class AppMapOverlay extends JComponent {
         }
     }
 
-    private Map<String, Color> teamColours() { return AppMapCanvas.teamColours(in.map()); }
 
-
-    /** The team pills of every box on a drawing; files no CODEOWNERS rule covers get a grey "No owner" pill. */
+    /** The team pills of every box on a drawing; files no CODEOWNERS rule covers get the neutral "No owner" chip. */
     private Map<String, List<AppMapCanvas.Tag>> tagsOf(AppMapFile.Drawing d) {
-        Map<String, Color> colours = teamColours();
+        Map<String, Integer> slots = AppMapCanvas.teamSlots(in.map());
         Map<String, List<AppMapCanvas.Tag>> out = new LinkedHashMap<>();
         for (AppMapFile.Shape s : d.shapes) {
             if (!"rect".equals(s.kind) || !"box".equals(s.role) || s.key == null || !s.key.startsWith("box:")) continue;
             List<AppMapCanvas.Tag> tags = new ArrayList<>();
             for (AppMapFile.Pill pill : in.map().pills(s.key.substring(4))) {
-                Color c = pill.team() == null ? palette().muted() : colours.getOrDefault(pill.team(), palette().muted());
-                tags.add(new AppMapCanvas.Tag(pill.label(), c));
+                int slot = pill.team() == null ? AppMapCanvas.NO_TEAM : slots.getOrDefault(pill.team(), AppMapCanvas.NO_TEAM);
+                tags.add(new AppMapCanvas.Tag(pill.label(), slot));
             }
             if (!tags.isEmpty()) out.put(s.key, tags);
         }
@@ -433,6 +432,7 @@ public final class AppMapOverlay extends JComponent {
             g.setColor(b.on ? p.accentFill() : p.boxFill());
             g.fill(new RoundRectangle2D.Double(r.x, r.y, r.width, r.height, 10, 10));
             g.setColor(b.on ? p.accent() : p.line());
+            g.setStroke(new BasicStroke(b.on ? 1.5f : 1f));
             g.draw(new RoundRectangle2D.Double(r.x + 0.5, r.y + 0.5, r.width - 1, r.height - 1, 10, 10));
             int ix = r.x + JBUI.scale(12);
             com.intellij.openapi.util.IconLoader.getDarkIcon(b.icon, false).paintIcon(this, g, ix, r.y + (r.height - b.icon.getIconHeight()) / 2);

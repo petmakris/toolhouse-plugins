@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
-/** What a user does to a walkthrough: step, step back, ask, toggle the inline card, dismiss it. */
+/** What a user does to a walkthrough: step, step back, ask, dismiss it. */
 public final class WalkthroughActions {
 
     private WalkthroughActions() {}
@@ -18,7 +18,6 @@ public final class WalkthroughActions {
     public static final String NEXT_ID = "com.petros.ireview.WalkthroughNext";
     public static final String PREV_ID = "com.petros.ireview.WalkthroughPrev";
     public static final String ASK_ID = "com.petros.ireview.WalkthroughAsk";
-    public static final String TOGGLE_ID = "com.petros.ireview.WalkthroughToggleMode";
     public static final String DISMISS_ID = "com.petros.ireview.WalkthroughDismiss";
 
     private abstract static class Base extends AnAction {
@@ -90,20 +89,6 @@ public final class WalkthroughActions {
         @Override public void actionPerformed(@NotNull AnActionEvent e) {
             Project p = e.getProject();
             if (p != null) WalkthroughService.get(p).dismiss();
-        }
-    }
-
-    /** Doesn't require an active tour to be usable: toggling the card is always safe. */
-    public static final class ToggleMode extends AnAction {
-        @Override public void actionPerformed(@NotNull AnActionEvent e) {
-            Project p = e.getProject();
-            if (p == null) return;
-            WalkthroughController c = WalkthroughService.get(p).controller();
-            c.setInlineVisible(!c.inlineVisible());
-        }
-
-        @Override public @NotNull ActionUpdateThread getActionUpdateThread() {
-            return ActionUpdateThread.BGT;
         }
     }
 }

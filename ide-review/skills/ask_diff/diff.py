@@ -154,7 +154,7 @@ def _local_git_diff(meta: dict, cwd: str | None = None) -> str:
     """Fallback for PRs too large for `gh pr diff` (GitHub caps at 300 files).
 
     Builds the diff locally with three-dot semantics against the PR's base,
-    excluding generated bulk files (overridable via INTERACTIVE_REVIEW_LOCAL_EXCLUDE,
+    excluding generated bulk files (overridable via ASK_DIFF_LOCAL_EXCLUDE,
     a comma-separated list of pathspec globs; default excludes *.json).
     """
     base = meta.get("baseRefName") or "master"
@@ -169,7 +169,7 @@ def _local_git_diff(meta: dict, cwd: str | None = None) -> str:
         number = str(meta.get("url") or "").rsplit("/", 1)[-1]
         raise ValueError(f"GitHub would not serve the diff and this clone does not have the PR's branch {name!r}: "
                          f"run `git fetch origin pull/{number}/head` and try again")
-    exclude_env = os.environ.get("INTERACTIVE_REVIEW_LOCAL_EXCLUDE", "*.json")
+    exclude_env = os.environ.get("ASK_DIFF_LOCAL_EXCLUDE", "*.json")
     excludes = [g.strip() for g in exclude_env.split(",") if g.strip()]
     # The user's own diff settings (diff.external, diff.noprefix) would change the format.
     args = ["git", "-c", "color.ui=false", "diff", "--no-color", "--no-ext-diff",

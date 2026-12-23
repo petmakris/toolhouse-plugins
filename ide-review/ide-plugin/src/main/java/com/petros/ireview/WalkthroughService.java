@@ -12,13 +12,12 @@ import java.util.concurrent.CompletableFuture;
  * Project-level holder of one walkthrough client + controller.
  *
  * The client discovers a session by the project's base path; when steps arrive
- * they are pushed into the controller, which activates step 1 and drives
- * whichever renderer is currently attached.
+ * they are pushed into the controller, which activates step 1; the rail panel
+ * and the gutter badges follow the controller.
  */
 @Service(Service.Level.PROJECT)
 public final class WalkthroughService implements Disposable {
 
-    private static final String INLINE_VISIBLE_KEY = "com.petros.ireview.walkthrough.inline.visible";
     /** The sid of the tour the user dismissed, so a restart does not bring it back. */
     private static final String DISMISSED_SID_KEY = "com.petros.ireview.walkthrough.dismissed.sid";
 
@@ -26,7 +25,6 @@ public final class WalkthroughService implements Disposable {
 
     private final WalkthroughSessionClient client;
     private final WalkthroughController controller;
-    private final WalkthroughInlay inline;
 
     public WalkthroughService(Project project) {
         this.project = project;
@@ -39,16 +37,6 @@ public final class WalkthroughService implements Disposable {
             cwd != null ? cwd : System.getProperty("user.home"),
             Duration.ofSeconds(5));
         this.controller = new WalkthroughController(new WalkthroughNavigator.Ide(project));
-        this.inline = new WalkthroughInlay(project, controller, client);
-        this.controller.setInlineVisible(com.intellij.ide.util.PropertiesComponent
-            .getInstance(project).getBoolean(INLINE_VISIBLE_KEY, true));
-        this.controller.addListener(new WalkthroughController.Listener() {
-            @Override public void onInlineVisibleChanged(boolean visible) {
-                com.intellij.ide.util.PropertiesComponent.getInstance(project)
-                    .setValue(INLINE_VISIBLE_KEY, visible, true);
-                applyInlineVisible(visible);
-            }
-        });
         this.client.addListener(new WalkthroughSessionClient.Listener() {
             @Override public void onStepsChanged(WalkthroughDoc doc) {
                 // setDoc activates step 1, which opens an editor. A poll that lands
@@ -65,7 +53,6 @@ public final class WalkthroughService implements Disposable {
         this.client.ignoreSid(com.intellij.ide.util.PropertiesComponent
             .getInstance(project).getValue(DISMISSED_SID_KEY));
         this.client.start();
-        applyInlineVisible(controller.inlineVisible());
     }
 
     public static WalkthroughService get(Project project) {
@@ -75,8 +62,6 @@ public final class WalkthroughService implements Disposable {
     public WalkthroughSessionClient client() { return client; }
 
     public WalkthroughController controller() { return controller; }
-
-    public WalkthroughInlay inline() { return inline; }
 
     /** Post a question on the currently active step. */
     public CompletableFuture<Void> askCurrentStep(String text) {
@@ -120,19 +105,7 @@ public final class WalkthroughService implements Disposable {
         });
     }
 
-    /** The rail panel is always live; the inline card layers on top when visible. */
-    private void applyInlineVisible(boolean visible) {
-        com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() -> {
-            if (visible) {
-                inline.attach();
-            } else {
-                inline.detach();
-            }
-        }, project.getDisposed());
-    }
-
     @Override public void dispose() {
-        inline.detach();
         client.stop();
     }
 }

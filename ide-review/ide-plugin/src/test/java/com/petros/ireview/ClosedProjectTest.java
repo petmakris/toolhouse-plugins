@@ -27,10 +27,4 @@ class ClosedProjectTest {
         int cancelled = s.indexOf("catch (c: CancellationException)");
         assertTrue(cancelled > 0 && cancelled < s.indexOf("catch (t: Throwable)"));
     }
-
-    @Test void theInlineCardIsNotAttachedToAClosedProject() throws Exception {
-        String s = source("java/com/petros/ireview/WalkthroughService.java");
-        String apply = s.substring(s.indexOf("private void applyInlineVisible"));
-        assertTrue(apply.contains("}, project.getDisposed());"));
-    }
 }

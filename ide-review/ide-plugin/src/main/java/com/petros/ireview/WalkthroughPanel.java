@@ -11,7 +11,6 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.components.JBScrollPane;
-import com.intellij.ui.components.JBTextField;
 import com.intellij.util.ui.JBFont;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
@@ -22,15 +21,14 @@ import javax.swing.text.html.StyleSheet;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * The rail renderer: the whole step list, with the active step expanded to show
- * its explanation, its Q&amp;A thread and an ask box.
- *
- * Always live — the inline editor card is a complementary layer, not a rival
- * renderer, and its visibility is toggled from this panel's footer button.
+ * its explanation and its Q&amp;A thread, over the {@link WalkthroughBar}: the
+ * ask field, the stepping buttons, copy and dismiss.
  *
  * <p>Visual hierarchy ("V2 — Airy"): a coloured numbered disc carries role
  * colour so titles stay plain text; title outranks explanation which
@@ -77,7 +75,7 @@ public final class WalkthroughPanel implements Disposable {
      * but sans-serif and bold so it still reads as a small label, not code.
      */
     private static Font roleTagFont() { return scale(JBUI.Fonts.label().lessOn(1f).asBold()); }
-    /** Header strip (question + progress counter): small and quiet. */
+    /** The header strip (the question) and the bar's position and state: small and quiet. */
     private static Font headerFont() { return scale(JBUI.Fonts.label().lessOn(1f)); }
 
     /** Multiplies an already theme-derived font by the walkthrough zoom. */
@@ -112,23 +110,15 @@ public final class WalkthroughPanel implements Disposable {
     private final BorderLayout headerLayout = new BorderLayout();
     private final JPanel header = new JPanel(headerLayout);
     private final ClampedLabel questionLabel = new ClampedLabel(2, headerFont(), UIUtil.getLabelDisabledForeground());
-    private final BorderLayout southLayout = new BorderLayout();
-    private final JPanel south = new JPanel(southLayout);
-    private final FlowLayout buttonsLayout = new FlowLayout(FlowLayout.LEFT, 0, 0);
-    private final JBLabel progressLabel = new JBLabel();
     private final JPanel steps = new StepsPanel();
-    private final JBTextField ask = new JBTextField();
-    private final JBLabel status = new JBLabel(" ");
-    private final JButton back = new JButton("◀ Back");
-    private final JButton next = new JButton("Next ▶");
-    private final JButton inlineToggle = new JButton();
-    private final JButton dismiss = new JButton("Dismiss");
+    private final WalkthroughBar bar;
+    /** The active step's title and the text under it, as the panel shows them. Empty without a tour. */
+    private java.util.function.Supplier<String> activeStepText = () -> "";
 
     private final WalkthroughController.Listener controllerListener =
         new WalkthroughController.Listener() {
             @Override public void onDocChanged(WalkthroughDoc doc) { invokeRebuild(); }
             @Override public void onStepActivated(WalkthroughStep step, int i, int total) { invokeRebuild(); }
-            @Override public void onInlineVisibleChanged(boolean visible) { invokeRebuild(); }
         };
 
     private final WalkthroughSessionClient.Listener clientListener =
@@ -163,34 +153,24 @@ public final class WalkthroughPanel implements Disposable {
         steps.setLayout(new BoxLayout(steps, BoxLayout.Y_AXIS));
         steps.setBorder(JBUI.Borders.empty(4));
 
-        progressLabel.setForeground(UIUtil.getLabelDisabledForeground());
-        progressLabel.setHorizontalAlignment(SwingConstants.RIGHT);
         header.add(questionLabel, BorderLayout.CENTER);
-        header.add(progressLabel, BorderLayout.EAST);
 
-        inlineToggle.setToolTipText("Show or hide the step card in the editor");
-        dismiss.setToolTipText("Clear this walkthrough from the panel and the editor");
-        status.setForeground(UIUtil.getLabelDisabledForeground());
+        bar = new WalkthroughBar(new WalkthroughBar.Handler() {
+            @Override public void back() { service.controller().prev(); }
+            @Override public void next() { service.controller().next(); }
+            @Override public void ask(String text) { submitAsk(text); }
+            @Override public void copy() {
+                com.intellij.openapi.ide.CopyPasteManager.getInstance()
+                    .setContents(new java.awt.datatransfer.StringSelection(activeStepText.get()));
+            }
+            @Override public void dismiss() { service.dismiss(); }
+        });
 
-        JPanel buttons = new JPanel(buttonsLayout);
-        buttons.add(back);
-        buttons.add(next);
-        buttons.add(inlineToggle);
-        buttons.add(dismiss);
-        buttons.add(status);
-        south.add(ask, BorderLayout.NORTH);
-        south.add(buttons, BorderLayout.SOUTH);
-
+        JBScrollPane scroll = new JBScrollPane(steps);
+        scroll.setBorder(JBUI.Borders.empty());
         root.add(header, BorderLayout.NORTH);
-        root.add(new JBScrollPane(steps), BorderLayout.CENTER);
-        root.add(south, BorderLayout.SOUTH);
-
-        back.addActionListener(e -> service.controller().prev());
-        next.addActionListener(e -> service.controller().next());
-        inlineToggle.addActionListener(e ->
-            service.controller().setInlineVisible(!service.controller().inlineVisible()));
-        dismiss.addActionListener(e -> service.dismiss());
-        ask.addActionListener(e -> submitAsk());
+        root.add(scroll, BorderLayout.CENTER);
+        root.add(bar, BorderLayout.SOUTH);
 
         service.controller().addListener(controllerListener);
         service.client().addListener(clientListener);
@@ -204,32 +184,21 @@ public final class WalkthroughPanel implements Disposable {
 
     private final Runnable zoomListener = this::invokeRebuild;
 
-    /** Sizes the panel's fixed chrome (header, ask box, footer) at the current zoom. */
+    /** Sizes the panel's fixed chrome (header, bottom bar) at the current zoom. */
     private void applyZoom() {
         headerLayout.setHgap(scaled(10));
         header.setBorder(JBUI.Borders.compound(
             JBUI.Borders.customLineBottom(JBColor.border()),
             JBUI.Borders.empty(scaled(8), rowH(), scaled(8), rowH())));
         questionLabel.setFont(headerFont());
-        progressLabel.setFont(headerFont());
-        ask.setFont(explanationFont());
-        back.setFont(explanationFont());
-        next.setFont(explanationFont());
-        inlineToggle.setFont(explanationFont());
-        dismiss.setFont(explanationFont());
-        status.setFont(pathFont());
-        southLayout.setHgap(scaled(4));
-        southLayout.setVgap(scaled(4));
-        south.setBorder(JBUI.Borders.empty(scaled(6)));
-        buttonsLayout.setHgap(scaled(6));
+        bar.setFonts(explanationFont(), headerFont(), headerFont());
         root.revalidate();
     }
 
     public JComponent getComponent() { return root; }
 
-    private void submitAsk() {
-        String text = ask.getText().trim();
-        if (text.isEmpty()) return;
+    private void submitAsk(String text) {
+        var ask = bar.askField();
         ask.setText("");
         askFailure = null;
         service.askCurrentStep(text).exceptionally(err -> {
@@ -251,13 +220,14 @@ public final class WalkthroughPanel implements Disposable {
         applyZoom();
         steps.removeAll();
         WalkthroughController c = service.controller();
-        inlineToggle.setText(c.inlineVisible() ? "Hide Inline Card" : "Show Inline Card");
+        activeStepText = () -> "";
 
         WalkthroughDoc doc = c.doc();
         if (doc.isEmpty()) {
             header.setVisible(false);
             steps.add(new JBLabel("No walkthrough for this project. Run /walkthrough <question>."));
             steps.add(Box.createVerticalGlue());
+            bar.setPosition(0, 0);
             showStatus(true);
             finish(false);
             return;
@@ -274,7 +244,7 @@ public final class WalkthroughPanel implements Disposable {
                 .orElse("");
         }
         questionLabel.setFullText(question);
-        progressLabel.setText((c.index() + 1) + " / " + doc.steps().size());
+        bar.setPosition(c.index(), doc.steps().size());
 
         for (int i = 0; i < doc.steps().size(); i++) {
             WalkthroughStep step = doc.steps().get(i);
@@ -293,11 +263,7 @@ public final class WalkthroughPanel implements Disposable {
     /** The footer. A failure is not left to the next rebuild, which comes with every client event. */
     private void showStatus(boolean noTour) {
         String problem = askFailure != null ? askFailure : warning;
-        status.setText(statusText(service.client().state(), problem, noTour));
-        status.setToolTipText(problem);
-        status.setForeground(problem != null
-            ? new JBColor(new Color(0xc0, 0x32, 0x21), new Color(0xf8, 0x73, 0x71))
-            : UIUtil.getLabelDisabledForeground());
+        bar.setStatus(statusText(service.client().state(), problem, noTour), problem != null);
     }
 
     /**
@@ -392,9 +358,13 @@ public final class WalkthroughPanel implements Disposable {
             body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
             body.setOpaque(false);
             body.setAlignmentX(Component.LEFT_ALIGNMENT);
-            body.add(markdown(step.markdown()));
+            List<Supplier<String>> shown = new ArrayList<>();
+            JEditorPane explanation = markdown(step.markdown());
+            shown.add(() -> plainText(explanation));
+            body.add(explanation);
             service.client().threadFor(step.anchor()).ifPresent(t -> {
                 if (!t.question().isEmpty()) {
+                    shown.add(() -> "You · " + t.question());
                     JBLabel q = new JBLabel("You · " + t.question());
                     q.setFont(explanationFont().deriveFont(Font.BOLD));
                     q.setForeground(UIUtil.getLabelForeground());
@@ -402,8 +372,11 @@ public final class WalkthroughPanel implements Disposable {
                     body.add(Box.createVerticalStrut(scaled(6)));
                     body.add(q);
                 }
-                body.add(markdown(t.synthesis()));
+                JEditorPane answer = markdown(t.synthesis());
+                shown.add(() -> plainText(answer));
+                body.add(answer);
             });
+            activeStepText = () -> stepText(step.title(), shown.stream().map(Supplier::get).toList());
             if (service.client().isPending(step.anchor())) {
                 JBLabel pending = new JBLabel("● waiting for Claude…");
                 pending.setFont(explanationFont());
@@ -476,8 +449,7 @@ public final class WalkthroughPanel implements Disposable {
 
     /**
      * Whether {@code step}'s snippet no longer matches nearby in its own open
-     * document — mirrors {@link WalkthroughInlay}'s check so the rail gives the
-     * same "code changed here" signal the inline card does.
+     * document, the same check {@link WalkthroughGutter} makes for its badge.
      */
     private boolean isStale(WalkthroughStep step) {
         VirtualFile vf = WalkthroughNavigator.resolveStepFile(project, step);
@@ -507,14 +479,15 @@ public final class WalkthroughPanel implements Disposable {
      * returns a sheet shared process-wide — mutating it directly would leak
      * this styling into every other HTML pane in the IDE.
      */
-    private JComponent markdown(String md) {
+    private JEditorPane markdown(String md) {
         // Inside a BoxLayout, an unconstrained JEditorPane reports a preferred
         // width wide enough to hold its HTML unwrapped on one line. Forcing a
         // reflow at the pane's own current width (once it has one) before
         // reporting preferred/maximum size makes the HTML actually wrap, and
         // re-wrap on every relayout — including tool-window resizes, since
         // StepsPanel above keeps that width in sync with the viewport.
-        JEditorPane pane = new JEditorPane() {
+        // CopyablePane: the selection is copied by the IDE's copy key.
+        JEditorPane pane = new CopyablePane() {
             @Override public boolean getScrollableTracksViewportWidth() { return true; }
 
             @Override public Dimension getPreferredSize() {
@@ -571,6 +544,32 @@ public final class WalkthroughPanel implements Disposable {
         return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
     }
 
+    /** The text of a rendered pane, as plain text. */
+    private static String plainText(JEditorPane pane) {
+        javax.swing.text.Document doc = pane.getDocument();
+        try {
+            return doc.getText(0, doc.getLength());
+        } catch (javax.swing.text.BadLocationException e) {
+            return "";
+        }
+    }
+
+    /**
+     * What the copy button copies: the step's title, then each block of text
+     * under it (the explanation, a question, its answer), a blank line between
+     * them. Blank blocks are left out.
+     */
+    static String stepText(String title, List<String> blocks) {
+        StringBuilder out = new StringBuilder(title == null ? "" : title.strip());
+        for (String block : blocks) {
+            String b = block == null ? "" : block.strip();
+            if (b.isEmpty()) continue;
+            if (out.length() > 0) out.append("\n\n");
+            out.append(b);
+        }
+        return out.toString();
+    }
+
     static String statusText(WalkthroughSessionClient.State s, String problem, boolean noTour) {
         // A warning outranks the state line: "reconnecting…" next to an empty
         // tour still reads as "Claude produced no steps".
@@ -580,7 +579,6 @@ public final class WalkthroughPanel implements Disposable {
             case ENDED -> "session ended — read only";
             case PAUSED -> DaemonSessionClient.NOT_LISTENING;
             case DISCONNECTED -> "reconnecting…";
-            // The header strip already shows "N / M" — no need to repeat it here.
             default -> "";
         };
     }
@@ -636,10 +634,7 @@ public final class WalkthroughPanel implements Disposable {
         // PAUSED still asks: the daemon keeps the question until Claude listens.
         boolean live = enableControls
             && service.client().state() != WalkthroughSessionClient.State.ENDED;
-        ask.setEnabled(live);
-        back.setEnabled(enableControls);
-        dismiss.setEnabled(enableControls);
-        next.setEnabled(enableControls);
+        bar.setAskEnabled(live);
         steps.revalidate();
         steps.repaint();
     }

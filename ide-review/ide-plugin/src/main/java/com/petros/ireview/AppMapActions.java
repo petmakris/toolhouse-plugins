@@ -4,10 +4,8 @@ import com.intellij.ide.IdeEventQueue;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -81,11 +79,7 @@ public final class AppMapActions {
             }
             JRootPane root = rootPaneFor(project);
             if (root == null) return;
-            VirtualFile file = e.getData(CommonDataKeys.VIRTUAL_FILE);
-            if (file == null) {
-                VirtualFile[] selected = FileEditorManager.getInstance(project).getSelectedFiles();
-                if (selected.length > 0) file = selected[0];
-            }
+            VirtualFile file = AppMapEditorFile.of(project, e);
             show(project, root, file, e.getInputEvent() instanceof KeyEvent);
         }
 

@@ -13,73 +13,124 @@ import java.util.Map;
  * Paints one drawing of a map.json with Java2D: scaled to a rectangle, with one
  * part lit. AWT and Swing only, so a test paints it into a BufferedImage.
  *
- * What is lit: the part's box (accent fill, thick border), every shape carrying
- * an edge key that has the part at either end (in the accent), and the zone
- * that holds the box. Other shapes with a key are drawn dim. Shapes with no key
- * (title, subtitle, legend) keep their look.
+ * What is lit: the part's box (accent fill, accent border, a soft glow), every
+ * shape carrying an edge key that has the part at either end (in the accent), and
+ * the zone that holds the box. Other shapes with a key are drawn dim, their team
+ * pills too. Shapes with no key (title, column labels and their rules, legend)
+ * keep their look.
+ *
+ * The look: warm neutrals and one accent. Zones are tinted surfaces with no
+ * outline, boxes are lifted cards, arrows turn their corners in a curve and end
+ * in a notched head, and a team pill is a tag tinted in its team's colour.
  */
 public final class AppMapCanvas {
 
     private AppMapCanvas() {}
 
-    /** Colours of one theme. Plain values, so the overlay builds them from the IDE theme and a test from constants. */
+    /**
+     * What a theme adds to the base colours: the zone surface, the fill of a box drawn inside another, the arrow
+     * colour, the "No owner" chip, the shadow under a box, the user mark, and one colour per team. A team pill's fill
+     * is its team colour mixed {@code pillTint} toward the box fill and its label the colour mixed {@code pillInk}
+     * toward the ink. {@code shadowAlpha} is the two fills under a box, {@code glowAlpha} the three rings around a lit one.
+     */
+    public record Look(Color zoneFill, Color nestedFill, Color edge, Color pillFill, Color pillLine, Color shadow,
+                       Color userLine, Color userFill, List<Color> teams, double pillTint, double pillInk,
+                       float[] shadowAlpha, float[] glowAlpha) {}
+
+    /** Colours of one theme. Plain values, so the overlay picks one by the IDE theme and a test uses the constants. */
     public record Palette(Color background, Color ink, Color muted, Color boxFill, Color line,
                           Color accent, Color accentFill, Map<String, Color> toneLine,
-                          Map<String, Color> toneFill, String sansFamily) {
+                          Map<String, Color> toneFill, String sansFamily, Look look) {
 
         public static Palette light() {
-            return new Palette(new Color(0xFFFFFF), new Color(0x1F2328), new Color(0x57606A),
-                new Color(0xF6F8FA), new Color(0x8C959F), new Color(0x0A58CA), new Color(0xCFE2FF),
-                Map.of("blue", new Color(0x0969DA), "red", new Color(0xCF222E),
-                    "green", new Color(0x1A7F37), "amber", new Color(0x9A6700)),
-                Map.of("blue", new Color(0xDDF4FF), "red", new Color(0xFFEBE9),
-                    "green", new Color(0xDAFBE1), "amber", new Color(0xFFF8C5)),
-                "Dialog");
+            return new Palette(new Color(0xF4F1EA), new Color(0x1B1917), new Color(0x57534E),
+                new Color(0xFFFFFF), new Color(0xB9B1A2), new Color(0xD4380D), new Color(0xFFE9DE),
+                Map.of("blue", new Color(0x2B5FA8), "red", new Color(0xB42318),
+                    "green", new Color(0x2F7D3B), "amber", new Color(0x8F5E00)),
+                Map.of("blue", new Color(0xE4ECF7), "red", new Color(0xFBE6E2),
+                    "green", new Color(0xE3F1E2), "amber", new Color(0xF8ECCD)),
+                "Dialog",
+                new Look(new Color(0xE8E3D8), new Color(0xF6F3ED), new Color(0x3F3A35), new Color(0xF4F1EA),
+                    new Color(0xCFC8BA), new Color(0x3C2D14), new Color(0x0F766E), new Color(0xD8EFEB),
+                    // One lightness for all ten (OKLCH L 0.56, C 0.15), so no team's pill is louder than another's.
+                    colours(0x2D74CA, 0xB95115, 0x0E8C41, 0x9A53AA, 0x9C6A00, 0x008B9E, 0xB94769, 0x618200, 0x6E64C8, 0xAF4A88),
+                    0.86, 0.55, new float[]{0.07f, 0.04f}, new float[]{0.20f, 0.11f, 0.05f}));
         }
 
         public static Palette dark() {
-            return new Palette(new Color(0x1E1F22), new Color(0xDFE1E5), new Color(0x9DA0A8),
-                new Color(0x2B2D30), new Color(0x6F737A), new Color(0x6EA8FE), new Color(0x1F3A6B),
-                Map.of("blue", new Color(0x58A6FF), "red", new Color(0xFF7B72),
-                    "green", new Color(0x56D364), "amber", new Color(0xE3B341)),
-                Map.of("blue", new Color(0x12294A), "red", new Color(0x4A1E1C),
-                    "green", new Color(0x14381F), "amber", new Color(0x3D3210)),
-                "Dialog");
+            return new Palette(new Color(0x191715), new Color(0xF3EFE9), new Color(0xD0C9BF),
+                new Color(0x383430), new Color(0x6E675E), new Color(0xFF7A50), new Color(0x54281A),
+                Map.of("blue", new Color(0x7FAEEB), "red", new Color(0xF0857A),
+                    "green", new Color(0x7CC98A), "amber", new Color(0xE0B252)),
+                Map.of("blue", new Color(0x1C2C44), "red", new Color(0x45201C),
+                    "green", new Color(0x1C3522), "amber", new Color(0x3D3013)),
+                "Dialog",
+                new Look(new Color(0x292521), new Color(0x46413C), new Color(0xB8B0A5), new Color(0x211F1C),
+                    new Color(0x5A544C), new Color(0x000000), new Color(0x5EC4B6), new Color(0x143B37),
+                    // The same ten hues at OKLCH L 0.76, C 0.13.
+                    colours(0x76B4FF, 0xF59569, 0x6FC884, 0xD695E4, 0xD7AA42, 0x00C8D8, 0xF58CA6, 0x9EBF5F, 0xA9A5FF, 0xEB8EC4),
+                    0.80, 0.45, new float[]{0.30f, 0.18f}, new float[]{0.26f, 0.14f, 0.07f}));
+        }
+
+        private static List<Color> colours(int... rgb) {
+            java.util.List<Color> out = new java.util.ArrayList<>();
+            for (int c : rgb) out.add(new Color(c));
+            return List.copyOf(out);
         }
 
         public Palette withSans(String family) {
-            return new Palette(background, ink, muted, boxFill, line, accent, accentFill, toneLine, toneFill, family);
+            return new Palette(background, ink, muted, boxFill, line, accent, accentFill, toneLine, toneFill, family, look);
+        }
+
+        /** The colour of a team slot in this theme, or null for no team. */
+        public Color team(int slot) {
+            return slot < 0 ? null : look.teams().get(slot % look.teams().size());
         }
     }
 
-    private static final Color[] TEAM_COLOURS = {
-        new Color(0x2F81F7), new Color(0xE8590C), new Color(0x2F9E44), new Color(0xAE3EC9),
-        new Color(0xF08C00), new Color(0x0C8599), new Color(0xD6336C), new Color(0x5C940D),
-        new Color(0x7048E8), new Color(0x862E9C)};
-
     /**
-     * One colour per team, in order of team name, across the whole map, so a team keeps its colour on every map and on
-     * the editor's pill.
+     * One slot per team, in order of team name, across the whole map, so a team keeps its colour on every map and on
+     * the editor's pill, in the light theme and the dark one. {@link Palette#team} turns a slot into a colour.
      */
-    public static Map<String, Color> teamColours(AppMapFile map) {
+    public static Map<String, Integer> teamSlots(AppMapFile map) {
         java.util.TreeSet<String> teams = new java.util.TreeSet<>();
         for (String id : map.ownedIds()) {
             for (AppMapFile.Pill pill : map.pills(id)) if (pill.team() != null) teams.add(pill.team());
         }
-        Map<String, Color> out = new java.util.LinkedHashMap<>();
+        Map<String, Integer> out = new java.util.LinkedHashMap<>();
         int i = 0;
-        for (String t : teams) out.put(t, TEAM_COLOURS[i++ % TEAM_COLOURS.length]);
+        for (String t : teams) out.put(t, i++);
         return out;
     }
 
-    /** A team pill drawn inside a box, at the right end of its last line of text. */
-    public record Tag(String text, Color color) {}
+    /** A team pill drawn inside a box: its label and its team's slot, or {@link #NO_TEAM} for the neutral "No owner" chip. */
+    public record Tag(String text, int team) {}
+
+    public static final int NO_TEAM = -1;
+
+    /** A pill's fill: the team colour tinted toward the box fill; the neutral chip fill with no team. */
+    public static Color pillFill(Palette p, Tag tag) {
+        Color c = p.team(tag.team());
+        return c == null ? p.look().pillFill() : mix(c, p.boxFill(), p.look().pillTint());
+    }
+
+    /** A pill's border: the team colour itself. */
+    public static Color pillLine(Palette p, Tag tag) {
+        Color c = p.team(tag.team());
+        return c == null ? p.look().pillLine() : c;
+    }
+
+    /** A pill's label: the team colour pulled toward the ink, so it reads on the tint. */
+    public static Color pillText(Palette p, Tag tag) {
+        Color c = p.team(tag.team());
+        return c == null ? p.muted() : mix(c, p.ink(), p.look().pillInk());
+    }
 
     /** How a drawing sits in an area: scale and the top-left of the drawing in area coordinates. */
     public record Transform(double scale, double x, double y) {}
 
-    private static final float DIM_SHAPE = 0.35f;
-    private static final float DIM_TEXT = 0.7f;
+    private static final float DIM_SHAPE = 0.40f;
+    private static final float DIM_TEXT = 0.55f;
 
     public static Transform layout(AppMapFile.Drawing d, Rectangle area, double maxScale) {
         double s = Math.min(Math.min(area.width / d.width, area.height / d.height), maxScale);
@@ -99,11 +150,9 @@ public final class AppMapCanvas {
             java.util.List.of(), p, tags);
     }
 
-    static final Color USER_LINE = new Color(0xB86E00), USER_FILL = new Color(0xFFEFD2);
-
     /**
      * Paints a drawing with any number of parts lit, each by its {@link AppMapLights.Mark}: the open file's part and a
-     * branch's parts in the accent, users in amber, tabs in the accent darker with more tabs, walkthrough steps grey with
+     * branch's parts in the accent, users in the user colour, tabs in the accent darker with more tabs, walkthrough steps grey with
      * their number. {@code trail} is the parts a walkthrough visits, joined in order by a dotted line under the boxes.
      * With no marks nothing is dimmed.
      */
@@ -132,6 +181,9 @@ public final class AppMapCanvas {
                 }
             }
             paintTrail(g, d, t, p, trail);
+            paintColumnRules(g, d, t, p);
+            java.util.Set<String> nested = nested(d);
+            java.util.Set<String> dimmed = new java.util.HashSet<>();
             Composite normal = g.getComposite();
             for (AppMapFile.Shape s : d.shapes) {
                 boolean keyed = s.key != null;
@@ -142,9 +194,10 @@ public final class AppMapCanvas {
                     || zoneHolds(s, boxes.values());
                 boolean dim = any && keyed && !lit;
                 boolean text = "text".equals(s.kind);
+                if (dim) dimmed.add(s.key);
                 g.setComposite(dim ? AlphaComposite.getInstance(AlphaComposite.SRC_OVER, text ? DIM_TEXT : DIM_SHAPE) : normal);
                 switch (s.kind == null ? "" : s.kind) {
-                    case "rect" -> paintRect(g, s, t, p, "box".equals(s.role) ? boxMark : null);
+                    case "rect" -> paintRect(g, s, t, p, "box".equals(s.role) ? boxMark : null, nested.contains(s.key), dim);
                     case "path" -> paintPath(g, s, s.points, t, p, edge);
                     case "line" -> paintPath(g, s, new double[][]{{s.x1, s.y1}, {s.x2, s.y2}}, t, p, edge);
                     case "circle" -> paintCircle(g, s, t, p, lit);
@@ -156,7 +209,12 @@ public final class AppMapCanvas {
             for (AppMapFile.Shape s : d.shapes) {
                 if (s.key == null || !"rect".equals(s.kind) || !"box".equals(s.role)) continue;
                 java.util.List<Tag> list = tags.get(s.key);
-                if (list != null && !list.isEmpty()) paintTags(g, d, s, t, p, list);
+                if (list != null && !list.isEmpty()) {
+                    // A dimmed box's pills are dimmed with it, so only the lit parts' teams stand out.
+                    g.setComposite(dimmed.contains(s.key) ? AlphaComposite.getInstance(AlphaComposite.SRC_OVER, DIM_TEXT) : normal);
+                    paintTags(g, d, s, t, p, list);
+                    g.setComposite(normal);
+                }
                 AppMapLights.Mark m = s.key.startsWith("box:") ? marks.get(s.key.substring(4)) : null;
                 if (m != null && m.number() != null) paintNumber(g, s, t, p, m);
             }
@@ -165,7 +223,7 @@ public final class AppMapCanvas {
         }
     }
 
-    /** The colour an arrow is lit in: amber when it reaches a user, the accent when it touches a lit part, else null. */
+    /** The colour an arrow is lit in: the user colour when it reaches a user, the accent when it touches a lit part, else null. */
     private static Color edgeColour(AppMapFile.Shape s, java.util.Map<String, AppMapLights.Mark> ends, Palette p) {
         if (s.key == null || !s.key.startsWith("edge:")) return null;
         String e = s.key.substring(5);
@@ -176,7 +234,7 @@ public final class AppMapCanvas {
         AppMapLights.Mark a = ends.get(e.substring(0, arrow)), b = ends.get(e.substring(arrow + 2));
         boolean aHere = a != null && a.kind() == AppMapLights.Kind.HERE, bHere = b != null && b.kind() == AppMapLights.Kind.HERE;
         // Who uses the file: the arrow between its part and a user is the one that matters.
-        if ((aHere && b != null && b.kind() == AppMapLights.Kind.USER) || (bHere && a != null && a.kind() == AppMapLights.Kind.USER)) return USER_LINE;
+        if ((aHere && b != null && b.kind() == AppMapLights.Kind.USER) || (bHere && a != null && a.kind() == AppMapLights.Kind.USER)) return p.look().userLine();
         if (lights(a) || lights(b)) return p.accent();
         return null;
     }
@@ -297,67 +355,147 @@ public final class AppMapCanvas {
         return new BasicStroke(w, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f, new float[]{u, u * 0.75f}, 0f);
     }
 
-    private static void paintRect(Graphics2D g, AppMapFile.Shape s, Transform t, Palette p, AppMapLights.Mark mark) {
+    static final double RADIUS = 0.65, BOX_LINE = 1.25, NESTED_LINE = 1.0, LIT_LINE = 2.25;
+    static final double EDGE_LINE = 1.75, LIT_EDGE_LINE = 2.5, CORNER = 8, HEAD_LEN = 11, HEAD_HALF = 4.6, HEAD_NOTCH = 2.6, LIT_HEAD = 1.15;
+    static final double[] GLOW_WIDTHS = {6, 11, 16};
+
+    private static Color alpha(Color c, float a) {
+        return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.round(a * 255));
+    }
+
+    /** The boxes drawn inside another box (the slices of a bigger part): they take their own fill and no shadow. */
+    private static java.util.Set<String> nested(AppMapFile.Drawing d) {
+        java.util.List<AppMapFile.Shape> boxes = new java.util.ArrayList<>();
+        for (AppMapFile.Shape s : d.shapes) if ("rect".equals(s.kind) && "box".equals(s.role) && s.key != null) boxes.add(s);
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (AppMapFile.Shape in : boxes) {
+            Rectangle2D inner = new Rectangle2D.Double(in.x, in.y, in.w, in.h);
+            for (AppMapFile.Shape o : boxes) {
+                if (o != in && new Rectangle2D.Double(o.x, o.y, o.w, o.h).contains(inner)) { out.add(in.key); break; }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * A rule over each column label, from the label's left to the right edge of the column's boxes (the boxes that
+     * start at or after this label and before the next one). Not in map.json: drawn from the labels and the boxes.
+     */
+    private static void paintColumnRules(Graphics2D g, AppMapFile.Drawing d, Transform t, Palette p) {
+        java.util.List<AppMapFile.Shape> cols = new java.util.ArrayList<>();
+        for (AppMapFile.Shape s : d.shapes) if ("text".equals(s.kind) && "column".equals(s.role) && !"middle".equals(s.anchor) && !"end".equals(s.anchor)) cols.add(s);
+        cols.sort((a, b) -> Double.compare(a.x, b.x));
         double sc = t.scale;
-        RoundRectangle2D r = new RoundRectangle2D.Double(t.x + s.x * sc, t.y + s.y * sc, s.w * sc, s.h * sc,
-            2 * s.r * sc, 2 * s.r * sc);
-        boolean zone = "zone".equals(s.role);
+        g.setColor(p.ink());
+        g.setStroke(new BasicStroke((float) (2 * sc), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        for (int i = 0; i < cols.size(); i++) {
+            AppMapFile.Shape c = cols.get(i);
+            double next = i + 1 < cols.size() ? cols.get(i + 1).x : Double.MAX_VALUE, right = -1;
+            for (AppMapFile.Shape s : d.shapes) {
+                if (!"rect".equals(s.kind) || !"box".equals(s.role)) continue;
+                if (s.x >= c.x - 1 && s.x < next - 1) right = Math.max(right, s.x + s.w);
+            }
+            if (right <= c.x) continue;
+            double y = t.y + (c.y - 18) * sc;
+            g.draw(new java.awt.geom.Line2D.Double(t.x + c.x * sc, y, t.x + right * sc, y));
+        }
+    }
+
+    private static void paintRect(Graphics2D g, AppMapFile.Shape s, Transform t, Palette p, AppMapLights.Mark mark,
+                                  boolean nested, boolean dim) {
+        double sc = t.scale, arc = 2 * s.r * RADIUS * sc;
+        double x = t.x + s.x * sc, y = t.y + s.y * sc, w = s.w * sc, h = s.h * sc;
+        RoundRectangle2D r = new RoundRectangle2D.Double(x, y, w, h, arc, arc);
+        if ("zone".equals(s.role)) {
+            // A zone is a tinted surface under its boxes, with no outline.
+            g.setColor(p.look().zoneFill());
+            g.fill(r);
+            return;
+        }
         if (mark != null) {
             Color fill, line;
-            boolean dashed = false;
+            boolean dashed = false, glow = false;
             switch (mark.kind()) {
-                case USER -> { fill = USER_FILL; line = USER_LINE; }
+                case USER -> { fill = p.look().userFill(); line = p.look().userLine(); }
                 case STEP -> { fill = p.boxFill(); line = p.muted(); dashed = true; }
                 case HEAT -> { fill = mix(p.accentFill(), p.accent(), 0.5 * Math.max(0, mark.heat() - AppMapLights.MIN_HEAT) / (1 - AppMapLights.MIN_HEAT));
-                               line = p.accent(); }
-                default -> { fill = p.accentFill(); line = p.accent(); }
+                               line = p.accent(); glow = true; }
+                default -> { fill = p.accentFill(); line = p.accent(); glow = true; }
+            }
+            if (glow) {
+                // Three rings in the accent, widest and faintest last; the fill then covers their inner half.
+                float[] a = p.look().glowAlpha();
+                for (int i = 0; i < GLOW_WIDTHS.length; i++) {
+                    g.setColor(alpha(p.accent(), a[i]));
+                    g.setStroke(new BasicStroke((float) (GLOW_WIDTHS[i] * sc), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.draw(r);
+                }
             }
             g.setColor(fill);
             g.fill(r);
             g.setColor(line);
-            g.setStroke(stroke(dashed ? 2.0 : 2.5, dashed, sc));
+            g.setStroke(stroke(dashed ? 2.0 : LIT_LINE, dashed, sc));
             g.draw(r);
             return;
         }
-        // A box's tone is ignored: on this map the lit part is the only colour, so a red box would read as "here".
-        if (!zone) {
-            g.setColor(p.boxFill());
-            g.fill(r);
+        if (!nested && !dim) {
+            // A soft shadow under a card: the box grown by 1 two below it, then the box itself one below.
+            float[] a = p.look().shadowAlpha();
+            g.setColor(alpha(p.look().shadow(), a[1]));
+            g.fill(new RoundRectangle2D.Double(x - sc, y + 2 * sc, w + 2 * sc, h + 2 * sc, arc + 2 * sc, arc + 2 * sc));
+            g.setColor(alpha(p.look().shadow(), a[0]));
+            g.fill(new RoundRectangle2D.Double(x, y + sc, w, h + 0.5 * sc, arc, arc));
         }
+        // A box's tone is ignored: on this map the lit part is the only colour, so a red box would read as "here".
+        g.setColor(nested ? p.look().nestedFill() : p.boxFill());
+        g.fill(r);
         g.setColor(p.line());
-        g.setStroke(stroke(zone ? 1.2 : 1.5, s.dashed, sc));
+        g.setStroke(stroke(nested ? NESTED_LINE : BOX_LINE, s.dashed, sc));
         g.draw(r);
     }
 
+    /** An arrow: its corners turned in a curve, its line ending inside a notched head. */
     private static void paintPath(Graphics2D g, AppMapFile.Shape s, double[][] pts, Transform t, Palette p, Color litColour) {
         boolean lit = litColour != null;
         if (pts == null || pts.length < 2) return;
-        double sc = t.scale;
-        Color base = "leader".equals(s.role) ? p.muted() : toneColor(p, s.tone, p.ink());
+        double sc = t.scale, k = lit ? LIT_HEAD : 1.0;
+        Color base = "leader".equals(s.role) ? p.muted() : toneColor(p, s.tone, p.look().edge());
         Color c = lit ? litColour : base;
-        Path2D.Double path = new Path2D.Double();
-        for (int i = 0; i < pts.length; i++) {
-            double x = t.x + pts[i][0] * sc, y = t.y + pts[i][1] * sc;
-            if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+        int n = pts.length;
+        double[][] q = new double[n][];
+        for (int i = 0; i < n; i++) q[i] = new double[]{t.x + pts[i][0] * sc, t.y + pts[i][1] * sc};
+        double bx = q[n - 1][0], by = q[n - 1][1];
+        double len = Math.hypot(bx - q[n - 2][0], by - q[n - 2][1]);
+        double ux = len > 0 ? (bx - q[n - 2][0]) / len : 0, uy = len > 0 ? (by - q[n - 2][1]) / len : 0;
+        boolean head = s.arrow && len > 0;
+        if (head) {
+            // The line stops just inside the head's notch, so its square end never shows past the tip.
+            double trim = Math.min(((HEAD_LEN - HEAD_NOTCH) * k - 0.5) * sc, len * 0.9);
+            q[n - 1] = new double[]{bx - ux * trim, by - uy * trim};
         }
+        Path2D.Double path = new Path2D.Double();
+        path.moveTo(q[0][0], q[0][1]);
+        for (int i = 1; i < n - 1; i++) {
+            double l1 = Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
+            double l2 = Math.hypot(q[i + 1][0] - q[i][0], q[i + 1][1] - q[i][1]);
+            double r = Math.min(CORNER * sc, Math.min(l1, l2) / 2);
+            if (!(l1 > 0) || !(l2 > 0)) { path.lineTo(q[i][0], q[i][1]); continue; }
+            path.lineTo(q[i][0] - (q[i][0] - q[i - 1][0]) / l1 * r, q[i][1] - (q[i][1] - q[i - 1][1]) / l1 * r);
+            path.quadTo(q[i][0], q[i][1], q[i][0] + (q[i + 1][0] - q[i][0]) / l2 * r, q[i][1] + (q[i + 1][1] - q[i][1]) / l2 * r);
+        }
+        path.lineTo(q[n - 1][0], q[n - 1][1]);
         g.setColor(c);
-        g.setStroke(stroke(lit ? 2.2 : 1.5, s.dashed, sc));
+        g.setStroke(stroke(lit ? LIT_EDGE_LINE : EDGE_LINE, s.dashed, sc));
         g.draw(path);
-        if (s.arrow) {
-            double[] a = pts[pts.length - 2], b = pts[pts.length - 1];
-            double ax = t.x + a[0] * sc, ay = t.y + a[1] * sc, bx = t.x + b[0] * sc, by = t.y + b[1] * sc;
-            double len = Math.hypot(bx - ax, by - ay);
-            if (len > 0) {
-                double ux = (bx - ax) / len, uy = (by - ay) / len;
-                double head = 7 * sc, half = 3.2 * sc;
-                Path2D.Double tri = new Path2D.Double();
-                tri.moveTo(bx, by);
-                tri.lineTo(bx - ux * head - uy * half, by - uy * head + ux * half);
-                tri.lineTo(bx - ux * head + uy * half, by - uy * head - ux * half);
-                tri.closePath();
-                g.setStroke(new BasicStroke(1f));
-                g.fill(tri);
-            }
+        if (head) {
+            double hl = HEAD_LEN * k * sc, half = HEAD_HALF * k * sc, notch = HEAD_NOTCH * k * sc;
+            Path2D.Double tri = new Path2D.Double();
+            tri.moveTo(bx, by);
+            tri.lineTo(bx - ux * hl - uy * half, by - uy * hl + ux * half);
+            tri.lineTo(bx - ux * (hl - notch), by - uy * (hl - notch));
+            tri.lineTo(bx - ux * hl + uy * half, by - uy * hl - ux * half);
+            tri.closePath();
+            g.fill(tri);
         }
     }
 
@@ -373,7 +511,7 @@ public final class AppMapCanvas {
         g.draw(e);
     }
 
-    static final double TAG_H = 18, TAG_PAD = 7, TAG_GAP = 5, TAG_FONT = 10.5;
+    static final double TAG_H = 18, TAG_PAD = 8, TAG_GAP = 5, TAG_FONT = 10.5;
 
     /** Team pills, right-aligned inside the box on its last line of text (or its first line when the box has one). */
     private static void paintTags(Graphics2D g, AppMapFile.Drawing d, AppMapFile.Shape box, Transform t, Palette p,
@@ -398,12 +536,12 @@ public final class AppMapCanvas {
             double w = fm.getStringBounds(tag.text(), g).getWidth() + 2 * TAG_PAD * sc;
             if (!ownRow) x -= w;
             RoundRectangle2D pill = new RoundRectangle2D.Double(x, cy - h / 2, w, h, h, h);
-            g.setColor(mix(tag.color(), Color.WHITE, 0.82));
+            g.setColor(pillFill(p, tag));
             g.fill(pill);
-            g.setColor(mix(tag.color(), Color.WHITE, 0.35));
+            g.setColor(pillLine(p, tag));
             g.setStroke(new BasicStroke((float) Math.max(1, sc)));
             g.draw(pill);
-            g.setColor(mix(tag.color(), Color.BLACK, 0.45));
+            g.setColor(pillText(p, tag));
             g.drawString(tag.text(), (float) (x + TAG_PAD * sc), (float) (cy + (fm.getAscent() - fm.getDescent()) / 2.0));
             x += ownRow ? w + TAG_GAP * sc : -TAG_GAP * sc;
         }
@@ -442,7 +580,10 @@ public final class AppMapCanvas {
         Font base = mono
             ? new Font(monoAvailable() ? "JetBrains Mono" : Font.MONOSPACED, style, 1)
             : new Font(p.sansFamily(), style, 1);
-        return base.deriveFont((float) (s.size * scale * (mono ? 0.92 : 1.0)));
+        Font f = base.deriveFont((float) (s.size * scale * (mono ? 0.92 : 1.0)));
+        // Column labels are spaced capitals; the title is set a touch tighter.
+        float tracking = mono ? 0f : "column".equals(s.role) ? 0.10f : "title".equals(s.role) ? -0.01f : 0f;
+        return tracking == 0f ? f : f.deriveFont(Map.of(java.awt.font.TextAttribute.TRACKING, tracking));
     }
 
     private static void paintText(Graphics2D g, AppMapFile.Shape s, Transform t, Palette p) {
@@ -456,13 +597,14 @@ public final class AppMapCanvas {
         double x = t.x + s.x * sc, y = t.y + s.y * sc;
         if ("middle".equals(s.anchor)) x -= width / 2;
         else if ("end".equals(s.anchor)) x -= width;
-        boolean strong = "title".equals(s.role) || "name".equals(s.role);
+        boolean strong = "title".equals(s.role) || "name".equals(s.role) || upper;
+        boolean line = "line".equals(s.role);
         Color plain = toneColor(p, s.tone, strong ? p.ink() : p.muted());
         for (AppMapFile.Run r : s.runs) {
             Font f = font(p, s, r.mono, sc);
             g.setFont(f);
-            // Code names (module names, `checkout`) are drawn in the ink colour, so small mono text stays readable.
-            g.setColor(r.mono ? p.ink() : plain);
+            // A box's module list is quiet (muted, still 7:1 on the box); a code name anywhere else is in the ink.
+            g.setColor(r.mono && !line ? p.ink() : plain);
             String str = text(r, upper);
             g.drawString(str, (float) x, (float) y);
             x += g.getFontMetrics(f).getStringBounds(str, g).getWidth();

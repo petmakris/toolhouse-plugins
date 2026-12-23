@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs post-commit/post-rewrite/post-checkout hooks in the target repo so
-# a running ask_diff (interactive-review) session resyncs the instant the
+# a running ask_diff (ask-diff) session resyncs the instant the
 # reviewed branch changes locally. Never overwrites an existing hook --
 # appends behind a marker comment so a repo's own hooks (husky, lefthook,
 # hand-written like app's pre-push) keep working, and a second run is

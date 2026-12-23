@@ -1,7 +1,7 @@
 # ask-diff — handling an event
 
 Read this when a message from webcompanion arrives whose first line names
-one of the `WEBCOMPANION_*` banners for an `interactive-review` session
+one of the `WEBCOMPANION_*` banners for an `ask-diff` session
 (`WEBCOMPANION_EVENT ...`) — every wake-up
 after the session is open lands here. A watcher, when one runs, prints the same
 banners.
@@ -51,14 +51,14 @@ banners.
    ```bash
    ide-review-run python -c "
    from webcompanion import api as wc
-   items = wc.get_items('<sid>', kind='interactive-review')
+   items = wc.get_items('<sid>', kind='ask-diff')
    print(items['__diff__']['body'])
    "
    ```
    For specific-line anchors, narrow to the relevant hunk. For `__general__`,
    scan the whole diff.
 2. **Read other open threads as background context.**
-   `webcompanion_client.get_threads(sid, kind="interactive-review")` returns
+   `webcompanion_client.get_threads(sid, kind="ask-diff")` returns
    every anchor's thread. Skim them. A question the user asked on
    `Foo.java:42` may sharpen what you say about `Bar.java:113`, and vice
    versa. These threads are READ-ONLY input — they inform your synthesis on

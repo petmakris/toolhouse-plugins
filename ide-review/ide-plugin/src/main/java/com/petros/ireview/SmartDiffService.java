@@ -113,7 +113,8 @@ public final class SmartDiffService {
             GitRepository repo = GitUtil.getRepositoryForFile(project, file);
             FilePath path = VcsUtil.getFilePath(file);
             boolean dirty = isDirty(file);
-            DiffHistory history = new DiffHistory(revisions(repo, path), dirty);
+            var commits = commits(repo, path);
+            DiffHistory history = new DiffHistory(List.copyOf(commits.keySet()), dirty);
 
             if (history.isEmpty()) {
                 info(history.levels() == 0
@@ -128,10 +129,10 @@ public final class SmartDiffService {
 
             DiffHistory.Step step = history.at(depth);
             show(file, path, DiffHistory.describe(depth),
-                 new Side(contentAt(path, step.left()), shortRef(step.left()), step.left()),
+                 new Side(contentAt(path, step.left()), commits.get(step.left()), step.left()),
                  step.right() == null
                      ? Side.workingCopy()
-                     : new Side(contentAt(path, step.right()), shortRef(step.right()), step.right()));
+                     : new Side(contentAt(path, step.right()), commits.get(step.right()), step.right()));
         });
     }
 
@@ -204,13 +205,29 @@ public final class SmartDiffService {
     // ---- git ---------------------------------------------------------------
 
     private List<String> revisions(GitRepository repo, FilePath path) throws VcsException {
+        return List.copyOf(commits(repo, path).keySet());
+    }
+
+    /**
+     * The file's commits, newest first, each with the label its side of the diff carries:
+     * date, message and short hash, because a hash alone names nothing a person remembers.
+     */
+    private java.util.LinkedHashMap<String, String> commits(GitRepository repo, FilePath path) throws VcsException {
         GitLineHandler handler = new GitLineHandler(project, repo.getRoot(), GitCommand.LOG);
-        handler.addParameters("--max-count=" + MAX_REVISIONS, "--format=%H", "--", relativePath(repo, path));
+        handler.addParameters("--max-count=" + MAX_REVISIONS, "--format=%H%x1f%at%x1f%s", "--", relativePath(repo, path));
         GitCommandResult result = Git.getInstance().runCommand(handler);
         if (!result.success()) {
             throw new VcsException(result.getErrorOutputAsJoinedString());
         }
-        return result.getOutput().stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
+        var out = new java.util.LinkedHashMap<String, String>();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (String line : result.getOutput()) {
+            String[] f = line.trim().split("\u001f", 3);
+            if (f[0].isEmpty()) continue;
+            out.put(f[0], f.length < 3 ? shortRef(f[0])
+                : DiffHistory.title(shortRef(f[0]), Long.parseLong(f[1]), f[2], java.time.ZoneId.systemDefault(), today));
+        }
+        return out;
     }
 
     /**

@@ -16,6 +16,8 @@ const fs = require('fs/promises');
 const path = require('path');
 const diff = require('./diff');
 const reviewComments = require('./reviewComments');
+const shortcuts = require('./shortcuts');
+const smartDiff = require('./smartDiff');
 
 const STATE_KEY = 'petrosMakris.markdownTheme';
 const OWN_SLOT_MARKER = 'petros-makris.petros-makris-vscode';
@@ -110,6 +112,8 @@ async function migrateMarkdownStyles() {
 }
 
 function activate(context) {
+  shortcuts.register(context);
+  smartDiff.register(context);
   context.subscriptions.push(
     vscode.commands.registerCommand(
       'petrosMakris.setMarkdownTheme',

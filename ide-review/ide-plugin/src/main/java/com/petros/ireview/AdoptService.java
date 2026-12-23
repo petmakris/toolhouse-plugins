@@ -2,6 +2,7 @@ package com.petros.ireview;
 
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
@@ -32,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Adopt mode: follows the adoption {@code webcompanion adopt} keeps for the project's branch.
  *
  * <p>The state is read from {@code state.json} and {@code current.json} in the flow's folder
- * ({@link AdoptLocation}). The plugin watches that folder through the VFS file watcher, so a
+ * ({@link AdoptLocation}). The plugin watches that folder itself ({@link AdoptWatch}), so a
  * step brought in from the terminal or from Talk shows at once. Next and Back run
  * {@code webcompanion adopt next} and {@code undo}; the plugin itself never writes the git index,
  * never commits and writes no ref.
@@ -62,7 +63,8 @@ public final class AdoptService implements Disposable {
     private volatile int unit = -1;
     private volatile boolean busy;
     private volatile String message = "";
-    private LocalFileSystem.WatchRequest watch;
+    private AdoptWatch watch;
+    private boolean disposed;
 
     public AdoptService(Project project) {
         this.project = project;
@@ -130,17 +132,34 @@ public final class AdoptService implements Disposable {
         } catch (IOException e) {
             LOG.info("adopt: cannot make " + stateRoot + ": " + e.getMessage());
         }
-        watch = LocalFileSystem.getInstance().addRootToWatch(stateRoot.toString(), true);
+        synchronized (this) {
+            if (disposed) return;
+            try {
+                watch = new AdoptWatch(stateRoot, stateRoot.resolve(AdoptLocation.key(repo.commonDir())), this::follow);
+            } catch (IOException e) {
+                LOG.warn("adopt: cannot watch " + stateRoot + ": " + e.getMessage());
+            }
+        }
         reload();
     }
 
-    /** A VFS path inside this repository's flows, or the HEAD that names the branch. */
+    /**
+     * The command wrote the flow's files: reads them again, and brings the files of the step before
+     * and of the step now into the editors, since the IDE itself does that only when it gets the focus.
+     */
+    private void follow() {
+        AdoptCli.Repo r = repo;
+        if (r == null) return;
+        Set<Path> touched = new LinkedHashSet<>(filesOf(state, r));
+        reload();
+        touched.addAll(filesOf(state, r));
+        if (!touched.isEmpty()) LocalFileSystem.getInstance().refreshNioFiles(touched, true, false, this::fire);
+    }
+
+    /** The HEAD that names the branch. */
     private boolean concerns(String path) {
         AdoptCli.Repo r = repo;
-        if (r == null || path == null) return false;
-        Path p = Path.of(path);
-        return p.startsWith(stateRoot.resolve(AdoptLocation.key(r.commonDir())))
-            || p.equals(r.gitDir().resolve("HEAD"));
+        return r != null && Path.of(path).equals(r.gitDir().resolve("HEAD"));
     }
 
     private void queueReload() {
@@ -177,7 +196,6 @@ public final class AdoptService implements Disposable {
                 LOG.info("adopt: cannot read " + dir + ": " + e.getMessage());
                 return;
             }
-            keepInVfs(dir);
         }
         boolean newStep = !Objects.equals(stepKey(raw), stepKey(currentRaw));
         flowDir = dir;
@@ -198,22 +216,8 @@ public final class AdoptService implements Disposable {
         }
     }
 
-    /**
-     * The VFS reports changes only under folders whose children it has loaded. Loading the flow's
-     * folder after every read keeps the next write to current.json an event.
-     */
-    private void keepInVfs(Path dir) {
-        LocalFileSystem lfs = LocalFileSystem.getInstance();
-        VirtualFile root = lfs.refreshAndFindFileByNioFile(stateRoot);
-        if (root == null) return;
-        VirtualFile key = lfs.refreshAndFindFileByNioFile(dir.getParent());
-        if (key != null) key.getChildren();
-        VirtualFile flow = lfs.refreshAndFindFileByNioFile(dir);
-        if (flow != null) flow.getChildren();
-        root.getChildren();
-    }
-
-    private void fire() {
+    /** Paints the step again and tells the panel. From any thread. */
+    void fire() {
         ApplicationManager.getApplication().invokeLater(() -> {
             if (project.isDisposed()) return;
             highlights.paint();
@@ -235,10 +239,11 @@ public final class AdoptService implements Disposable {
     private void runCli(boolean openMerge, String... args) {
         AdoptCli.Repo r = repo;
         if (r == null || busy) return;
+        // The command reads the files on disk: unsaved text would be merged over. A Swing button's
+        // click holds no lock, and saving asks for one.
+        WriteIntentReadAction.run(() -> FileDocumentManager.getInstance().saveAllDocuments());
         busy = true;
         fire();
-        // The command reads the files on disk: unsaved text would be merged over.
-        FileDocumentManager.getInstance().saveAllDocuments();
         Set<Path> touched = new LinkedHashSet<>(filesOf(state, r));
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try {
@@ -319,7 +324,16 @@ public final class AdoptService implements Disposable {
     }
 
     @Override public void dispose() {
-        if (watch != null) LocalFileSystem.getInstance().removeWatchedRoot(watch);
+        synchronized (this) {
+            disposed = true;
+            if (watch != null) {
+                try {
+                    watch.close();
+                } catch (IOException e) {
+                    LOG.info("adopt: cannot close the watch: " + e.getMessage());
+                }
+            }
+        }
         highlights.clear();
     }
 }

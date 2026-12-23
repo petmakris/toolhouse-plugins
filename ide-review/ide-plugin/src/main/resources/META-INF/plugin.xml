@@ -42,6 +42,7 @@
         <diff.DiffExtension implementation="com.petros.ireview.ReviewDiffExtension"/>
         <!-- The stock Mac keymap also puts Cmd+Shift+M on "Move to another changelist"; this puts the app map first. -->
         <actionPromoter implementation="com.petros.ireview.AppMapPromoter"/>
+        <actionPromoter implementation="com.petros.ireview.SteppingPromoter"/>
         <editorFactoryListener implementation="com.petros.ireview.WorkingCopyAskGutter"/>
         <editorFactoryListener implementation="com.petros.ireview.WalkthroughGutter"/>
         <editorFactoryListener implementation="com.petros.ireview.AppMapEditorPill"/>
@@ -69,6 +70,14 @@
     </extensions>
 
     <actions>
+        <action id="com.petros.ireview.ShowShortcuts"
+                class="com.petros.ireview.ShowShortcutsAction"
+                text="Show Shortcuts"
+                description="Every shortcut on the shared list, over the whole window.">
+            <add-to-group group-id="HelpMenu" anchor="first"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta shift SLASH"/>
+            <keyboard-shortcut keymap="Mac OS X"       first-keystroke="meta shift SLASH"/>
+        </action>
         <action id="com.petros.ireview.SmartDiff"
                 class="com.petros.ireview.SmartDiffActions$Forward"
                 text="Smart Diff: This File"
@@ -131,13 +140,6 @@
                 description="Ask Claude a question about the active walkthrough step.">
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="alt A"/>
             <keyboard-shortcut keymap="Mac OS X"       first-keystroke="alt A"/>
-        </action>
-        <action id="com.petros.ireview.WalkthroughToggleMode"
-                class="com.petros.ireview.WalkthroughActions$ToggleMode"
-                text="Walkthrough: Show/Hide Inline Card"
-                description="Show or hide the walkthrough's inline step card in the editor.">
-            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="alt W"/>
-            <keyboard-shortcut keymap="Mac OS X"       first-keystroke="alt W"/>
         </action>
         <action id="com.petros.ireview.WalkthroughDismiss"
                 class="com.petros.ireview.WalkthroughActions$Dismiss"

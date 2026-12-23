@@ -27,7 +27,7 @@ import java.util.Map;
  *
  * <p>{@link #describe} re-resolves the anchor line with
  * {@link WalkthroughNavigator#resolveLine} first — same as
- * {@link WalkthroughInlay} and {@link WalkthroughGutter} — so a drifted
+ * {@link WalkthroughGutter} — so a drifted
  * anchor still names the symbol the step is actually pointing at today, not
  * whatever used to be on the recorded line number.
  */

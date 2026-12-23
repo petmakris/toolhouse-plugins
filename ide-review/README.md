@@ -1,7 +1,7 @@
 # ide-review
 
 A Claude Code plugin that puts review questions where you read code: ask Claude on a line of a pull request's diff or on a
-step of a code walkthrough in IntelliJ, and on any diff in VS Code. The answer appears in the editor, under the line.
+step of a code walkthrough in IntelliJ, and on any diff in VS Code. The answer appears under the line of the diff, or under the step in the Walkthrough panel.
 
 | Skill | What it does |
 |---|---|
@@ -25,7 +25,7 @@ unstaged changes. The IntelliJ plugin follows it for the project's branch with n
   step), built from the snapshot files the command keeps. The result goes into your file. The plugin never writes the git
   index and never commits: staging is how you accept a change.
 - A step brought in from a terminal or from Talk shows at once: the plugin watches the command's state folder,
-  `${XDG_STATE_HOME:-~/.local/state}/adopt/`, through the IDE's file watcher.
+  `${XDG_STATE_HOME:-~/.local/state}/adopt/`, also while the IDE window does not have the focus.
 
 ## Requirements
 

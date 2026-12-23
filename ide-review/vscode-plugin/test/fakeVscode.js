@@ -30,6 +30,8 @@ function fakeVscode() {
     TreeItemCollapsibleState: { Expanded: 2 },
     CommentMode: { Preview: 1 },
     ConfigurationTarget: { Global: 1 },
+    ViewColumn: { Active: -1, Beside: -2 },
+    ThemeIcon: class { constructor(id) { this.id = id; } },
     FileType: { File: 1 },
     FilePermission: { Readonly: 1 },
     FileSystemError: {
@@ -44,11 +46,20 @@ function fakeVscode() {
     },
     window: {
       tabGroups: { all: [], close: async () => {} },
+      activeColorTheme: { kind: 2 },
       createTreeView: () => ({ dispose() {} }),
       registerUriHandler: (h) => { seen.uriHandler = h; return disposable(); },
       showErrorMessage: (m) => seen.errors.push(m),
       showWarningMessage: (m) => seen.warnings.push(m),
       showInformationMessage: (m) => seen.infos.push(m),
+      createWebviewPanel: (type, title, column, options) => {
+        const panel = { type, title, column, options, active: false, revealed: 0, disposed: false,
+          webview: { html: '', onDidReceiveMessage: (fn) => { panel.receive = fn; return disposable(); } },
+          reveal() { this.revealed++; }, dispose() { this.disposed = true; this.onDispose(); },
+          onDidDispose: (fn) => { panel.onDispose = fn; return disposable(); } };
+        (seen.panels = seen.panels || []).push(panel);
+        return panel;
+      },
     },
     commands: {
       registerCommand: (name, fn) => { seen.commands[name] = fn; return disposable(); },

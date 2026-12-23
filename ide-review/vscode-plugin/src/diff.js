@@ -79,6 +79,7 @@ function run(repo, args, encoding) {
         // git ran to the end and said no (an exit code), or never did: killed at the timeout,
         // past the buffer, not installed.
         broken: Boolean(err) && typeof err.code !== 'number',
+        code: err ? err.code : 0,
         stdout: stdout ?? (encoding === 'buffer' ? Buffer.alloc(0) : ''),
         stderr: String(stderr || '') || (err ? err.message : ''),
       }));
@@ -643,4 +644,4 @@ function register(context) {
   );
 }
 
-module.exports = { register, openDiff, clearFileList, SCHEME };
+module.exports = { register, openDiff, clearFileList, SCHEME, blobUri, decodeBlobUri, git: text };

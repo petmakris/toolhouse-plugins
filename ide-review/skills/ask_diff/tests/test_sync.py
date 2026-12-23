@@ -176,7 +176,7 @@ def test_resync_exact_match_migrates_nothing_but_still_refreshes_the_snapshot(tm
     assert put_args[0] == "s1"
     assert put_args[1]["__diff__"] == "NEW DIFF"
     assert put_args[1]["__meta__"]["head"] == "feature/frob"
-    assert put_kwargs == {"kind": "interactive-review", "replace": True}
+    assert put_kwargs == {"kind": "ask-diff", "replace": True}
 
 
 # ---------------------------------------------------------------------------
@@ -232,9 +232,9 @@ def test_resync_moved_match_replays_full_history_and_deletes_old_anchor(tmp_path
     # title is thread-level/last-write-wins on the daemon's side, so sending
     # it on every call is redundant, not incorrect.
     assert all(c.kwargs["title"] == "Null check" for c in calls)
-    assert all(c.kwargs["kind"] == "interactive-review" for c in calls)
+    assert all(c.kwargs["kind"] == "ask-diff" for c in calls)
 
-    mock_delete.assert_called_once_with("s1", old_anchor, kind="interactive-review")
+    mock_delete.assert_called_once_with("s1", old_anchor, kind="ask-diff")
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +272,7 @@ def test_resync_stale_match_emits_orphaned_event_and_leaves_thread_alone(tmp_pat
     payload = json.loads(args[2])
     assert payload == {"event_kind": "anchor_orphaned", "thread_title": "Null check",
                        "old_anchor_text": "foo()", "reason": "stale"}
-    assert kwargs == {"kind": "interactive-review"}
+    assert kwargs == {"kind": "ask-diff"}
 
 
 def test_resync_treats_a_deleted_file_the_same_as_stale(tmp_path):
@@ -1387,8 +1387,8 @@ def test_main_isolates_one_sessions_resync_failure_from_the_next():
 # ---------------------------------------------------------------------------
 
 def test_find_matching_sessions_matches_on_recorded_head(monkeypatch):
-    rows = [{"sid": "s1", "cwd": "/repo", "kind": "interactive-review"},
-           {"sid": "s2", "cwd": "/repo", "kind": "interactive-review"}]
+    rows = [{"sid": "s1", "cwd": "/repo", "kind": "ask-diff"},
+           {"sid": "s2", "cwd": "/repo", "kind": "ask-diff"}]
     items_by_sid = {
         "s1": _meta_items(head="feature/frob"),
         "s2": _meta_items(head="other-branch"),
@@ -1400,7 +1400,7 @@ def test_find_matching_sessions_matches_on_recorded_head(monkeypatch):
     assert matches == ["s1"]
     # Goes through the public wrapper, not the shared client's private
     # `_request` helper -- a cross-module reach into a private symbol.
-    mock_list.assert_called_once_with("/repo", "interactive-review")
+    mock_list.assert_called_once_with("/repo", "ask-diff")
 
 
 def test_find_matching_sessions_leaves_ended_sessions_alone():

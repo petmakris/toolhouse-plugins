@@ -185,7 +185,7 @@ final class GhPrDiffOpener {
 
     private static void notifyWarn(@NotNull Project project, @NotNull String title, @NotNull String body) {
         com.intellij.notification.Notifications.Bus.notify(
-            new com.intellij.notification.Notification("Interactive Review", title, body,
+            new com.intellij.notification.Notification("Claude IDE Review", title, body,
                 com.intellij.notification.NotificationType.WARNING),
             project);
     }

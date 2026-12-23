@@ -1,6 +1,6 @@
 ---
 name: ask-diff
-description: Per-line threaded Q&A on a GitHub PR diff, surfaced in IntelliJ via the IDE plugin. User clicks any diff line, asks a question, Claude is woken by a message from webcompanion (WEBCOMPANION_EVENT), appends a reply to the line's thread, and the IDE refreshes that thread. Triggered by /ask-diff <PR> (called /interactive-review before 2026-09-02). Events arrive as messages from webcompanion: WEBCOMPANION_EVENT / WEBCOMPANION_FINISHED / WEBCOMPANION_CANCELLED.
+description: Per-line threaded Q&A on a GitHub PR diff, surfaced in IntelliJ via the IDE plugin. User clicks any diff line, asks a question, Claude is woken by a message from webcompanion (WEBCOMPANION_EVENT), appends a reply to the line's thread, and the IDE refreshes that thread. Triggered by /ask-diff <PR> (called /ask-diff before 2026-09-02). Events arrive as messages from webcompanion: WEBCOMPANION_EVENT / WEBCOMPANION_FINISHED / WEBCOMPANION_CANCELLED.
 allowed-tools:
   - Bash
   - Read
@@ -13,16 +13,6 @@ allowed-tools:
 
 > Requires the companion IntelliJ plugin. Without it this skill has nowhere to
 > render — build and install it with `ide-review install intellij` first (needs JDK 25).
-
-> **The command renamed, the wire did not.** This skill answered to
-> `/interactive-review` until 2026-09-02; it was renamed because three separate
-> tools were called "review" and only one of them judges a PR. The daemon
-> `kind` identifier stays the literal string `interactive-review` everywhere
-> below — in `push.py`, `sync.py`, the daemon's wake messages
-> and the IDE plugin's `KIND` constant — never `ask-diff` or `ask_diff`,
-> because the separately-installed webcompanion daemon and the shipped
-> plugin `.zip` both key off that string. Changing it would need all three
-> released together; renaming the command needed nothing on the wire.
 
 Surface a GitHub PR diff in IntelliJ (via the IDE plugin) where the user clicks any changed line to open a threaded conversation on it. Claude answers in that thread; the IDE refreshes the thread in place. No code is modified — this is a tool for *understanding* a PR, not rewriting it.
 
@@ -125,14 +115,14 @@ Check the push's `wake` field once. When it has a `note`, do what it says: a
 daemon too old means `webcompanion install-service`, then push again.
 
 A question arrives as a message from webcompanion whose first line is
-`WEBCOMPANION_EVENT skill=interactive-review sid=<sid> event_id=<id>`.
+`WEBCOMPANION_EVENT skill=ask-diff sid=<sid> event_id=<id>`.
 Handle the event as below and ack it with `webcompanion ack`; there is nothing
 else to ack. An end the user makes in the IDE arrives the same way as
 `WEBCOMPANION_FINISHED` or `WEBCOMPANION_CANCELLED`.
 
 While this session is not running, the daemon keeps every question and the
 panel says "Claude isn't listening — your question is saved". Nothing is sent
-to it then. After a resume, run `webcompanion watch --kind interactive-review --sid <sid>` with
+to it then. After a resume, run `webcompanion watch --kind ask-diff --sid <sid>` with
 `run_in_background: true`: it prints each question still queued, oldest first.
 
 Only `webcompanion end` ends a review: a quiet session is never ended by
@@ -158,7 +148,7 @@ behind for `sync.py`'s next anchor-migration pass to carry forward:
 ```bash
 ide-review-run python -c "
 from webcompanion import api as wc
-wc.delete_thread('<sid>', '<anchor>', kind='interactive-review')
+wc.delete_thread('<sid>', '<anchor>', kind='ask-diff')
 "
 ```
 

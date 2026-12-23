@@ -47,7 +47,7 @@ class DiffAnnotationTest {
         // HEAD — and each has to pass its revision or that one diff loses blame
         // while the other two keep it, which reads as the feature being flaky.
         String s = service();
-        assertTrue(s.contains("shortRef(step.left()), step.left())"),
+        assertTrue(s.contains("commits.get(step.left()), step.left())"),
             "the walk's left side must pass its commit");
         assertTrue(s.contains("\"HEAD\", revisions.get(0))"),
             "Compare with HEAD must pass the commit it resolved HEAD to");

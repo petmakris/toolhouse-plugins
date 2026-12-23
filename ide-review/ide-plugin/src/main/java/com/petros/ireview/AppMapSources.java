@@ -123,8 +123,12 @@ final class AppMapSources implements AppMapOverlay.Sources {
     // ---- the modes ------------------------------------------------------------
 
     private AppMapOverlay.Result tabs() {
-        VirtualFile[] open = FileEditorManager.getInstance(project).getOpenFiles();
-        List<AppMapFile.Place> ps = places(List.of(open));
+        Set<VirtualFile> open = new LinkedHashSet<>();
+        for (var editor : FileEditorManager.getInstance(project).getAllEditors()) {
+            VirtualFile vf = AppMapEditorFile.of(editor);
+            if (vf != null) open.add(vf);
+        }
+        List<AppMapFile.Place> ps = places(open);
         return new AppMapOverlay.Result(ps, -1, "Open tabs", ps.isEmpty() ? "none on the map" : "darker with more tabs");
     }
 

@@ -23,7 +23,7 @@ Hard rules. A tour that breaks one of these is a defect, not a style choice.
   "somewhere in the workflow package".
 - **Link references inline.** `[evaluate](src/main/java/.../RuleRegistry.java:30)`
   for code, absolute URLs for tickets. The IDE renders these clickable.
-- **Titles ≤ 6 words**, plain-text noun phrases — they are rail rows and HUD text.
+- **Titles ≤ 6 words**, plain-text noun phrases — they are the rows of the Walkthrough panel.
 - **Cross-block re-pass.** After drafting all steps, re-read them together and fix
   what only shows up in aggregate: a step repeating its neighbour, a jump with a
   missing bridge, a title that no longer matches its body, an ordering that only

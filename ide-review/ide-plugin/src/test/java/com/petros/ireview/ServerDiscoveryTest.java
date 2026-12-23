@@ -48,7 +48,7 @@ class ServerDiscoveryTest {
     }
 
     @Test void ignoresTheRetiredPerSkillServerJson(@TempDir Path home) throws Exception {
-        write(home.resolve(".claude").resolve("interactive-review").resolve("server.json"),
+        write(home.resolve(".claude").resolve("walkthrough").resolve("server.json"),
             "{\"url\": \"http://127.0.0.1:54621\"}");
 
         assertEquals("http://127.0.0.1:3080", ServerDiscovery.resolve(home));

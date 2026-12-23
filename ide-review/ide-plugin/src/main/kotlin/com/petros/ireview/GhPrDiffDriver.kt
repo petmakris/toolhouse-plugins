@@ -116,7 +116,7 @@ internal object GhPrDiffDriver {
     private fun notifyWarn(project: Project, title: String, body: String) {
         com.intellij.notification.Notifications.Bus.notify(
             com.intellij.notification.Notification(
-                "Interactive Review", title, body,
+                "Claude IDE Review", title, body,
                 com.intellij.notification.NotificationType.WARNING),
             project)
     }
