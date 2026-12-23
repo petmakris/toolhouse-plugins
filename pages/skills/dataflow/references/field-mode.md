@@ -71,8 +71,7 @@ deliverable is one self-contained HTML file.
 
 The diagram fills the window. Moving and zooming is the `@petmakris/pan-zoom` library
 (0.2.0, vendored in `fields/engine/vendor/pan-zoom.global.js`, fetched from
-`https://cdn.jsdelivr.net/npm/@petmakris/pan-zoom@0.2.0/dist/pan-zoom.global.js`; the same bytes are at
-`https://raw.githubusercontent.com/petmakris/pan-zoom/00f03f9a7683b76a2ee79cb6beaaa4ff98976540/dist/pan-zoom.global.js`).
+`https://cdn.jsdelivr.net/npm/@petmakris/pan-zoom@0.2.0/dist/pan-zoom.global.js`).
 The default, A: two fingers move any way and ⌘ + two fingers up zoom in at the pointer; a drag on the background
 moves; a button in the top right corner chooses another way (the choice is kept per browser). `+` `−` zoom at the
 centre, `0` fits; arrows move (the page's own, not while a field has focus); `F` fits the diagram, or the
