@@ -484,12 +484,17 @@ $("attachbtn").onclick = () => { const line = $("attachbtn").dataset.line; if (l
 // [[ask: question | choice | choice]] ends an answer with a card under it. A press is the reader's next turn, so the card is
 // there only while that answer is the newest thing in the call. The same card asks which project folder Start work means.
 let askSent = null;   // the answer whose card was pressed: its turn is sent, so a second tap before the next poll sends nothing
+let askDismissed = null;   // the answer whose card the reader closed with its × button: nothing is sent, and the card stays closed
 let startAsk = null, askBusy = false, askSig = "";
 function askOf() {
   if (CFG.readonly || view.ended) return null;
   if (startAsk) return {question: startAsk.question, choices: startAsk.choices, start: true};
   const last = view.entries.filter(e => e.who === "you" || e.who === "claude").pop();
-  return last && last.who === "claude" && last.ask && last.id !== askSent ? last.ask : null;
+  return last && last.who === "claude" && last.ask && last.id !== askSent && last.id !== askDismissed ? Object.assign({from: last.id}, last.ask) : null;
+}
+function dismissAsk(ask) {
+  if (ask.start) startAsk = null; else askDismissed = ask.from;
+  paintAsk();
 }
 function paintAsk() {
   const ask = askOf(), card = $("askcard");
@@ -499,13 +504,18 @@ function paintAsk() {
   card.hidden = !ask;
   if (!ask) { card.replaceChildren(); return; }
   const q = document.createElement("p"); q.className = "sq"; q.textContent = ask.question;
+  const x = document.createElement("button"); x.type = "button"; x.className = "ib askx"; x.disabled = askBusy;
+  x.setAttribute("aria-label", t("close")); x.title = t("close");
+  x.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  x.onclick = () => dismissAsk(ask);
+  const head = document.createElement("div"); head.className = "askhead"; head.append(q, x);
   const row = document.createElement("div"); row.className = "sbtns";
   for (const label of ask.choices) {
     const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = label; b.disabled = askBusy;
     b.onclick = () => pressAsk(ask, label);
     row.append(b);
   }
-  card.replaceChildren(q, row);
+  card.replaceChildren(head, row);
 }
 // The note's account is full (board 3 of the account mock-up): a card over the field says so and offers each other account with room,
 // each as its own button. The words the person said wait as the turn. Only a press moves the note (POST /api/account); the card

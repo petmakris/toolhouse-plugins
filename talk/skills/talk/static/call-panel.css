@@ -532,6 +532,10 @@ button{-webkit-user-select:none;user-select:none}
 .attach code:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .attach .act{flex:none}
 .askcard[hidden]{display:none}
+.askcard .askhead{display:flex;align-items:flex-start;gap:8px}
+.askcard .askhead .sq{flex:1 1 auto;min-width:0}
+.askcard .askx{flex:none;margin:-4px -6px 0 0}
+@media (max-width:760px){.askcard .askx{min-width:44px;min-height:44px;margin:-12px -12px -8px 0}}
 .askcard .btn{min-height:calc(36px * var(--tv));cursor:pointer}
 .askcard .btn:hover:not(:disabled){background:var(--shade)}
 .askcard .btn:disabled{color:var(--faint);cursor:default}
