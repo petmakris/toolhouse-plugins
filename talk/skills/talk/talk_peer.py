@@ -138,12 +138,13 @@ class Peer:
         rows = data.get("personas") if isinstance(data, dict) else None
         return [p for p in rows or [] if isinstance(p, dict) and p.get("id")]
 
-    async def accounts(self) -> list[dict]:
-        """The Claude accounts the peer offers a new note, as its own page would list them (never a folder); none while it is
-        down or on older code."""
+    async def offer(self) -> dict:
+        """The Claude accounts (never a folder) and models the peer offers a new note, as its own page would list them; none
+        while it is down or on older code."""
         data = await self.get_json("/api/accounts")
-        rows = data.get("accounts") if isinstance(data, dict) else None
-        return [a for a in rows or [] if isinstance(a, dict) and a.get("name")]
+        data = data if isinstance(data, dict) else {}
+        return {"accounts": [a for a in data.get("accounts") or [] if isinstance(a, dict) and a.get("name")],
+                "models": [m for m in data.get("models") or [] if isinstance(m, str)]}
 
     async def call_rows(self) -> list[dict]:
         data = await self.get_json("/api/calls")

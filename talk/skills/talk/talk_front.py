@@ -2,7 +2,7 @@
 the long work in the background.
 
 A note with no session behind it (`self_answered`) runs Claude for its long work (talk_answerer.py: one run per turn, which may
-take many minutes). Every line the user says first reaches the front desk, a capable model (TALK_FRONT_MODEL, default Opus) with
+take many minutes). Every line the user says first reaches the front desk, the note's model (Opus for a note with none) with
 read-only tools (Read, Grep, Glob, WebSearch, WebFetch) in the note's folder, on the note's account. It decides each line:
 
     answer   it answers the line itself, from what it knows, from the call, or from a quick read. The line never reaches the run.
@@ -42,14 +42,11 @@ TOOLS = "Read,Grep,Glob,WebSearch,WebFetch"   # read-only: no Edit, Write or Bas
 FIRST_AT_S = 8.0          # a run that has not answered by then gets one line of what it did so far, when it did something
 STEPS_KEPT = 12           # the last steps the model is told
 TEXT_KEPT = 600           # characters of the text the run wrote so far that the model is told
+DESK_MODEL = "opus"       # the desk of a note that has no model of its own
 HISTORY = 30              # the last lines of the call a fresh desk reads
 FOUND_CHARS = 4000        # characters of a set-aside answer the desk reads to tell what it found
 
 ANSWER, WORK, ADD, STOP = "answer", "work", "add", "stop"
-
-
-def model() -> str:
-    return os.environ.get("TALK_FRONT_MODEL") or "claude-opus-5-5"
 
 
 def timeout_s() -> float:
@@ -311,19 +308,19 @@ class Desk:
     """One warm front desk for a call: a `claude -p` that reads its messages as stream-json and keeps the conversation. One line at
     a time. `seen` is the last entry it was told, so each message carries only what is new; a new process is told the call again."""
 
-    def __init__(self, cwd: Path, account: str | None):
-        self.cwd, self.account = Path(cwd), account
+    def __init__(self, cwd: Path, account: str | None, model: str | None = None):
+        self.cwd, self.account, self.model = Path(cwd), account, model
         self.proc: asyncio.subprocess.Process | None = None
         self.lock = asyncio.Lock()
         self.seen: int | None = None
         self.started_at = 0.0
 
-    def same(self, cwd: Path, account: str | None) -> bool:
-        return Path(cwd) == self.cwd and account == self.account
+    def same(self, cwd: Path, account: str | None, model: str | None = None) -> bool:
+        return Path(cwd) == self.cwd and account == self.account and model == self.model
 
     def argv(self, stream: bool) -> list[str]:
         base = talk_answerer.claude_command()   # the same Claude the work runs (TALK_CLAUDE_COMMAND), found off PATH too
-        cmd = ([talk_answerer.claude_bin()] if base == ["claude"] else base) + ["-p", "--model", model(), f"--tools={TOOLS}", f"--allowedTools={TOOLS}",
+        cmd = ([talk_answerer.claude_bin()] if base == ["claude"] else base) + ["-p", "--model", self.model or DESK_MODEL, f"--tools={TOOLS}", f"--allowedTools={TOOLS}",
                "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "",
                "--no-session-persistence", "--system-prompt", RULES]
         if stream:

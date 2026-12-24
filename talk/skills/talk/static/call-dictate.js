@@ -43,10 +43,11 @@ function ensureCall() {
     if (refused) throw refused;
     const account = acctChoice();   // the person's pick, or the machine's own default when it has room: only said when there is a choice
     const machine = twoMachines() ? machineChoice() : "";   // where the note runs: only said when there is a choice
+    const model = modelChoice();    // "" with no choice: the server takes its first
     const r = await fetch("/api/start", {method: "POST", headers: {"Content-Type": "application/json", "X-Talk-Page": "1"},
       body: JSON.stringify({language: CFG.language && CFG.language !== "auto" ? CFG.language : language, voice: voice || null,
                             page: PAGE_ID, stage: stageRoom(),   // this page's width: whether a stage fits (the server tells Claude)
-                            ...(pickedPersona ? {persona: pickedPersona} : {}), ...(machine ? {machine} : {}), ...(account ? {account} : {})})});
+                            ...(pickedPersona ? {persona: pickedPersona} : {}), ...(machine ? {machine} : {}), ...(account ? {account} : {}), ...(model ? {model} : {})})});
     const b = await r.json().catch(() => ({}));
     if (r.status === 503 && machine) { markAsleep(machine); startSig = ""; paintAll(); throw new Error(t("start.asleep", {name: machine})); }   // it fell asleep since the page last asked
     if (!r.ok || !b.token) throw new Error(b.error || t("http", {code: r.status}));
@@ -55,6 +56,7 @@ function ensureCall() {
     clearDraft();   // the words are this call's from here: kept for the page with no call, the next new note would open with them
     if (machine) CFG.machine = machine;
     CFG.accountName = b.account || "";
+    CFG.modelName = b.model || "";
     CFG.call = b.call; CFG.token = b.token; CFG.topic = b.topic || CFG.topic; if (b.voice) { CFG.voice = b.voice; voice = b.voice; }
     $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = tabName(CFG.topic);
     try { history.replaceState(history.state, "", b.path); } catch {}   // a reload is now this call's page; a layer's step stays its own
@@ -156,8 +158,39 @@ function acctChoice() {
   const hit = room(pickedAccount) || (!pickedAccount && room((cards.find(a => a.default) || {}).name));
   return hit ? hit.name : "";
 }
+// The Claude models the picked machine offers, when it offers more than one and Claude (not a persona) answers. With no list of
+// machines (one machine, one account) they are this server's, from the page's config.
+let pickedModel = "";       // the last pick, also kept in this computer's browser (store "model")
+function modelCards() {
+  if (CFG.token || CFG.readonly || pickedPersona) return [];
+  const m = machines.find(x => x.name === machineChoice());
+  const list = m ? m.models : CFG.models;
+  return Array.isArray(list) && list.length > 1 ? list : [];
+}
+function modelChoice() {
+  const cards = modelCards(), want = pickedModel || store.get("model", "");
+  return cards.includes(want) ? want : cards[0] || "";
+}
+const modelName = m => m ? m.charAt(0).toUpperCase() + m.slice(1) : "";
+function pickModel(name) {
+  if (!modelCards().includes(name)) return;
+  pickedModel = name; store.set("model", name);
+  startSig = ""; paintAll();
+}
+function paintStartModel() {
+  const sec = $("startmodelsec"), box = $("startmodel"), cards = modelCards();
+  sec.hidden = cards.length === 0;
+  const now = modelChoice(), held = box.contains(document.activeElement);
+  box.replaceChildren(...cards.map(m => {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.model = m; b.textContent = modelName(m);
+    b.setAttribute("aria-pressed", String(m === now));
+    b.onclick = () => pickModel(m);
+    return b;
+  }));
+  if (held) { const on = box.querySelector('[aria-pressed="true"]'); if (on) on.focus(); }
+}
 const whoChoosing = () => whoCards().length > 0 && !CFG.token && !CFG.readonly;
-const startOn = () => !CFG.token && !CFG.readonly && (whoCards().length > 0 || twoMachines() || acctCards().length > 0);
+const startOn = () => !CFG.token && !CFG.readonly && (whoCards().length > 0 || twoMachines() || acctCards().length > 0 || modelCards().length > 0);
 const WHO_FOLD_AT = 5;      // this many assistants (Claude counted) or more fold into one row
 let whoOpen = false;        // the folded row is opened in place
 let startSig = "";
@@ -345,16 +378,17 @@ function paintWho() {
   if (p && chip.textContent !== p.name) { chip.textContent = p.name; chip.title = p.name; }
   const on = startOn(), mc = $("mchip"), machine = on && twoMachines() ? machineChoice() : CFG.machine;
   const acct = view.account_name || CFG.accountName;   // the state says it too, so a switch shows at once
-  const place = machine && !on && acct ? machine + " \u00b7 " + acct : machine;   // once the note runs: "main · home"
+  const model = view.model || CFG.modelName;
+  const place = machine && !on ? [machine, acct, modelName(model)].filter(Boolean).join(" \u00b7 ") : machine;   // once the note runs: "main · home · Opus"
   if (mc && place) { if (mc.textContent !== place) { mc.textContent = place; mc.title = t("mchip.title", {name: place}); } mc.hidden = false; }
   fitChips();
   box.hidden = !on; $("app").toggleAttribute("data-start", on);
-  const sig = on ? [uiLang, pickedPersona, whoOpen, whoCards().map(c => c.id + c.name + (c.available ? "+" : "-") + c.about + c.why).join(","), JSON.stringify(machines), machineChoice(), pickedAccount, acctChoice()].join("§") : "";
+  const sig = on ? [uiLang, pickedPersona, whoOpen, whoCards().map(c => c.id + c.name + (c.available ? "+" : "-") + c.about + c.why).join(","), JSON.stringify(machines), machineChoice(), pickedAccount, acctChoice(), modelCards(), modelChoice()].join("§") : "";
   if (sig === startSig) return;
   const hadFocus = box.contains(document.activeElement);
   startSig = sig;
-  if (!on) { $("startwho").replaceChildren(); $("startwhere").replaceChildren(); $("startacct").replaceChildren(); return; }
-  paintStartWho(hadFocus); paintStartWhere(); paintStartAcct();
+  if (!on) { $("startwho").replaceChildren(); $("startwhere").replaceChildren(); $("startacct").replaceChildren(); $("startmodel").replaceChildren(); return; }
+  paintStartWho(hadFocus); paintStartWhere(); paintStartAcct(); paintStartModel();
 }
 // A persona's sources under its answer: links, opened in a tab of their own and never read aloud. Only http and https links are drawn.
 function buildSources(list) {

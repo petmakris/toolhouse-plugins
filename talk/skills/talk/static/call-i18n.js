@@ -150,6 +150,7 @@ const I18N = {
     "n.waiting": "Waiting for you", "n.thisnote": "This session", "n.here": "Here", "n.all": "All sessions", "n.none": "Nothing is waiting for you.",
     "start.title": "Start a session", "start.who": "Who answers", "start.where": "Where it runs", "start.where.aria": "Where this session runs",
     "start.acct": "Account", "start.acct.aria": "Claude account this session runs on", "start.acct.used": "{pct}% used \u00b7 resets {when}", "start.acct.full": "Full until {when}",
+    "start.model": "Model", "start.model.aria": "Claude model this session runs on",
     "start.acct.unknown": "Use not known now", "start.acct.pick": "Pick an account above to start this session.",
     "acctc.name": "This session's account is full", "acctc.full": "{name} is full until {when}.", "acctc.full.now": "{name} is full.",
     "acctc.one": "This session can go on in {other} ({pct}% used). Its conversation moves with it.", "acctc.one.nopct": "This session can go on in {other}. Its conversation moves with it.",

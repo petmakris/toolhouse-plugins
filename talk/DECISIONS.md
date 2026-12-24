@@ -28,3 +28,8 @@ A build-up on the stage (`[[show buildup: ...]]`) is stepped by the reader, neve
 Until 16 December 2026 a build-up was a stepped board like any other: an answer walked it frame by frame with its voice, each step a short folded diff swapped in at once. The user rejected that ("this is nothing different than the diff view of the GitHub") and approved an editor that shows whole files and waits on each reason until the reader continues ("I need to allow playback only when I'm ready"). On the same day the user picked the bar under the code for the steps and the controls (plan `buedit`, decision card of `buedit-1-research`). The design is the plan's `build.md`, sections 3 and 4.
 
 A step's entry is an ordinary answer made from the spec's own sentences, with no Claude turn. The next step's entry is made ahead for its voice and carries `ahead` until the reader reaches it: the conversation shows a step only from then, at the place where it was reached, and a step never takes a question as its own. A change to how the page plays, queues or follows answers is checked against a build-up in front.
+
+
+## D-004: A session has one model, picked on the Start page
+
+The Start page offers the Claude models of the `talk_models` setting as toggle buttons, and the session's front desk and work run on the one picked. The models are named by the CLI's aliases, so no version is written in Talk. The choice is the only thing that decides the front desk's model: there is no separate front desk model setting, which would let one conversation run on two models. A `/talk` session keeps its own model. Decided on 24 December 2026.

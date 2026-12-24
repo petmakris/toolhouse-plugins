@@ -72,6 +72,7 @@ import talk_accounts  # noqa: E402
 import talk_answerer  # noqa: E402
 import talk_files  # noqa: E402
 import talk_front  # noqa: E402
+import talk_models  # noqa: E402
 import talk_frontdesk  # noqa: E402
 import talk_gate  # noqa: E402
 import talk_heard  # noqa: E402
@@ -3204,6 +3205,7 @@ class Call:
         self.session_id: str | None = None  # the Claude session that answers this note, once one does
         self.account: str | None = None     # the account folder that session runs on
         self.account_name = ""              # its name (home), picked on the Start page: the header says it next to the machine
+        self.model: str | None = None       # the Claude model of this note's front desk and runs (talk_models.py); None: none was chosen
         self.account_card: dict | None = None  # the account is full and a turn is held: what the page offers (talk_accounts.card); nothing moves until the person presses a button
         self.self_answered = False  # no session owns this note: Talk runs Claude for each turn (talk_answerer.py)
         self.taken_over = False     # a session owned this call and went: Talk answers it as a note it owns, until a doorbell comes back (Server.take_over)
@@ -3261,7 +3263,7 @@ class Call:
                 "stage_seen": {"last": self.stage_last, "told": self.stage_told, "answerer_told": self.answerer_told},
                 "note": {"dir": str(self.note_dir) if self.note_dir else None, "kind": self.kind, "field": self.field,
                          "prompt": self.prompt, "session": self.session_id, "account": self.account,
-                         "account_name": self.account_name, "account_card": self.account_card,
+                         "account_name": self.account_name, "account_card": self.account_card, "model": self.model,
                          "self_answered": self.self_answered, "taken_over": self.taken_over, "refining": self.refining,
                          "answerer_upto": self.answerer_upto,
                          "work_dir": str(self.work_dir) if self.work_dir else None,
@@ -3312,6 +3314,7 @@ class Call:
         call.field, call.prompt = str(note.get("field") or ""), note.get("prompt")
         call.session_id, call.account = note.get("session"), note.get("account")
         call.account_name = str(note.get("account_name") or "")
+        call.model = str(note["model"]) if note.get("model") else None
         call.account_card = note["account_card"] if isinstance(note.get("account_card"), dict) else None
         call.self_answered, call.refining = bool(note.get("self_answered")), bool(note.get("refining"))
         call.taken_over = bool(note.get("taken_over")) and call.self_answered
@@ -3509,13 +3512,13 @@ class Call:
         return Path(base) / "run" if base else None
 
     def front_desk_now(self) -> talk_front.Desk:
-        """The call's warm front desk, in the note's folder and on its account; a new one when either changed."""
+        """The call's warm front desk, in the note's folder, on its account and its model; a new one when any of them changed."""
         cwd = Path(self.work_dir or self.args.code or talk_answerer.home_dir(DATA_DIR))
         account = self.account or os.environ.get("CLAUDE_CONFIG_DIR") or None
-        if self.desk is None or not self.desk.same(cwd, account):
+        if self.desk is None or not self.desk.same(cwd, account, self.model):
             if self.desk is not None:
                 self.desk.close()
-            self.desk = talk_front.Desk(cwd, account)
+            self.desk = talk_front.Desk(cwd, account, self.model)
         return self.desk
 
     def working_entry(self) -> int | None:
@@ -5013,7 +5016,7 @@ class Call:
                 "state": "ended" if self.ended else "open", "ended": self.ended or None,
                 "ended_at": self.ended_at or None, "session": self.session_id,
                 "folder": str(self.work_dir or self.args.code) if (self.work_dir or self.args.code) else None,
-                "account": self.account, "account_name": self.account_name or None,
+                "account": self.account, "account_name": self.account_name or None, "model": self.model,
                 "persona": self.persona_view(),
                 "out": str(self.out_dir), "has_prompt": bool(self.prompt)}
 
@@ -5129,7 +5132,7 @@ class Call:
                 "field": self.field, "stage_url": self.stage_url, "session": self.session_id,
                 "attach": attach_line(self.session_id, str(self.work_dir or self.args.code or "") or None),
                 "self_answered": self.self_answered, "taken_over": self.taken_over, "not_picked": self.not_picked, "persona": self.persona_view(),
-                "account_name": self.account_name, "account_card": self.account_card,
+                "account_name": self.account_name, "account_card": self.account_card, "model": self.model,
                 "heard_rev": self.heard.rev, "narration": self.narration_view(), **self.handsfree_view()}
 
     def handsfree_view(self) -> dict:
@@ -5349,7 +5352,7 @@ class Server:
         def plan_for(session, text):
             if meeting:
                 text = talk_answerer.meeting_message(text, meeting)
-            return talk_answerer.plan(call.id, session, words, cwd, refine=refine, message=text, account=account,
+            return talk_answerer.plan(call.id, session, words, cwd, refine=refine, message=text, account=account, model=call.model,
                                       voice_only=stage == STAGE_NONE, stage_back=stage_changed and stage == STAGE_AVAILABLE,
                                       meeting=bool(meeting), extra_dirs=pictures)
 
@@ -5835,11 +5838,11 @@ def build_app(server: Server):
             return forbidden()
         own = [p.public() for p in await talk_personas.cards()]
         rows = [{"name": machine_name(), "here": True, "up": True, "personas": own,
-                 "accounts": talk_accounts.public(await talk_accounts.read())}]
+                 "accounts": talk_accounts.public(await talk_accounts.read()), "models": talk_models.offered()}]
         if peer is not None:
             up = await peer.up()
             rows.append({"name": peer.name, "here": False, "up": up, "personas": await peer.personas() if up else [],
-                         "accounts": await peer.accounts() if up else []})
+                         **(await peer.offer() if up else {"accounts": [], "models": []})})
         return web.json_response({"machines": rows})
 
     async def account_switch(request):
@@ -5867,11 +5870,11 @@ def build_app(server: Server):
         return web.json_response({"account": chosen["name"]})
 
     async def accounts_list(request):
-        """The Claude accounts this server offers a new note, with their use of the week: what a gateway asks for to list
-        them on its own start page. Empty with one account."""
+        """The Claude accounts this server offers a new note, with their use of the week, and the models it offers: what a
+        gateway asks for to list them on its own start page. No accounts with one account."""
         if not may_open(request):
             return forbidden()
-        return web.json_response({"accounts": talk_accounts.public(await talk_accounts.read())})
+        return web.json_response({"accounts": talk_accounts.public(await talk_accounts.read()), "models": talk_models.offered()})
 
     async def personas_list(request):
         """The personas this server offers a new note: what a gateway asks for to list them on its own start page."""
@@ -5910,7 +5913,7 @@ def build_app(server: Server):
         return {"topic": "", "token": "", "call": "", "stageUrl": None, "language": "auto",
                 "languages": list(speech.LANGUAGES), "engine": speech.name(wait=False), "voice": speech.default_voice(wait=False),
                 "voices": speech.voices(wait=False), "machine": machine_name(),
-                "account": talk_account.view(), **own}
+                "account": talk_account.view(), "models": talk_models.offered(), **own}
 
     def page_html(config: dict, stage_url: str | None = None, app: str = "") -> str:
         """`app` is the persona the address is for: the page is then that persona's app, by its name and icon."""
@@ -6078,7 +6081,13 @@ def build_app(server: Server):
                 return web.json_response({"error": f"no account {str(body['account'])[:40]!r} is set up here"}, status=400)
             if chosen["full"]:
                 return web.json_response({"error": f"{chosen['name']} is full until {talk_accounts.until(chosen)}. Pick another account."}, status=409)
-        made = await make_note(language, voice, DEFAULT_TOPIC, "dictated", persona=persona, asker=asker_of(request))
+        model = None
+        if persona is None:   # a persona answers with its own model
+            offered, named = talk_models.offered(), str(body.get("model") or "")
+            if named and named not in offered:
+                return web.json_response({"error": f"no model {named[:40]!r} is set up here"}, status=400)
+            model = named or (offered[0] if offered else None)
+        made = await make_note(language, voice, DEFAULT_TOPIC, "dictated", persona=persona, asker=asker_of(request), model=model)
         if isinstance(made, web.Response):
             return made
         call = made
@@ -6092,14 +6101,14 @@ def build_app(server: Server):
         floor_n = server.take_floor(call)
         resp = web.json_response({"call": call.id, "token": call.token, "path": f"/c/{call.id}", "topic": call.topic,
                                   "voice": call.voice, "floor_n": floor_n, "persona": call.persona_view(),
-                                  "account": call.account_name or None})
+                                  "account": call.account_name or None, "model": call.model})
         # A note started on the home page never loads its own page (the address is only rewritten), so the browser is told here
         # which note it has open: Talk's address opens it again.
         resp.set_cookie(LAST_COOKIE, call.id, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
         return resp
 
     async def make_note(language: str, voice: str | None, topic: str, kind: str, folder: Path | None = None,
-                        persona: talk_personas.Persona | None = None, asker: str = ""):
+                        persona: talk_personas.Persona | None = None, asker: str = "", model: str | None = None):
         """A call with no Claude session behind it, answered by Claude runs that Talk starts (talk_answerer.py).
         Returns the call, or the refusing response."""
         body = {"topic": topic, "kind": kind, "staged": False, "voice": voice, "page": True,
@@ -6111,6 +6120,7 @@ def build_app(server: Server):
             return resp
         call = server.calls[json.loads(resp.text)["call"]]
         call.self_answered = True
+        call.model = model
         if folder is not None:
             call.work_dir = folder
         if persona is not None:
@@ -6151,7 +6161,7 @@ def build_app(server: Server):
                 offered = (matches if len(matches) >= 2 else folders)[:talk_answerer.PROJECT_CHOICES_MAX]
                 return web.json_response({"ask": {"question": "Which project?", "choices": [f.name for f in offered]}})
         made = await make_note(call.args.language, call.voice, talk_notes.first_words(prompt, 48) or DEFAULT_TOPIC,
-                               "talked", chosen.path)
+                               "talked", chosen.path, model=call.model)
         if not isinstance(made, Call):
             return made
         made.set_prompt(prompt)
@@ -6186,7 +6196,7 @@ def build_app(server: Server):
                   "engine": speech.name(wait=False), "voice": call.voice, "voices": speech.voices(wait=False),
                   "kind": call.kind,
                   "selfAnswered": bool(call.self_answered),   # Talk's own Claude answers it: no stage until a board needs one
-                  "personaOf": call.persona_view(), "accountName": call.account_name,
+                  "personaOf": call.persona_view(), "accountName": call.account_name, "modelName": call.model,
                   "account": talk_account.view(),   # which key speaks and who pays: the vault entry's id, never the key
                   "machine": machine_name()}   # a note's own page names its machine too, as the page with no call does
         html = PAGE.replace("__PRECONNECT__", stage_preconnect(call.stage_url)).replace(

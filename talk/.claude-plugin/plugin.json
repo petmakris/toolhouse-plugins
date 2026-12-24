@@ -1,6 +1,6 @@
 {
   "name": "talk",
-  "version": "0.4.55",
+  "version": "0.4.56",
   "description": "Claude shares its screen with you: it finds things, shows them on live boards while it speaks, and you ask out loud for more (/talk). Also puts live views of your work in front of you (/stage). Requires Python 3.9+ on PATH and uv; /talk runs under Python 3.11+ (uv fetches it) and needs an Azure Speech key. /stage and /talk also need the separately-installed webcompanion daemon (pipx install webcompanion && webcompanion install-service).",
   "author": {
     "name": "Petros Makris"
@@ -62,11 +62,11 @@
       "description": "Whether, in a note Talk answers itself, each line first goes to a quick Claude that answers it or starts and steers the long work in the background.",
       "default": true
     },
-    "talk_front_model": {
+    "talk_models": {
       "type": "string",
-      "title": "Talk front desk model",
-      "description": "The model of the front desk.",
-      "default": "claude-opus-5-5"
+      "title": "Talk models",
+      "description": "The Claude models the Start page offers, comma separated, as the CLI's aliases; the first is preselected when none is remembered. A session's front desk and work run on the one picked.",
+      "default": "fable,opus,sonnet"
     },
     "talk_local_stt_model": {
       "type": "string",

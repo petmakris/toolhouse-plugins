@@ -293,16 +293,19 @@ def meeting_message(words: str, ctx: dict) -> str:
 
 def plan(call_id: str, session: str | None, text: str, cwd: Path, *, refine: bool = False, message: str | None = None,
          environ=None, account: str | None = None, voice_only: bool = False, stage_back: bool = False,
-         meeting: bool = False, extra_dirs: tuple = ()) -> Plan:
+         meeting: bool = False, extra_dirs: tuple = (), model: str | None = None) -> Plan:
     """The command for one turn. `text` is what the person said (it names the session); `message` is what Claude is
     given when that differs (a refine wraps the words in the recipe). A note with no session yet starts one (`--session-id`, `--name`); one that has
     resumes it. A refine reads only: its tools are cut down to Read, Grep and Glob. `voice_only`: no stage is in front of the
-    user, so Claude answers for the ear (VOICE_ONLY_NOTE); `stage_back`: it was voice-only on the last turn and is not now."""
+    user, so Claude answers for the ear (VOICE_ONLY_NOTE); `stage_back`: it was voice-only on the last turn and is not now.
+    `model`: the note's model; with none, Claude starts on the machine's own default."""
     environ = os.environ if environ is None else environ
     first = not session
     session = session or str(uuid.uuid4())
     argv = claude_command(environ) + ["-p", "--output-format", "stream-json", "--verbose"]
     argv += ["--session-id", session, "--name", session_name(call_id, text)] if first else ["--resume", session]
+    if model:
+        argv += ["--model", model]
     rules = RULES + (" " + REFINE_RULES if refine else "") + (" " + VOICE_ONLY_NOTE if voice_only else "") + (" " + STAGE_BACK_NOTE if stage_back else "")
     if meeting:
         import talk_meeting
