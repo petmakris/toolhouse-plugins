@@ -47,12 +47,11 @@ function ensureCall() {
     const r = await fetch("/api/start", {method: "POST", headers: {"Content-Type": "application/json", "X-Talk-Page": "1"},
       body: JSON.stringify({language: CFG.language && CFG.language !== "auto" ? CFG.language : language, voice: voice || null,
                             page: PAGE_ID, stage: stageRoom(),   // this page's width: whether a stage fits (the server tells Claude)
-                            ...(pickedPersona ? {persona: pickedPersona} : {}), ...(machine ? {machine} : {}), ...(account ? {account} : {}), ...(model ? {model} : {})})});
+                            ...(machine ? {machine} : {}), ...(account ? {account} : {}), ...(model ? {model} : {})})});
     const b = await r.json().catch(() => ({}));
     if (r.status === 503 && machine) { markAsleep(machine); startSig = ""; paintAll(); throw new Error(t("start.asleep", {name: machine})); }   // it fell asleep since the page last asked
     if (!r.ok || !b.token) throw new Error(b.error || t("http", {code: r.status}));
     floorN = b.floor_n || 0;   // the note holds the floor from the start: its first poll must not read an older call's as a take
-    if (b.persona) CFG.personaOf = {...b.persona, placeholder: ((CFG.personas || []).find(p => p.id === b.persona.id) || {}).placeholder || ""};
     clearDraft();   // the words are this call's from here: kept for the page with no call, the next new note would open with them
     if (machine) CFG.machine = machine;
     CFG.accountName = b.account || "";
@@ -80,7 +79,7 @@ function startPage() {
   $("app").toggleAttribute("data-dictate", DICTATE);
   $("app").toggleAttribute("data-idle", IDLE && !CFG.token);
   $("app").toggleAttribute("data-readonly", !!CFG.readonly);
-  startWho(); loadMachines();
+  loadMachines();
   // A past note takes no words, read or not: ended from the start, or its field would show and a Send in it would make a new note.
   if (CFG.readonly) { view = {...view, ended: "closed"}; paintAll(); readNote(); return; }
   if (CFG.token) startPoll();
@@ -129,26 +128,16 @@ function dictateOnView(before) {
   else fieldSaved = kept || null;
 }
 
-// ---- who answers a new note, and where it runs -------------------------------------------------------------------------
-// The page with no call opens on "Start a note" in the middle of the conversation (#start): an inset list of who answers (Claude, then
-// each persona set up, a tick on the picked one) and, with two machines, two picture tiles for where it runs. Five assistants or more
-// fold into one row that opens in place. The choices are this page's only (pickedPersona in call-i18n.js, pickedMachine in
-// call-machines.js): they go with the first press (ensureCall) and are never stored, so a new page is always Claude's, on this machine,
-// unless its address names a persona (/p/<id>). Once the note exists the section is gone and chips beside the title say who answers
-// and where. A persona whose service cannot answer now is shown off with its reason, and cannot be picked. With no persona set up and
-// one machine there is nothing to choose, and the page is the old empty one.
-// The personas of the machine the note will run on: a persona is set up on one machine only. One machine: the page's own list.
-function whoCards() {
-  if (twoMachines() && !CFG.token) {
-    const m = machines.find(x => x.name === machineChoice());
-    if (m && Array.isArray(m.personas)) return m.personas;
-  }
-  return CFG.personas || [];
-}
-// The Claude accounts of the machine the note will run on, when it has more than one and Claude (not a persona) answers.
+// ---- where a new note runs, on which account and model ------------------------------------------------------------------
+// The page with no call opens on "Start a note" in the middle of the conversation (#start): with two machines, two picture tiles for
+// where it runs; with several accounts, a list of them; with several models, a row of them. The choices are this page's only
+// (pickedMachine in call-machines.js): they go with the first press (ensureCall), and the machine and the account are never stored.
+// Once the note exists the section is gone and a chip beside the title says where it runs. With nothing to choose the page is the
+// empty one.
+// The Claude accounts of the machine the note will run on, when it has more than one.
 let pickedAccount = "";     // the account the person picked; "" until they pick (the machine's default, when it has room, then). Never stored.
 function acctCards() {
-  if (CFG.token || CFG.readonly || pickedPersona) return [];
+  if (CFG.token || CFG.readonly) return [];
   const m = machines.find(x => x.name === machineChoice());
   return m && Array.isArray(m.accounts) && m.accounts.length > 1 ? m.accounts : [];
 }
@@ -158,11 +147,11 @@ function acctChoice() {
   const hit = room(pickedAccount) || (!pickedAccount && room((cards.find(a => a.default) || {}).name));
   return hit ? hit.name : "";
 }
-// The Claude models the picked machine offers, when it offers more than one and Claude (not a persona) answers. With no list of
+// The Claude models the picked machine offers, when it offers more than one. With no list of
 // machines (one machine, one account) they are this server's, from the page's config.
 let pickedModel = "";       // the last pick, also kept in this computer's browser (store "model")
 function modelCards() {
-  if (CFG.token || CFG.readonly || pickedPersona) return [];
+  if (CFG.token || CFG.readonly) return [];
   const m = machines.find(x => x.name === machineChoice());
   const list = m ? m.models : CFG.models;
   return Array.isArray(list) && list.length > 1 ? list : [];
@@ -189,46 +178,15 @@ function paintStartModel() {
   }));
   if (held) { const on = box.querySelector('[aria-pressed="true"]'); if (on) on.focus(); }
 }
-const whoChoosing = () => whoCards().length > 0 && !CFG.token && !CFG.readonly;
-const startOn = () => !CFG.token && !CFG.readonly && (whoCards().length > 0 || twoMachines() || acctCards().length > 0 || modelCards().length > 0);
-const WHO_FOLD_AT = 5;      // this many assistants (Claude counted) or more fold into one row
-let whoOpen = false;        // the folded row is opened in place
+const startOn = () => !CFG.token && !CFG.readonly && (twoMachines() || acctCards().length > 0 || modelCards().length > 0);
 let startSig = "";
-// Claude's mark: the Simple Icons starburst in Claude's orange on a cream rounded square.
-const CLAUDE_MARK = '<svg class="sart" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#F0EEE6"/><path transform="translate(6 6)" fill="#D97757" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg>';
 const TICK = '<svg class="stick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const CHEVRON = '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-function startWho() {
-  const first = whoCards().find(p => p.id === CFG.persona);
-  if (first && first.available && !CFG.token) { pickedPersona = first.id; startSig = ""; paintAll(); }   // the address chose it: shown, nothing started
-  // A persona this server does not have may be the other machine's (an address /p/<id> on the gateway): that is decided once the
-  // machines are known (whoAfterMachines), and only then is a missing one said.
-}
-let whoResolved = false;
-function whoAfterMachines(list) {
-  if (whoResolved || CFG.token) return;
-  whoResolved = true;
-  const id = CFG.personaMissing;
-  if (!id) return;
-  const m = list.find(x => x.up !== false && Array.isArray(x.personas) && x.personas.some(p => p.id === id && p.available));
-  if (m) { pickedMachine = m.name; pickedPersona = id; CFG.personaMissing = ""; startSig = ""; return; }
-  noteSend(t("who.missing", {id}), "warn");
-}
-function pickPersona(id) {
-  if (!whoChoosing()) return;
-  const card = whoCards().find(p => p.id === id);
-  if (id && !(card && card.available)) return;
-  pickedPersona = id || "";
-  if (trouble && trouble.acct) clearTrouble();   // a persona has no account to pick
-  whoOpen = false; startSig = ""; paintAll();
-}
 function pickMachine(name) {
   if (!startOn() || !twoMachines()) return;
   const m = machines.find(x => x.name === name);
   if (!m || m.up === false) return;
   pickedMachine = name;
-  if (pickedPersona && !whoCards().some(p => p.id === pickedPersona && p.available)) pickedPersona = "";   // that machine has no such persona
-  if (pickedAccount && !acctCards().some(a => a.name === pickedAccount && !a.full)) pickedAccount = "";   // nor such an account with room
+  if (pickedAccount && !acctCards().some(a => a.name === pickedAccount && !a.full)) pickedAccount = "";   // that machine has no such account with room
   startSig = ""; paintAll();
 }
 function pickAccount(name) {
@@ -243,8 +201,7 @@ const acctWhen = ts => {
   try { return new Date(ts * 1000).toLocaleString("en-GB", {weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false}).replace(",", ""); }
   catch { return "?"; }
 };
-// The share of the week used, as a ring with the number inside (36 px, like a persona's picture).
-// An account's mark: its first letter in a square, tinted like the Who answers pictures (red when full).
+// An account's mark: its first letter in a square, tinted in the accent colour (red when full).
 function acctMark(a) {
   const m = document.createElement("span"); m.className = "sart amark" + (a.full ? " full" : ""); m.setAttribute("aria-hidden", "true");
   m.textContent = (a.name || "?").slice(0, 1).toUpperCase();
@@ -270,55 +227,18 @@ function paintStartAcct() {
     if (a.full) { b.setAttribute("aria-disabled", "true"); b.dataset.full = "true"; }
     const about = a.full ? t("start.acct.full", {when: acctWhen(a.resets_at)})
       : typeof a.percent === "number" ? t("start.acct.used", {pct: Math.round(a.percent), when: acctWhen(a.resets_at)}) : t("start.acct.unknown");
-    const text = whoText({name: a.name, about}); text.append(acctMeter(a));
+    const text = rowText(a.name, about); text.append(acctMeter(a));
     b.append(acctMark(a), text); b.insertAdjacentHTML("beforeend", TICK);
     b.onclick = () => pickAccount(a.name);
     return b;
   }));
 }
-const cleanLine = x => String(x || "").trim().replace(/[.;]+$/, "");
-// The assistants of the list: Claude first, then each persona with its picture and its one line.
-function whoRows() {
-  return [{id: "", name: t("who.claude"), about: t("start.claude.about"), ok: true, art: CLAUDE_MARK},
-    ...whoCards().map(c => ({id: c.id, name: c.name, ok: !!c.available, img: c.image || "/static/persona-192.png",
-      about: c.available ? cleanLine(c.about) || t("start.persona.about") : c.why ? t("start.off", {why: cleanLine(c.why)}) : t("start.offnow")}))];
-}
-function whoArt(r) {
-  if (r.art) { const w = document.createElement("span"); w.innerHTML = r.art; return w.firstChild; }
-  const img = document.createElement("img"); img.className = "sart"; img.alt = ""; img.src = r.img; img.width = 36; img.height = 36; img.setAttribute("aria-hidden", "true");
-  return img;
-}
-function whoText(r) {
+// The two lines of a row of the list: its name and what is said about it.
+function rowText(name, about) {
   const box = document.createElement("span"); box.className = "stext";
-  const b = document.createElement("b"); b.textContent = r.name;
-  const s = document.createElement("span"); s.textContent = r.about;
+  const b = document.createElement("b"); b.textContent = name;
+  const s = document.createElement("span"); s.textContent = about;
   box.append(b, s); return box;
-}
-function paintStartWho(refocus) {
-  const list = $("startwho"), rows = whoRows(), picked = rows.find(r => r.id === pickedPersona) || rows[0];
-  const fold = rows.length >= WHO_FOLD_AT && !whoOpen;
-  list.setAttribute("role", fold ? "group" : "radiogroup");
-  list.classList.toggle("folded", fold);
-  if (fold) {
-    const b = document.createElement("button"); b.type = "button"; b.className = "srow fold"; b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "startwho");
-    b.append(whoArt(picked), whoText(picked));
-    const n = document.createElement("span"); n.className = "sright"; n.textContent = t("start.many", {n: rows.length}); n.insertAdjacentHTML("beforeend", CHEVRON);
-    b.append(n);
-    b.setAttribute("aria-label", picked.name + ", " + t("start.many", {n: rows.length}));
-    b.onclick = () => { whoOpen = true; startSig = ""; paintAll(); const first = $("startwho").querySelector('[aria-checked="true"]'); if (first) first.focus(); };
-    list.replaceChildren(b);
-    if (refocus) b.focus();
-    return;
-  }
-  list.replaceChildren(...rows.map(r => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "srow"; b.dataset.who = r.id;
-    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(picked === r));
-    if (!r.ok) b.setAttribute("aria-disabled", "true");
-    b.append(whoArt(r), whoText(r)); b.insertAdjacentHTML("beforeend", TICK);
-    b.onclick = () => pickPersona(r.id);
-    return b;
-  }));
-  if (refocus) { const on = list.querySelector('[aria-checked="true"]'); if (on) on.focus(); }
 }
 function paintStartWhere() {
   const sec = $("startwheresec"), box = $("startwhere");
@@ -342,12 +262,12 @@ function paintStartWhere() {
   }));
 }
 // A chip beside the title shows its whole word or nothing: one squeezed to a pill with a letter in it read as broken
-// (12 December 2026). The title shrinks first; then the machine chip goes, then the persona's. Measured only when the
+// (12 December 2026). The title shrinks first; then the machine chip goes. Measured only when the
 // width, a word or the Notes button's count changes (a count that came later pushed the gear off the head), in one go.
 let chipSig = "";
 const head0 = topic => topic && topic.parentElement ? topic.parentElement.clientWidth : 0;   // the head's own width (the panel's grip moves it)
 function fitChips() {
-  const chips = [$("mchip"), $("pchip")].filter(Boolean), topic = $("topic");
+  const chips = [$("mchip")].filter(Boolean), topic = $("topic");
   const sig = [innerWidth, topic && topic.textContent, head0(topic), $("fullbtn") && $("fullbtn").hidden, $("notesdot") && $("notesdot").hidden + $("notesdot").textContent, ...chips.map(c => c.hidden + c.textContent)].join("§");
   if (sig === chipSig) return;
   chipSig = sig;
@@ -356,7 +276,7 @@ function fitChips() {
   if (full) full.classList.remove("squeezed");
   if (topic) topic.classList.remove("squeezed");
   // The title gives way first, down to 40 % of the row (the CSS); a header that still does not fit hides the machine's
-  // chip, then the persona's, then the full screen button (14 December 2026: in a 380 px panel the head was 408 px wide and
+  // chip, then the full screen button (14 December 2026: in a 380 px panel the head was 408 px wide and
   // the gear was cut off). A chip that is shown is never cut, and the gear always shows.
   const head = topic && topic.parentElement, over = () => head && head.scrollWidth > head.clientWidth + 1;
   for (const c of chips) if (!c.hidden && (over() || c.scrollWidth > c.clientWidth + 1)) c.classList.add("squeezed");
@@ -370,12 +290,10 @@ if (typeof paintFull === "function") refitChips();   // the full screen button (
 if (typeof ResizeObserver === "function" && $("topic")) new ResizeObserver(refitChips).observe($("topic").parentElement);
 else if (typeof addEventListener === "function") addEventListener("resize", refitChips);
 if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(refitChips, () => {});
-// From the foot's paint: the chip of the persona and of the machine beside the title, and the Start section while it is shown.
-function paintWho() {
-  const p = personaOf(), chip = $("pchip"), box = $("start");
-  if (!chip || !box) return;
-  chip.hidden = !p;
-  if (p && chip.textContent !== p.name) { chip.textContent = p.name; chip.title = p.name; }
+// From the foot's paint: the chip of the machine beside the title, and the Start section while it is shown.
+function paintStart() {
+  const box = $("start");
+  if (!box) return;
   const on = startOn(), mc = $("mchip"), machine = on && twoMachines() ? machineChoice() : CFG.machine;
   const acct = view.account_name || CFG.accountName;   // the state says it too, so a switch shows at once
   const model = view.model || CFG.modelName;
@@ -383,34 +301,23 @@ function paintWho() {
   if (mc && place) { if (mc.textContent !== place) { mc.textContent = place; mc.title = t("mchip.title", {name: place}); } mc.hidden = false; }
   fitChips();
   box.hidden = !on; $("app").toggleAttribute("data-start", on);
-  const sig = on ? [uiLang, pickedPersona, whoOpen, whoCards().map(c => c.id + c.name + (c.available ? "+" : "-") + c.about + c.why).join(","), JSON.stringify(machines), machineChoice(), pickedAccount, acctChoice(), modelCards(), modelChoice()].join("§") : "";
+  const sig = on ? [uiLang, JSON.stringify(machines), machineChoice(), pickedAccount, acctChoice(), modelCards(), modelChoice()].join("§") : "";
   if (sig === startSig) return;
   const hadFocus = box.contains(document.activeElement);
   startSig = sig;
-  if (!on) { $("startwho").replaceChildren(); $("startwhere").replaceChildren(); $("startacct").replaceChildren(); $("startmodel").replaceChildren(); return; }
-  paintStartWho(hadFocus); paintStartWhere(); paintStartAcct(); paintStartModel();
+  if (!on) { $("startwhere").replaceChildren(); $("startacct").replaceChildren(); $("startmodel").replaceChildren(); return; }
+  paintStartWhere(); paintStartAcct(); paintStartModel();
+  if (hadFocus && !box.contains(document.activeElement)) { const on = box.querySelector('[aria-checked="true"]'); if (on) on.focus(); }
 }
-// A persona's sources under its answer: links, opened in a tab of their own and never read aloud. Only http and https links are drawn.
+// What an answer drew on, under it: a chip for each source, never read aloud.
 function buildSources(list) {
   const row = document.createElement("div"); row.className = "srcs"; row.setAttribute("role", "list"); row.setAttribute("aria-label", t("src.name"));
   for (const s of list) {
-    if (s && s.kind === "meeting" && !s.url) {   // from the meeting itself: a chip with no link
-      const chip = document.createElement("span"); chip.className = "chip"; chip.setAttribute("role", "listitem"); chip.textContent = s.title || t("mt.title");
-      row.append(chip); continue;
-    }
-    if (!s || !/^https?:\/\//i.test(String(s.url || ""))) continue;
-    const a = document.createElement("a"); a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.setAttribute("role", "listitem");
-    a.textContent = s.title || s.url;
-    const what = [s.kind, s.detail].filter(Boolean).join(", ");
-    if (what) { const k = document.createElement("small"); k.textContent = what; a.append(k); }
-    row.append(a);
+    if (!s || s.kind !== "meeting") continue;
+    const chip = document.createElement("span"); chip.className = "chip"; chip.setAttribute("role", "listitem"); chip.textContent = s.title || t("mt.title");
+    row.append(chip);
   }
   return row;
-}
-function buildKept(s) {
-  const p = document.createElement("p"); p.className = "kept"; const who = personaOf();
-  p.textContent = t("kept", {who: who ? who.name : "", kind: s.kind || t("kept.item"), id: s.id});
-  return p;
 }
 
 // ---- Copy, Refine, Send -------------------------------------------------------------------------------------------
@@ -418,8 +325,8 @@ function buildKept(s) {
 const heardComing = () => DICTATE && busy && endMode !== "send";
 const actsOn = () => !heardComing() && !CFG.readonly && !view.ended && !recorder && (!!$("text").value.trim() || hasImages());
 function paintActs() {
-  paintAttach(); paintAsk(); paintWho(); paintAcctCard();
-  $("actrefine").hidden = !!personaOf() || (!$("text").value.trim() && hasImages());   // Refine needs words   // Refine is Talk's own Claude run: a persona's note has none
+  paintAttach(); paintAsk(); paintStart(); paintAcctCard();
+  $("actrefine").hidden = !$("text").value.trim() && hasImages();   // Refine needs words
   const on = actsOn(), el = $("acts");
   $("actcopy").hidden = !on || !$("text").value.trim();   // Copy is a row of the tools behind + (call-drawer.js)
   if (el.hidden === !on) return;

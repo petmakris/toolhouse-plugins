@@ -613,22 +613,15 @@ button{-webkit-user-select:none;user-select:none}
 .hf-awake.warn{color:#FDD663}
 @media (prefers-reduced-motion:reduce){.hf-words{scroll-behavior:auto}.hf-words .w,.a .w,.reader .w{transition:none}}
 
-/* Who answers (call-dictate.js): the chip beside the title on a persona's note, and under a persona's answer its sources as links and what it kept. */
-/* The machine this Talk runs on and the persona that answers: icons beside the title, each naming itself in its tooltip (title).
+/* The machine this Talk runs on: an icon beside the title, naming itself in its tooltip (title).
    The words stay in the element for its name and its tooltip; only the icon is drawn, so the title keeps the room (16 December 2026).
    Flex, not grid: in a grid the hidden words took a second row and pushed the icon up. */
-.mchip,.pchip{flex:none;width:32px;height:32px;margin-left:2px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:0;overflow:hidden;color:var(--muted)}
-.pchip{color:var(--acc);background:var(--acc-soft)}
-.mchip::before,.pchip::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+.mchip{flex:none;width:32px;height:32px;margin-left:2px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:0;overflow:hidden;color:var(--muted)}
+.mchip::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
 .mchip{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M8 20h8M12 16v4'/%3E%3C/svg%3E")}
-.pchip{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20a8 8 0 0 1 16 0'/%3E%3C/svg%3E")}
-:is(.mchip,.pchip)[hidden]{display:none}
-:is(.mchip,.pchip).squeezed{display:none}
+.mchip[hidden]{display:none}
+.mchip.squeezed{display:none}
 .srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.srcs a{max-width:100%;padding:4px 10px;border-radius:999px;background:var(--bubble);color:var(--acc);font:500 .8em var(--sans);text-decoration:none;overflow-wrap:anywhere}
-.srcs a:hover{background:var(--shade)}
-.srcs a small{margin-left:5px;font-size:1em;color:var(--muted)}
-.kept{margin:8px 0 0;font-size:.82em;color:var(--muted)}
 
 /* Meeting (call-meeting.js, call-handsfree.js): how hands-free listens, the notes, the lines heard, the chips from the meeting. */
 .mtsub{display:flex;flex-direction:column;gap:8px;padding:6px 10px 12px 60px}
@@ -684,7 +677,7 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 .acct .acctwarn{color:var(--warn);font-weight:600;margin-top:3px}
 .acct.warn{background:var(--warn-soft);box-shadow:inset 0 0 0 1px var(--warn)}
 
-/* ---- Start a note (call-dictate.js, call-machines.js): who answers, where it runs ---- */
+/* ---- Start a note (call-dictate.js, call-machines.js): where it runs, the account, the model ---- */
 .convo:has(.start:not([hidden])){display:flex;flex-direction:column}
 .app[data-start] #empty{display:none}
 .start{width:calc(100% + 8px);max-width:448px;margin:auto -4px;padding:16px 0 24px;font-size:calc(15px * var(--tv))}
@@ -698,7 +691,7 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 .srow:hover{background:var(--shade)}
 .srow[aria-checked="true"]{background:var(--acc-soft)}
 .srow:focus-visible,.tile:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.sart{flex:none;width:36px;height:36px;border-radius:9px;object-fit:cover}
+.sart{flex:none;width:36px;height:36px;border-radius:9px}
 .stext{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
 .stext b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stext span{font-size:.87em;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -707,8 +700,6 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 .srow[aria-disabled="true"] :is(.sart,.stext){opacity:.5}
 .srow[aria-disabled="true"]{cursor:default}
 .srow[aria-disabled="true"]:hover{background:transparent}
-.sright{flex:none;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.9em;white-space:nowrap}
-.srow.fold .stext{flex:1 1 0}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:14px 8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);text-align:center;color:var(--ink)}
 .tile:hover:not([aria-disabled="true"]){background:var(--shade)}

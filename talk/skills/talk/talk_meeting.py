@@ -19,10 +19,10 @@ HEARD_KEEP = 400            # heard lines kept in the state
 HEARD_SHOWN = 30            # the last ones a page is given
 CONTEXT_S = 900.0           # the answerer is given the last 15 minutes of heard lines
 CONTEXT_LINES = 200
-ECHO_AFTER_S = 1.0          # her own voice is still in the room this long after it ended
+ECHO_AFTER_S = 1.0          # Claude's own voice is still in the room this long after it ended
 WINDOW_S = 6.0              # the name alone opens a window for the question
 ADDITION_S = 8.0            # "and ..." joins an open question this long
-FOLLOW_UP_S = 20.0          # after her answer, a question or an instruction is for her without her name
+FOLLOW_UP_S = 20.0          # after an answer, a question or an instruction is for Claude without its name
 GAP_S = 1.5                 # quiet this long after speech: an answer may be spoken, notes may be kept
 KEEP_LINES = 4              # new heard lines that make a keep worth a call
 NOTE_WORDS = 15
@@ -39,6 +39,7 @@ RULES = ("You were called by name in a meeting, and your answer is spoken to the
          "\"I don't know\" when neither the meeting nor your own knowledge holds it. End with [[quiet]] when the room already "
          "settled the question and you agree.")
 QUIET = re.compile(r"\[\[\s*quiet\s*\]\]", re.IGNORECASE)
+NAME = "Claude"
 SETTLED_TAG = "settled by the room"
 SETTLED_TEXT = "The room settled this."
 
@@ -49,29 +50,9 @@ def words_of(text: str) -> list[str]:
     return re.findall(r"\w+", text.lower())
 
 
-_ENDINGS = ("ie", "ee", "ey", "y", "i")
-
-
-def sound_key(word: str) -> str:
-    """How a recogniser may spell a name, folded: Mandy, Mandi, Mandie and Mindy share one key."""
-    w = re.sub(r"[^a-z]", "", word.lower())
-    for end in _ENDINGS:
-        if len(w) > len(end) + 2 and w.endswith(end):
-            w = w[:-len(end)]
-            break
-    w = re.sub(r"[aeiou]", "a", w)
-    return re.sub(r"a+", "a", w) + "|"
-
-
-def is_name(word: str, name: str, spellings=()) -> bool:
-    """`word` is the answerer's name. Claude only as written (Clod and Cloud are common words); another name by its listed
-    spellings and by sound."""
-    w, n = word.lower(), name.lower()
-    if w == n or w in {s.lower() for s in spellings}:
-        return True
-    if n == "claude" or len(n) < 4:
-        return False
-    return sound_key(w) == sound_key(n)
+def is_name(word: str) -> bool:
+    """`word` is Claude's name, only as written (Clod and Cloud are common words)."""
+    return word.lower() == NAME.lower()
 
 
 _WORD = re.compile(r"[^\W_][\w'’]*")
@@ -79,8 +60,8 @@ _TAIL = re.compile(r"[\s,.:;!?…-]*")
 LEADS = ("hey", "ok", "okay")
 
 
-def name_lead(text: str, name: str, spellings=()) -> tuple[bool, str]:
-    """(the text starts with her name, optionally after hey/ok/okay; what follows it). A name later in a sentence is nothing."""
+def name_lead(text: str) -> tuple[bool, str]:
+    """(the text starts with Claude's name, optionally after hey/ok/okay; what follows it). A name later in a sentence is nothing."""
     pos = len(text) - len(text.lstrip(" \t\r\n.,;:!?…-\"'“”"))
     m = _WORD.match(text, pos)
     if not m:
@@ -91,7 +72,7 @@ def name_lead(text: str, name: str, spellings=()) -> tuple[bool, str]:
         m = _WORD.match(text, pos)
         if not m:
             return False, text
-    if not is_name(m.group().strip("'’"), name, spellings):
+    if not is_name(m.group().strip("'’")):
         return False, text
     end = m.end()
     if text[end:end + 2].lower() in ("'s", "’s"):
@@ -131,13 +112,13 @@ def asks_or_instructs(text: str) -> bool:
     return bool(words) and (words[0] in _ASK_FIRST or words[0] in _INSTRUCTION) and len(words) >= 2
 
 
-def names_someone_else(text: str, name: str, spellings=()) -> bool:
+def names_someone_else(text: str) -> bool:
     """The line starts with another person's name: a capitalised first word and a comma ("John, can you ...")."""
     m = re.match(r"\W*([A-ZΑ-Ω][\w'’-]*)\s*,", text)
     if not m:
         return False
     first = m.group(1)
-    return first.lower() not in _NOT_NAMES and not is_name(first, name, spellings)
+    return first.lower() not in _NOT_NAMES and not is_name(first)
 
 
 def starts_with_addition(text: str) -> str | None:
@@ -151,17 +132,15 @@ def starts_with_addition(text: str) -> str | None:
 @dataclass
 class Ctx:
     """What `classify` knows besides the words. Times are epoch seconds."""
-    name: str = "Claude"
-    spellings: tuple = ()
     now: float = 0.0
     paused: bool = False
-    voice_playing: bool = False        # her voice is playing now
+    voice_playing: bool = False        # Claude's voice is playing now
     voice_ended_at: float | None = None  # when it last stopped
-    echo: bool = False                 # the words repeat her last answer (Call.echo_of)
+    echo: bool = False                 # the words repeat the last answer (Call.echo_of)
     backchannel: bool = False          # "mm", "ok" (is_backchannel)
     window_until: float = 0.0          # the name alone was said: the next line is the question until this time
     open_at: float | None = None       # a question waits for its answer; when its last line came
-    answer_ended_at: float | None = None  # when her last answer finished playing
+    answer_ended_at: float | None = None  # when the last answer finished playing
 
 
 @dataclass
@@ -176,19 +155,19 @@ class Verdict:
 
 
 def classify(text: str, ctx: Ctx) -> Verdict:
-    """What one heard line is, in this order: her own voice; a command; a call by name; the question after a name said alone;
-    an addition to the open question; a follow-up in the 20 s after her answer; otherwise a heard line."""
+    """What one heard line is, in this order: Claude's own voice; a command; a call by name; the question after a name said alone;
+    an addition to the open question; a follow-up in the 20 s after an answer; otherwise a heard line."""
     text = text.strip()
-    named, rest = name_lead(text, ctx.name, ctx.spellings)
+    named, rest = name_lead(text)
     command = command_after_name(rest) if named else None
     playing = ctx.voice_playing or (ctx.voice_ended_at is not None and 0 <= ctx.now - ctx.voice_ended_at <= ECHO_AFTER_S)
-    # Her own voice comes back through the Mac's sound and the room: a line that repeats her answer is dropped, and so is a
-    # fragment of two words or less while she speaks. Anything longer said while she speaks is the room talking over her:
-    # it is kept (talk.py then makes her yield), never thrown away for its timing alone.
+    # Claude's own voice comes back through the Mac's sound and the room: a line that repeats its answer is dropped, and so is a
+    # fragment of two words or less while it speaks. Anything longer said while it speaks is the room talking over it:
+    # it is kept (talk.py then makes Claude yield), never thrown away for its timing alone.
     if ctx.echo and not command:
-        return Verdict("echo", text, why="her answer repeated")
+        return Verdict("echo", text, why="answer repeated")
     if playing and not command and len(text.split()) < 3:
-        return Verdict("echo", text, why="her own voice")
+        return Verdict("echo", text, why="own voice")
     if ctx.paused:
         if command == "listen":
             return Verdict("command", text, command="listen")
@@ -204,7 +183,7 @@ def classify(text: str, ctx: Ctx) -> Verdict:
         if more:
             return Verdict("addition", more, why="and")
     if (ctx.answer_ended_at is not None and 0 <= ctx.now - ctx.answer_ended_at <= FOLLOW_UP_S
-            and asks_or_instructs(text) and not names_someone_else(text, ctx.name, ctx.spellings)):
+            and asks_or_instructs(text) and not names_someone_else(text)):
         return Verdict("followup", text, why="20 s window")
     if ctx.backchannel:
         return Verdict("dropped", text, why="backchannel")
@@ -231,8 +210,7 @@ def split_quiet(text: str) -> tuple[str, bool]:
 class Meeting:
     """One call's meeting: its heard lines and notes, the question that waits, and what may be spoken."""
 
-    def __init__(self, name: str, spellings=(), folder: Path | None = None, clock=time.time):
-        self.name, self.spellings = name, tuple(spellings)
+    def __init__(self, folder: Path | None = None, clock=time.time):
         self.folder, self.clock = folder, clock
         self.on = True
         self.paused = False
@@ -269,7 +247,7 @@ class Meeting:
         return self.voice_start <= now < self.voice_end
 
     def ctx(self, now: float, echo: bool = False, backchannel: bool = False) -> Ctx:
-        return Ctx(name=self.name, spellings=self.spellings, now=now, paused=self.paused,
+        return Ctx(now=now, paused=self.paused,
                    voice_playing=self.voice_playing(now), voice_ended_at=self.voice_end or None, echo=echo,
                    backchannel=backchannel, window_until=self.window_until,
                    open_at=self.open["at"] if self.open else None, answer_ended_at=self.answer_ended_at)
@@ -301,7 +279,7 @@ class Meeting:
     def is_open(self, now: float) -> bool:
         return self.open is not None or now <= self.window_until
 
-    # -- her voice
+    # -- the voice
     def answer_ready(self, entry: int, question: str = "", answer: str = "") -> None:
         self.pending.append(entry)
         self.qa.append({"question": question, "answer": answer})
@@ -326,7 +304,7 @@ class Meeting:
         self.released.add(entry)
 
     def stop_voice(self, now: float) -> None:
-        """"<name>, stop": the voice is cut. Nothing waiting is spoken either."""
+        """"Claude, stop": the voice is cut. Nothing waiting is spoken either."""
         self.stops += 1
         self.yielded = True
         self.voice_end = min(self.voice_end, now)
@@ -335,7 +313,7 @@ class Meeting:
             self.pending = []
 
     def talked_over(self, now: float, speaking_for: float) -> bool:
-        """Speech over her voice for more than a second: she finishes the sentence and stops, until "<name>, go on"."""
+        """Speech over Claude's voice for more than a second: it finishes the sentence and stops, until "Claude, go on"."""
         if self.voice_playing(now) and speaking_for > 1.0 and not self.yielded:
             self.yielded = True
             return True
@@ -343,13 +321,13 @@ class Meeting:
 
     # -- what a page and an answerer are given
     def view(self, now: float) -> dict:
-        return {"on": self.on, "paused": self.paused, "name": self.name, "since": self.since, "notes": list(self.notes),
+        return {"on": self.on, "paused": self.paused, "since": self.since, "notes": list(self.notes),
                 "heard": self.heard[-HEARD_SHOWN:], "open": self.is_open(now), "ears": dict(self.ears), "stop": self.stops}
 
     def context(self, now: float) -> dict:
         """The notes and the last 15 minutes of heard lines, as an answerer is told them."""
         lines = [{"at": x["at"], "text": x["text"]} for x in self.heard if now - x["at"] <= CONTEXT_S][-CONTEXT_LINES:]
-        return {"name": self.name, "notes": [dict(n) for n in self.notes], "lines": lines, "rules": RULES}
+        return {"notes": [dict(n) for n in self.notes], "lines": lines, "rules": RULES}
 
 
 def context_text(ctx: dict) -> str:

@@ -33,3 +33,8 @@ A step's entry is an ordinary answer made from the spec's own sentences, with no
 ## D-004: A session has one model, picked on the Start page
 
 The Start page offers the Claude models of the `talk_models` setting as toggle buttons, and the session's front desk and work run on the one picked. The models are named by the CLI's aliases, so no version is written in Talk. The choice is the only thing that decides the front desk's model: there is no separate front desk model setting, which would let one conversation run on two models. A `/talk` session keeps its own model. Decided on 24 December 2026.
+
+
+## D-005: Claude is the only answerer
+
+A turn in Talk is answered by Claude: the session that listens, or the Claude that Talk runs for the note. Decided on 25 December 2026: the persona answerer, a named service that answered a note in Claude's place, is removed, because the service of the only persona was retired and nothing uses the feature. The setting `talk_personas`, its routes and its Start page choice went with it. In a meeting Talk answers to the name "Claude". A stored note that carries persona fields opens as any note: the fields are not read.

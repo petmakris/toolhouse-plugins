@@ -141,8 +141,7 @@ function paintDrawer() {
   // a build-up in front keeps the message field while its step is read: a question can be typed at any time (call-build.js)
   const speaking = !$("player").hidden && (making || (!!current && !audio.paused)) && !(typeof buildFront === "function" && buildFront());
   pill.toggleAttribute("data-speaking", speaking);
-  const who = personaOf() ? personaOf().name : "Claude";
-  const line = making && audio.paused ? t("s.st.voice") : t("player.speaking", {who});
+  const line = making && audio.paused ? t("s.st.voice") : t("player.speaking");
   if ($("ppt").textContent !== line) $("ppt").textContent = line;
   $("clear").hidden = !typed || rec;
   $("tools").hidden = ended;

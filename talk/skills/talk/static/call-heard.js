@@ -58,7 +58,7 @@ const AVATAR_COLORS = 6;
 function nameColor(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0; return "n" + (h % AVATAR_COLORS); }
 const SPARK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
 function heardWho(row) {
-  if (row.group === "answer") { const p = typeof personaOf === "function" ? personaOf() : null; return {av: SPARK, cls: "asst", name: p && p.name || "Claude"}; }
+  if (row.group === "answer") return {av: SPARK, cls: "asst", name: "Claude"};
   if (row.speaker) {
     const name = hlog.names[row.speaker];
     if (name) return {av: [...name][0].toUpperCase(), cls: nameColor(name), name, label: row.speaker};

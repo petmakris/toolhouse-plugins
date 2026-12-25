@@ -2,9 +2,8 @@
 // which machine each note is on, and the title carries the machine's name. With one, or with a server that has no /api/machines, this
 // file holds an empty list and the page shows nothing about machines: it is the page of one machine, as before.
 //
-//   machines          [{name, here, up, personas, accounts, models}]: here is the machine whose server answers this page; up is false while it is
-//                     asleep; personas are the ones that machine offers (null from an older server: the page's own list then);
-//                     accounts are the Claude subscriptions that machine offers, [{name, percent, resets_at, full, default}], empty
+//   machines          [{name, here, up, accounts, models}]: here is the machine whose server answers this page; up is false while it is
+//                     asleep; accounts are the Claude subscriptions that machine offers, [{name, percent, resets_at, full, default}], empty
 //                     when it has one (call-dictate.js shows the Account choice from them); models are the Claude models it offers
 //                     (the Model choice)
 //   machineChoice()   where a new note runs: the pick, else this machine, never a machine that is asleep
@@ -41,13 +40,12 @@ async function loadMachines() {
     if (r.ok) {
       const b = await r.json();
       list = (Array.isArray(b && b.machines) ? b.machines : []).filter(m => m && typeof m.name === "string" && m.name)
-        .map(m => ({name: m.name, here: !!m.here, up: m.up !== false, personas: Array.isArray(m.personas) ? m.personas : null,
+        .map(m => ({name: m.name, here: !!m.here, up: m.up !== false,
           accounts: Array.isArray(m.accounts) ? m.accounts.filter(a => a && typeof a.name === "string" && a.name) : [],
           models: Array.isArray(m.models) ? m.models.filter(x => typeof x === "string" && x) : []}));
     }
   } catch { /* an older server, or none answering: no machines to show */ }
   if (list.length < 2 && !list.some(m => m.accounts.length > 1 || m.models.length > 1)) list = [];   // one machine with nothing to choose has no list
-  if (typeof whoAfterMachines === "function") whoAfterMachines(list);
   const sig = JSON.stringify(list);
   if (sig === machinesSig) return;
   machinesSig = sig; machines = list;

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import os
 import plistlib
-import re
 import shutil
 import subprocess
 import sys
@@ -36,14 +35,10 @@ LABEL = "dev.talk"
 PASSED = ("HOME", "PATH", "XDG_DATA_HOME", "TALK_AZURE_KEY_COMMAND", "TALK_AZURE_REGION", "AZURE_SPEECH_REGION",
           "TALK_SPEECH", "TALK_SPEECH_ACCOUNT", "TALK_VOICE", "TALK_LANGUAGE", "TALK_URL_BASE", "TALK_STAGE_BASE",
           "TALK_OWNER_LOGINS", "TALK_ADMIT_LOCAL", "TALK_IDENTITY_KEY_FILE", "TALK_CLAUDE_COMMAND",
-          "TALK_ATTACH_COMMAND", "TALK_FOLDER_COMMAND", "TALK_PERSONAS", "TALK_MACHINE_NAME", "TALK_PEER_URL", "TALK_PEER_NAME", "TALK_PROJECT_ROOTS", "TALK_HOME_DIR",
+          "TALK_ATTACH_COMMAND", "TALK_FOLDER_COMMAND", "TALK_MACHINE_NAME", "TALK_PEER_URL", "TALK_PEER_NAME", "TALK_PROJECT_ROOTS", "TALK_HOME_DIR",
           "TALK_DATA_DIR", "TALK_RUN_DIR", "TALK_OTHER_NOTES_URL", "TALK_FRONT", "TALK_MODELS", "TALK_FRONT_TIMEOUT", "TALK_LOCAL_CACHE",
           "TALK_LOCAL_PROMPT", "TALK_LOCAL_STT_MODEL", "TALK_LOCAL_THREADS",
           "TALK_FRONTDESK", "TALK_FRONTDESK_MODEL", "TALK_FRONTDESK_TIMEOUT", "TALK_KEEPER_MODEL", "TALK_DIARIZE", "TALK_EARS_BIN", "TALK_EARS_HOME")
-# A persona's token command (talk_personas.py): one variable for each persona, so they are kept by their shape.
-PASSED_SHAPE = re.compile(r"^TALK_PERSONA_[A-Z0-9_]+_TOKEN_COMMAND$")
-
-
 class ServiceError(Exception):
     """The service cannot be installed as asked; the message says why and what to do."""
 
@@ -94,7 +89,6 @@ def service_env(env: dict) -> dict:
         raise ServiceError("TALK_AZURE_KEY_COMMAND is not set in this shell, so the service would have no "
                            "Azure key and refuse every call; install it from a shell that has it")
     kept = {k: env[k] for k in PASSED if env.get(k)}
-    kept.update({k: v for k, v in sorted(env.items()) if PASSED_SHAPE.match(k) and v})
     return kept
 
 
@@ -126,7 +120,7 @@ def installed_env() -> dict:
         return {}
     if not isinstance(kept, dict):
         return {}
-    return {k: v for k, v in kept.items() if isinstance(v, str) and (k in PASSED or PASSED_SHAPE.match(k))
+    return {k: v for k, v in kept.items() if isinstance(v, str) and k in PASSED
             and k not in ("HOME", "PATH")}
 
 
@@ -143,9 +137,9 @@ def install(script: Path, port: int, log: Path, env: dict | None = None) -> dict
     if not uv:
         raise ServiceError("uv is not on PATH; the service runs talk.py with uv")
     # What the installed service already carries stays, unless this shell says otherwise: a reinstall from a shell
-    # that lacks a setting (the owner gate, a persona) must not silently drop it. A variable this shell sets to a
+    # that lacks a setting (the owner gate) must not silently drop it. A variable this shell sets to a
     # value wins. One it sets to nothing does not remove it: the plugin hands every setting nobody saved to a
-    # session as an empty variable, so an empty talk_personas once took an assistant off the page (12 December 2026).
+    # session as an empty variable, so an empty value would take a feature off the page.
     # To take a setting away, --uninstall-service, then install again from a shell without it.
     shell = {k: v for k, v in (dict(os.environ) if env is None else env).items() if v != ""}
     spec = build(script, port, uv, {**installed_env(), **shell}, log)

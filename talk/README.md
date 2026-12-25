@@ -39,8 +39,7 @@ Talk also works with no session open. Open Talk's own address, press the
 microphone or type, and Talk makes a note and runs Claude for it. **Refine**
 turns rough words into a prompt, and **Start work** opens a new note in one of
 your projects with it. Every call is a note kept in a folder on the computer, and
-the Notes page lists them. A persona (a named answerer that lives in another
-service, set with `talk_personas`) can answer a note instead of Claude.
+the Notes page lists them.
 
 **Hands-free** keeps the microphone open for one call, with the screen on. In
 **Meeting** mode, on a Mac with macOS 15 or later, the Mac's own ears hear the

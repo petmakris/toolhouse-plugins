@@ -38,9 +38,8 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 // IDLE is the page before its first press: it has no call yet (call-dictate.js makes it at the first mic press or Send).
 const DICTATE = CFG.kind === "dictated" && !CFG.readonly, IDLE = !!CFG.idle;
 
-// The page names its app (Talk, or the persona its address is for) and the machine it runs on, so two machines' pages are told apart.
-const APP = CFG.app || "Talk";
-function tabName(topic) { return APP + " · " + topic; }
+// The page names the machine it runs on, so two machines' pages are told apart.
+function tabName(topic) { return "Talk · " + topic; }
 if (CFG.machine) { $("mchip").textContent = CFG.machine; $("mchip").title = "Runs on " + CFG.machine; $("mchip").hidden = false; }
 $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = tabName(CFG.topic);
 const audio = $("audio");

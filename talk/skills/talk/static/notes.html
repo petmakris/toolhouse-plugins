@@ -40,7 +40,6 @@ ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10p
 .words a.open.none{font-weight:500;color:var(--muted)}
 .words.by{display:flex;align-items:center;gap:8px}
 .words.by a.open{min-width:0}
-.who{flex:none;max-width:40%;padding:2px 9px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font:600 11.5px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}  /* the persona that answers the note */
 .when{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .state{font:500 12.5px var(--sans);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row.new .state{color:var(--claude);font-weight:600}
@@ -229,7 +228,6 @@ function rowOf(n) {
   const a = document.createElement("a"); a.className = "open" + (n.first_words ? "" : " none"); a.href = "/n/" + encodeURIComponent(n.id);
   a.textContent = n.first_words || n.title || "Nothing said yet"; a.title = a.textContent; words.append(a);
   if (twoMachines() && n.machine) { const tag = document.createElement("span"); tag.className = "mtag" + ((machines.find(m => m.name === n.machine) || {}).here ? " here" : ""); tag.textContent = n.machine; tag.title = "On " + n.machine; words.classList.add("by"); words.append(tag); }
-  if (n.persona && n.persona.name) { const who = document.createElement("span"); who.className = "who"; who.textContent = n.persona.name; who.title = "Answered by " + n.persona.name; words.classList.add("by"); words.append(who); }
   const meta = document.createElement("div"); meta.className = "meta";
   const when = document.createElement("span"); when.className = "when"; when.textContent = clock(n.updated || n.started);
   const st = document.createElement("span"); st.className = "state"; st.textContent = n.reachable === false ? n.machine + " asleep" : state;
@@ -255,7 +253,7 @@ async function refresh() {
     $("err").textContent = "";
     $("other").hidden = !body.other || twoMachines(); if (body.other) $("otherlink").href = body.other;   // a gateway lists the other computer's notes itself
     if (openMenu) return;   // a menu opened while the list was on its way: the rows stay under it, the next round brings the rest
-    const next = new Date().toDateString() + JSON.stringify([tab, all.map(n => n.kind).join(), notes.map(n => [n.id, n.kind, n.first_words, n.updated, stateOf(n), n.has_prompt, n.attach, n.persona && n.persona.name, n.machine, n.reachable]), only, machines.length]);
+    const next = new Date().toDateString() + JSON.stringify([tab, all.map(n => n.kind).join(), notes.map(n => [n.id, n.kind, n.first_words, n.updated, stateOf(n), n.has_prompt, n.attach, n.machine, n.reachable]), only, machines.length]);
     if (next === sig) return;
     sig = next;
     paintTabs();

@@ -211,8 +211,7 @@ function buildTurn(t) {
   if (t.a.prompt) { text.textContent = t.a.text; text.tabIndex = 0; text.setAttribute("aria-label", tr("prompt.name")); } else { const nodes = richNodes(t.a); if (t.a.marks && t.a.marks.lines) text.classList.add("md"); text.append(...nodes); }
   a.append(text);
   if (t.a.prompt) a.append(buildPromptActs(t.a));   // Copy and Start work (call-dictate.js)
-  if (t.a.sources && t.a.sources.length) a.append(buildSources(t.a.sources));   // a persona's sources, as links (call-dictate.js)
-  for (const s of t.a.stored || []) a.append(buildKept(s));                       // and what it kept in its own memory
+  if (t.a.sources && t.a.sources.length) a.append(buildSources(t.a.sources));   // the meeting it drew on, as a chip (call-dictate.js)
   // A quiet line only when the answer is not an ordinary one: replaced by a correction, or not read aloud.
   let tag = "";
   if (settledByRoom(t.a)) tag = tr("s.settled");
@@ -230,7 +229,7 @@ function buildTurn(t) {
   el.append(a);
   return {el, spans: [...text.querySelectorAll(".w")]};
 }
-const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", (t.a.sources || []).map((x) => x && x.title).join("/") + ":" + (t.a.stored || []).length, t.a.words?.length || 0, t.a.marks ? "m" : "", t.a.superseded ? 1 : 0, t.a.front || "", t.a.settled || t.a.quiet ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
+const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", (t.a.sources || []).map((x) => x && x.title).join("/"), t.a.words?.length || 0, t.a.marks ? "m" : "", t.a.superseded ? 1 : 0, t.a.front || "", t.a.settled || t.a.quiet ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
   t.q ? t.q.id + ":" + t.q.text.length + ":" + qOpen.has(t.q.id) + ":" + (t.q.asked_at || "") : "", t.also.map((q) => q.id + ":" + qOpen.has(q.id)).join(",")].join("|");
 function paintConvo() {
   const {turns, open} = turnsOf(view.entries), list = $("turns");

@@ -35,15 +35,15 @@ GROUPS = {
 
 # One plain sentence for each reason the meeting classifier gives (kind, why), for a line it kept or dropped.
 MEETING_WHY = {
-    ("echo", "her answer repeated"): "Repeats her own answer from the speakers.",
-    ("echo", "her own voice"): "Her own voice, still in the room.",
+    ("echo", "answer repeated"): "Repeats Claude's own answer from the speakers.",
+    ("echo", "own voice"): "Claude's own voice, still in the room.",
     ("dropped", "paused"): "Listening is paused.",
     ("dropped", "backchannel"): "A short sound of agreement, not a question.",
-    ("call", "name"): "Her name at the start.",
-    ("call", "window"): "Said right after her name alone.",
-    ("window", "name alone"): "Her name alone: the next words are the question.",
+    ("call", "name"): "Claude's name at the start.",
+    ("call", "window"): "Said right after the name alone.",
+    ("window", "name alone"): "The name alone: the next words are the question.",
     ("addition", "and"): "Starts with \"and\": adds to the open question.",
-    ("followup", "20 s window"): f"Within {talk_meeting.FOLLOW_UP_S:g} s of her answer.",
+    ("followup", "20 s window"): f"Within {talk_meeting.FOLLOW_UP_S:g} s of an answer.",
 }
 
 # What the front desk and the page's own rules decided in "Only me" and live mode: a fixed sentence for each, never a model's.
@@ -52,13 +52,13 @@ FRONT_DESK_HELD = "The front desk was unsure it was meant for the assistant, so 
 DANGLING = "The sentence stops mid-thought, so it waits a few seconds for its end."
 SENT = "Sent to the assistant."
 COMMAND = "A spoken command, not a question."
-ECHO = "Repeats her own answer from the speakers."
+ECHO = "Repeats Claude's own answer from the speakers."
 BACKCHANNEL = "A short sound of agreement, not a question."
 IGNORED = "Does not start with the keyword."
 KEYWORD_ALONE = "The keyword alone: the question comes next."
 RESTING = "Listening is paused."
 NO_WORDS = "Sound with no words in it."
-ANSWER = "Her answer, played to the room."
+ANSWER = "Claude's answer, played to the room."
 
 
 def group_of(verdict: str) -> str:
@@ -75,19 +75,19 @@ def wav_seconds(wav: bytes) -> float | None:
 
 
 def meeting_why(verdict: talk_meeting.Verdict, text: str, ctx: talk_meeting.Ctx) -> str:
-    """The plain sentence for what the classifier made of a line. A kept line says why it was not for her."""
+    """The plain sentence for what the classifier made of a line. A kept line says why it was not for Claude."""
     if verdict.kind == "command":
-        return f"Her name, then the command \"{verdict.command}\"."
+        return f"Claude's name, then the command \"{verdict.command}\"."
     said = MEETING_WHY.get((verdict.kind, verdict.why))
     if said:
         return said
     if verdict.kind == "heard":
         after = ctx.answer_ended_at is not None and 0 <= ctx.now - ctx.answer_ended_at <= talk_meeting.FOLLOW_UP_S
-        if after and talk_meeting.asks_or_instructs(text) and talk_meeting.names_someone_else(text, ctx.name, ctx.spellings):
+        if after and talk_meeting.asks_or_instructs(text) and talk_meeting.names_someone_else(text):
             return "Starts with another person's name, so not a follow-up."
         if after:
-            return "Within 20 s of her answer, but not a question or an instruction."
-        return "Not said to her: no name, kept for the notes."
+            return "Within 20 s of an answer, but not a question or an instruction."
+        return "Not said to Claude: no name, kept for the notes."
     return (verdict.why[:1].upper() + verdict.why[1:] + ".") if verdict.why else f"Judged {verdict.kind}."
 
 

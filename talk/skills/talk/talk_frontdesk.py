@@ -30,12 +30,12 @@ def enabled() -> bool:
     return os.environ.get("TALK_FRONTDESK", "1").strip().lower() not in ("0", "false", "no", "off")
 
 
-def quick(text: str, name: str, spellings=(), answered_ago: float | None = None, asked_back: bool = False,
+def quick(text: str, answered_ago: float | None = None, asked_back: bool = False,
           is_command=None) -> str | None:
     """The decision that needs no model, else None. The name starting the sentence sends it; a sentence of at most three words
     that is no question and no command is skipped; within 20 s after an answer it is sent. `asked_back`: the last answer
     ended in a question, so a short reply is for it."""
-    named, _ = meeting.name_lead(text, name, spellings)
+    named, _ = meeting.name_lead(text)
     if named:
         return "send"
     short = len(meeting.words_of(text)) <= SHORT_WORDS
@@ -49,8 +49,8 @@ def quick(text: str, name: str, spellings=(), answered_ago: float | None = None,
     return None
 
 
-def prompt_for(text: str, recent: list[dict], name: str) -> str:
-    out = [f"The assistant's name is {name}.", "", "The last few turns:"]
+def prompt_for(text: str, recent: list[dict]) -> str:
+    out = [f"The assistant's name is {meeting.NAME}.", "", "The last few turns:"]
     for turn in recent[-6:]:
         who = "Owner" if turn.get("who") == "you" else "Assistant"
         out.append(f"{who}: {str(turn.get('text') or '').strip()[:300]}")
@@ -60,19 +60,19 @@ def prompt_for(text: str, recent: list[dict], name: str) -> str:
     return "\n".join(out)
 
 
-async def decide(text: str, recent: list[dict], name: str, *, spellings=(), answered_ago: float | None = None,
+async def decide(text: str, recent: list[dict], *, answered_ago: float | None = None,
                  asked_back: bool = False, is_command=None, runner=None, timeout: float | None = None,
                  named_only: bool = False) -> str:
     """"send", "hold" or "skip" for one live sentence. Never raises; a model that fails or is too slow means "send".
     `named_only` (the page's "Starts with Claude"): what the rules do not send is held, and no model is asked."""
-    got = quick(text, name, spellings, answered_ago, asked_back, is_command)
+    got = quick(text, answered_ago, asked_back, is_command)
     if got:
         return got
     if named_only:
         return "hold"
     run = runner or meeting.lean_claude
     try:
-        raw = await run(RULES, prompt_for(text, recent, name), MODEL, timeout or TIMEOUT_S)
+        raw = await run(RULES, prompt_for(text, recent), MODEL, timeout or TIMEOUT_S)
     except Exception:  # noqa: BLE001 - a front desk that fails lets the sentence through
         return "send"
     return "hold" if raw and re.match(r"\W*hold\b", raw, re.IGNORECASE) else "send"

@@ -132,7 +132,7 @@ const I18N = {
     "heard.dead": "Nothing was heard{how}: the microphone gave almost no signal. Check that it is switched on and not muted, then try again.",
     "heard.faint": "Nothing was heard{how}, though the microphone picked up some sound. Try again a little closer to it.",
     "turn.nosound": "No sound heard",
-    "ph.wait": "Add to your question", "ph.on": "Listening · pause to send, or type", "ph.muted": "Muted · press the microphone to talk", "ph.talk": "Message", "ph.ask": "Ask {who}",
+    "ph.wait": "Add to your question", "ph.on": "Listening · pause to send, or type", "ph.muted": "Muted · press the microphone to talk", "ph.talk": "Message",
     "live.nocatch": "Didn't catch that.", "live.slowest": "Already as slow as it goes.", "live.fastest": "Already as fast as it goes.",
     "cmd.done": "Done. That was a command, so it was not sent to Claude.", "cmd.repeat": "Playing it again. Not sent to Claude.", "cmd.nothing": "Nothing to repeat yet. Not sent to Claude.",
     "live.slower": "Slower: {x}×", "live.faster": "Faster: {x}×", "live.taken": "Taken back.", "live.awake": "Listening again.", "w.resting": "Resting: only “start listening” is heard.", "rest.title": "Resting", "rest.say": "Say “start listening”.", "set.mic": "Microphone", "mic.default": "System default", "mic.n": "Microphone {n}",
@@ -148,7 +148,7 @@ const I18N = {
     "c.label": "Sessions: {text}. {words}", "c.newin": "New answer in “{topic}”.", "c.in": "{word} in “{topic}”",
     // the Sessions popover, and the page that starts a session
     "n.waiting": "Waiting for you", "n.thisnote": "This session", "n.here": "Here", "n.all": "All sessions", "n.none": "Nothing is waiting for you.",
-    "start.title": "Start a session", "start.who": "Who answers", "start.where": "Where it runs", "start.where.aria": "Where this session runs",
+    "start.title": "Start a session", "start.where": "Where it runs", "start.where.aria": "Where this session runs",
     "start.acct": "Account", "start.acct.aria": "Claude account this session runs on", "start.acct.used": "{pct}% used \u00b7 resets {when}", "start.acct.full": "Full until {when}",
     "start.model": "Model", "start.model.aria": "Claude model this session runs on",
     "start.acct.unknown": "Use not known now", "start.acct.pick": "Pick an account above to start this session.",
@@ -156,9 +156,8 @@ const I18N = {
     "acctc.one": "This session can go on in {other} ({pct}% used). Its conversation moves with it.", "acctc.one.nopct": "This session can go on in {other}. Its conversation moves with it.",
     "acctc.many": "This session can go on in another account. Its conversation moves with it.", "acctc.none": "No other account has room now. This session waits here.",
     "acctc.go": "Go on in {name}", "acctc.used": "{pct}% used", "acctc.failed": "Could not move the session: {why}",
-    "start.hint": "Say something or type below to begin.", "start.claude.about": "Reads code, runs tools, does the work",
-    "start.persona.about": "Answers in its own way", "start.off": "Cannot answer now: {why}", "start.offnow": "Cannot answer now",
-    "start.many": "{n} assistants", "start.m.here": "Always on", "start.m.peer": "Only while it is awake", "start.m.asleep": "Asleep",
+    "start.hint": "Say something or type below to begin.",
+    "start.m.here": "Always on", "start.m.peer": "Only while it is awake", "start.m.asleep": "Asleep",
     "start.asleep": "{name} is asleep. Pick another place to run this session.", "mchip.title": "Runs on {name}",
     "age.now": "now", "age.m": "{n}m", "age.h": "{n}h", "age.d": "{n}d", "tab.new": "New",
     // the wait card, the list and the stage
@@ -177,7 +176,7 @@ const I18N = {
     "img.fail": "Could not send the image: {why}", "img.sending": "Sending the image",
     "tools.name": "Tools", "tools.play": "Play the last answer", "tools.camera": "Camera", "tools.copy": "Copy the message",
     "act.clear": "Clear", "act.cleared": "The message was cleared.", "act.undo": "Undo", "rec.discard": "Discard", "hf.stop": "Stop",
-    "player.speaking": "{who} is speaking", "player.hint": "tap a word to jump", "draft": "Draft",
+    "player.speaking": "Claude is speaking", "player.hint": "tap a word to jump", "draft": "Draft",
     "drawer.tip": "Swipe up for full screen", "code.copy": "Copy", "code.copied": "Copied",
     "attach.name": "Continue in a terminal", "ask.name": "Claude asks", "act.startwork": "Start work", "act.promptcopy": "Copy",
     "act.started": "Started a session in {folder}.", "act.startfail": "Work did not start: {why}",
@@ -219,9 +218,7 @@ const I18N = {
     "s.more": "Show all",
     "q.sent": "Sent",
     "q.read": "Read by Claude",
-    "who.name": "Who answers this session", "who.claude": "Claude",
-    "who.missing": "No persona “{id}” is set up here, so Claude answers this session.",
-    "src.name": "Sources", "kept": "Kept in {who}'s memory as {kind} {id}.", "kept.item": "item",
+    "src.name": "Sources",
     "s.less": "Show less",
     "s.answer": "Answer {n}",
     "s.corrected": "Replaced by your correction",
@@ -248,27 +245,8 @@ const I18N = {
   },
 };
 const uiLang = "en";        // the language of the page's words: always English
-// Who answers this note when it is not Claude: a persona (the server's talk_personas.py), as {id, name}. On the page with no
-// call it is the one chosen in the row above the field (pickedPersona, never stored: every new page starts on Claude), then the
-// one the note was made with. Every word of the page that names the answerer says "Claude"; on a persona's note t() says the
-// persona's name there instead, so no string is written twice.
-let pickedPersona = "";
-function personaOf() {
-  if (CFG.personaOf) return CFG.personaOf;
-  if (CFG.note && CFG.note.persona) return CFG.note.persona;
-  if (typeof view === "object" && view && view.persona) return view.persona;
-  if (pickedPersona && !CFG.token) return (CFG.personas || []).find(p => p.id === pickedPersona) || null;
-  return null;
-}
-const WHO_KEEPS = /^(who\.|note\.noattach$)/;   // the words that mean Claude itself, whoever answers
-function asAnswerer(s, who) { return s.replace(/(^|[^\p{L}\p{N}])Claude(?![\p{L}\p{N}])/gu, (_, pre) => pre + who); }
 function t(key, vars) {
   let s = (I18N[uiLang] && I18N[uiLang][key]) ?? I18N.en[key] ?? key;
-  const p = personaOf();
-  if (p && p.name) {
-    if (key === "ph.talk") return p.placeholder || t("ph.ask", {who: p.name});
-    if (!WHO_KEEPS.test(key)) s = asAnswerer(s, p.name);
-  }
   return vars ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? "")) : s;
 }
 // A count: the key's .one for 1, else .other; {n} is the count.
