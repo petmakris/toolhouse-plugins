@@ -1,0 +1,10 @@
+{
+  "java": { "start": "^import\\s" }, "kotlin": { "start": "^import\\s" }, "groovy": { "start": "^import\\s" }, "scala": { "start": "^import\\s" },
+  "typescript": { "start": "^\\s*import\\b(?!\\s*[(.])", "has": "['\"]" }, "tsx": { "start": "^\\s*import\\b(?!\\s*[(.])", "has": "['\"]" },
+  "javascript": { "start": "^\\s*import\\b(?!\\s*[(.])", "has": "['\"]" }, "jsx": { "start": "^\\s*import\\b(?!\\s*[(.])", "has": "['\"]" },
+  "vue": { "start": "^\\s*import\\b(?!\\s*[(.])", "has": "['\"]" },
+  "python": { "start": "^(import\\s|from\\s+\\S+\\s+import\\b)" },
+  "go": { "start": "^import\\b" }, "swift": { "start": "^(@\\w+\\s+)?import\\s" }, "proto": { "start": "^import\\s" },
+  "rust": { "start": "^(pub\\s+)?use\\s", "has": ";" }, "csharp": { "start": "^(global\\s+)?using\\s+[\\w.=\\s]+;" }, "php": { "start": "^use\\s", "has": ";" },
+  "c": { "start": "^\\s*#\\s*include\\b" }, "cpp": { "start": "^\\s*#\\s*include\\b" }, "scss": { "start": "^@(use|import|forward)\\s" }
+}

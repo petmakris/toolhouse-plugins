@@ -19,6 +19,7 @@ from webcompanion import api as wc
 
 KIND = "web-diff"
 STATIC = Path(__file__).resolve().parent / "static"
+IMPORTS = json.loads((STATIC / "imports.json").read_text())
 WORKTREE = "worktree"
 MAX_TEXT = 900_000  # a file over this is listed and not shown: an item holds 2 MB, both sides and JSON escapes included
 LANGS = {
@@ -134,12 +135,45 @@ def collect(repo: str, base: str, head: str, known: dict | None = None) -> list[
             f["hunks"] = once((*names, hashlib.sha256(right).digest()), lambda: hunks(
                 git(repo, "diff", "-U0", "-M", "--histogram", "--no-color", "--no-ext-diff", *rng, "--", *names).decode("utf-8", "replace")))
         f["gone"], f["add"] = sum(h[1] for h in f["hunks"]), sum(h[3] for h in f["hunks"])
+        if f["status"] not in "AD":
+            f["gone"], f["add"] = without_imports(f)
+            f["quiet"] = bool(f["hunks"]) and not f["gone"] and not f["add"]
     return sorted(files, key=lambda f: f["path"])
 
 
 def split_lines(text: str) -> list[str]:
     lines = text.split("\n")
     return lines[:-1] if lines and lines[-1] == "" else lines
+
+
+def import_lines(lines: list[str], lang: str) -> set[int]:
+    """The lines (from 1) that import something, as importLines of static/rows.js finds them."""
+    rule, out, i = IMPORTS.get(lang), set(), 0
+    while rule and i < len(lines):
+        end = i
+        if re.search(rule["start"], lines[i]):
+            depth, seen = 0, False
+            for j in range(i, min(len(lines), i + 200)):
+                depth += len(re.findall(r"[({]", lines[j])) - len(re.findall(r"[)}]", lines[j]))
+                seen = seen or bool(re.search(rule.get("has", ""), lines[j]))
+                if depth <= 0 and seen:
+                    end = j
+                    break
+            out.update(range(i + 1, end + 2))
+        i = end + 1
+    return out
+
+
+def without_imports(f: dict) -> tuple[int, int]:
+    """The removed and added lines that are no imports; a blank line that comes or goes with them does not count either."""
+    sides = [(split_lines(f[s]), import_lines(split_lines(f[s]), f["lang"])) for s in ("left", "right")]
+    n = [0, 0]
+    for h in f["hunks"]:
+        rest = [[i for i in range(h[2 * k], h[2 * k] + h[2 * k + 1]) if i not in sides[k][1]] for k in (0, 1)]
+        if len(rest[0]) + len(rest[1]) < h[1] + h[3] and not any(sides[k][0][i - 1].strip() for k in (0, 1) for i in rest[k]):
+            continue
+        n = [n[k] + len(rest[k]) for k in (0, 1)]
+    return n[0], n[1]
 
 
 class Page:
@@ -156,7 +190,7 @@ class Page:
         return self.ids[path]
 
     def show(self, files: list[dict], meta: dict | None = None) -> None:
-        listed = [dict({k: f[k] for k in ("path", "old", "status", "kind", "add", "gone")}, id=self.id_of(f["path"])) for f in files]
+        listed = [dict({k: f[k] for k in ("path", "old", "status", "kind", "add", "gone")}, id=self.id_of(f["path"]), quiet=f.get("quiet", False)) for f in files]
         body = {self.id_of(f["path"]): {k: f[k] for k in ("path", "lang", "left", "right", "hunks", "mark")} | {"binary": f.get("binary", False)}
                 for f in files}
         rest = {"__files__": {"files": listed}} | ({"__meta__": meta} if meta else {})

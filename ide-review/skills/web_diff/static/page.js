@@ -1,5 +1,5 @@
 // The page of one diff: one file at a time, both sides edge to edge, nothing between them.
-import { align, changes, follows, moved, pieces, splitLines, wordDiff } from "./rows.js";
+import { align, changes, foldImports, isChange, follows, moved, pieces, splitLines, wordDiff } from "./rows.js";
 import { inOrder, tree } from "./tree.js";
 import { THEMES, readable } from "./themes.js";
 import { move, copied, ends } from "./caret.js";
@@ -110,7 +110,7 @@ function marksIn(rows, left, right, seen = new Map()) {
 
 function prepare(body) {
   const left = splitLines(body.left), right = splitLines(body.right);
-  const rows = align(left.length, right.length, body.hunks);
+  const rows = foldImports(align(left.length, right.length, body.hunks), left, right, body.lang);
   marksIn(rows, left, right);
   const d = { ...body, left_text: body.left, right_text: body.right, left, right, rows, changes: changes(rows) };
   d.colours = {};
@@ -188,8 +188,12 @@ function draw(keep) {
   const out = document.createDocumentFragment();
   if (doc.binary) out.append(el("div", { className: "blank", textContent: "Not text, or too large to show" }));
   const talks = placeThreads();
+  const talksOf = (row) => [["l", row.l], ["r", row.r]].flatMap(([side, line]) => (line && talks.get(side + line)) || []).filter((t) => !isShut(t.anchor));
+  // A block of imports is one line until it is opened, or somebody talks about it.
+  const opened = new Set(doc.rows.flatMap((row) => (row.fold !== undefined && (unfolded.has(f.path) || talksOf(row).length) ? [row.fold] : [])));
   doc.rows.forEach((row, i) => {
-    const r = el("div", { className: "row " + row.t });
+    if (row.fold === i) out.append(importsBar(opened.has(i)));
+    const r = el("div", { className: "row " + row.t + (row.fold === undefined || opened.has(row.fold) ? "" : " hid") });
     r.dataset.i = i;
     if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l, groundOf(row, "l")));
     if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r, groundOf(row, "r")));
@@ -209,6 +213,13 @@ function draw(keep) {
   showSpot(false);
 }
 
+const unfolded = new Set();  // files whose imports are open
+function importsBar(open) {
+  const b = el("button", { type: "button", className: "imports", onclick: () => { if (open) unfolded.delete(files[at].path); else unfolded.add(files[at].path); draw(true); } },
+    icon(open ? ICON.open : ICON.right), "imports");
+  b.setAttribute("aria-expanded", open);
+  return b;
+}
 const rowAt = (i) => code.querySelector(`.row[data-i="${i}"]`);
 function anchorRow() {
   const edge = code.getBoundingClientRect().top;
@@ -241,7 +252,7 @@ function drawMap() {
     const h = code.scrollHeight, base = code.getBoundingClientRect().top - code.scrollTop;
     for (const from of doc.changes) {
       let to = from;
-      while (to + 1 < doc.rows.length && doc.rows[to + 1].t !== "same") to++;
+      while (to + 1 < doc.rows.length && isChange(doc.rows[to + 1])) to++;
       const a = rowAt(from), b = rowAt(to);
       if (!a || !b) continue;
       const kinds = new Set(doc.rows.slice(from, to + 1).map((r) => r.t));
@@ -292,6 +303,15 @@ const linesOfDoc = (d, side) => (side === "l" ? d.left : d.right);
 const linesOf = (side) => linesOfDoc(doc, side);
 const runAt = (side, line) => { const n = code.querySelector(`.n[data-side="${side}"][data-line="${line}"]`); return n && n.nextSibling.firstChild; };
 
+const isHid = (run) => !!run && run.closest(".row").classList.contains("hid");
+// The cursor steps over closed imports.
+function over(spot, by) {
+  for (const d of [by, -by])
+    for (let line = spot.line; line >= 1 && line <= linesOf(spot.side).length; line += d)
+      if (!isHid(runAt(spot.side, line))) return line === spot.line ? spot : { ...spot, line, col: Math.min(spot.want ?? 0, linesOf(spot.side)[line - 1].length) };
+  return spot;
+}
+
 // A column of a line, as a place in its text nodes; and back.
 function placeOf(run, col) {
   const walk = document.createTreeWalker(run, NodeFilter.SHOW_TEXT);
@@ -314,6 +334,7 @@ function showSpot(follow = true) {
   if (!pos) return;
   const run = runAt(pos.side, pos.line);
   if (!run) { pos = null; return; }
+  if (isHid(run)) { unfolded.add(files[at].path); return draw(true); }
   pos.col = Math.min(pos.col, linesOf(pos.side)[pos.line - 1].length);
   code.dataset.pick = pos.side;
   const here = placeOf(run, pos.col), r = document.createRange();
@@ -354,7 +375,7 @@ function startSpot() {
   const row = doc.rows[doc.changes[Math.max(change, 0)] ?? 0];
   if (!row) return;
   const side = row.r ? "r" : "l";
-  pos = { side, line: row[side], col: 0, want: null, from: null };
+  pos = over({ side, line: row[side], col: 0, want: null, from: null }, 1);
   showSpot();
 }
 function dropSpot() { pos = null; showSpot(); getSelection().removeAllRanges(); code.focus({ preventScroll: true }); }
@@ -394,7 +415,9 @@ function spotKey(e) {
   const key = { Home: "ArrowLeft", End: "ArrowRight" }[e.key] || e.key;
   if (e.ctrlKey || !/^(Arrow(Left|Right|Up|Down)|Page(Up|Down))$/.test(key)) return false;
   const page = Math.max(1, Math.floor(code.clientHeight / code.querySelector(".row").offsetHeight) - 3);
+  const from = pos.line;
   pos = move(linesOf(pos.side), pos, key, { shift: e.shiftKey, word: e.altKey, edge: e.metaKey || key !== e.key, page });
+  if (pos.line !== from) pos = over(pos, pos.line < from ? -1 : 1);
   showSpot();
   return true;
 }
@@ -446,7 +469,11 @@ async function open(i) {
   if (u.again) { u.again = false; if (!u.conflict) setTimeout(() => saveFile(f.path)); }
   return u.doc;
 }
-function count(f, d) { f.add = d.hunks.reduce((n, h) => n + h[3], 0); f.gone = d.hunks.reduce((n, h) => n + h[1], 0); }
+function count(f, d) {
+  const changed = d.rows.filter(isChange);
+  f.add = changed.filter((r) => r.r).length; f.gone = changed.filter((r) => r.l).length;
+  f.quiet = !changed.length && d.rows.some((r) => r.t !== "same");
+}
 function withText(d, text, conflict) {
   if (conflict) {
     // The disk's version on the left, the typed one on the right.
@@ -463,7 +490,7 @@ function withText(d, text, conflict) {
   while (a < was.length && a < now.length && was[a] === now[a]) a++;
   while (b < was.length - a && b < now.length - a && was[was.length - 1 - b] === now[now.length - 1 - b]) b++;
   c.hunks = editHunks(d.hunks, d.left, now, a + 1, was.length - a - b, now.length - a - b);
-  c.rows = align(c.left.length, now.length, c.hunks);
+  c.rows = foldImports(align(c.left.length, now.length, c.hunks), c.left, now, c.lang);
   marksIn(c.rows, c.left, now);
   c.changes = changes(c.rows);
   return c;
@@ -481,7 +508,7 @@ function apply(line, removed, lines, after) {
   if (!doc.right.length) doc.right.push(""), lines = [""];
   for (const c of Object.values(doc.colours)) if (c.done && c.done.r) c.done.r.splice(line - 1, removed, ...lines.map((t, i) => (i < was.length ? carry(c.done.r[line - 1 + i], was[i], t) : null)));
   doc.hunks = editHunks(doc.hunks, doc.left, doc.right, line, removed, lines.length);
-  const rows = align(doc.left.length, doc.right.length, doc.hunks), old = doc.rows;
+  const rows = foldImports(align(doc.left.length, doc.right.length, doc.hunks), doc.left, doc.right, doc.lang), old = doc.rows;
   marksIn(rows, doc.left, doc.right, (doc.marks ||= new Map()));
   doc.rows = rows;
   doc.changes = changes(rows);
@@ -490,7 +517,7 @@ function apply(line, removed, lines, after) {
   if (!doc.conflict) count(f, doc);
   pos = { side: "r", want: null, from: null, ...after };
   // Typing inside a line redraws that line alone.
-  if (rows.length === old.length && rows.every((r, i) => r.t === old[i].t && r.l === old[i].l && r.r === old[i].r)) {
+  if (rows.length === old.length && rows.every((r, i) => r.t === old[i].t && r.l === old[i].l && r.r === old[i].r && r.fold === old[i].fold)) {
     rows.forEach((r, i) => { if (r.r >= line && r.r < line + lines.length) repaintRow(i); });
     drawWide();
     heads();
@@ -646,14 +673,20 @@ function takeDisk() {
 
 // ── moving ──────────────────────────────────────────────────────────────
 // Past the last change of a file comes the first of the next one, so one key reads the whole branch.
+// The next file with something to read: one whose imports alone changed is passed over.
+function beyond(by) {
+  let i = at + by;
+  while (files[i] && files[i].quiet) i += by;
+  return i;
+}
 function step(by) {
   if (!doc || (by > 0 && readOn())) return;
   const next = change < 0 && by < 0 ? doc.changes.length - 1 : change + by;
-  if (next < 0 || next >= doc.changes.length) return void go(at + by, by < 0 ? "last" : "first");
+  if (next < 0 || next >= doc.changes.length) return void go(beyond(by), by < 0 ? "last" : "first");
   change = next;
   for (const r of code.querySelectorAll(".now")) r.classList.remove("now");
   const from = doc.changes[change];
-  for (let i = from; i < doc.rows.length && doc.rows[i].t !== "same"; i++) { const r = rowAt(i); if (r) r.classList.add("now"); }
+  for (let i = from; i < doc.rows.length && isChange(doc.rows[i]); i++) { const r = rowAt(i); if (r) r.classList.add("now"); }
   const r = rowAt(from);
   if (r) code.scrollTop += r.getBoundingClientRect().top - code.getBoundingClientRect().top - code.clientHeight * 0.2;
   reach();
@@ -666,7 +699,7 @@ function readOn() {
   if (!doc.changes.length) return false;
   if (change < 0 && !isWhole()) return false;
   let end = doc.changes[Math.max(change, 0)];
-  while (end + 1 < doc.rows.length && doc.rows[end + 1].t !== "same") end++;
+  while (end + 1 < doc.rows.length && isChange(doc.rows[end + 1])) end++;
   const r = rowAt(end), view = code.getBoundingClientRect();
   if (!r || r.getBoundingClientRect().bottom <= view.bottom + 1) return false;
   const before = code.scrollTop;
@@ -680,7 +713,7 @@ function markSeen() {
   if (isSeen(f)) { delete saved.seen[f.path]; save(); return heads(); }
   saved.seen[f.path] = versions[f.id];
   save();
-  const next = files.findIndex((x, i) => i > at && !isSeen(x));
+  const next = files.findIndex((x, i) => i > at && !isSeen(x) && !x.quiet);
   if (next > 0) go(next); else heads();
 }
 
@@ -730,7 +763,7 @@ function drawFiles() {
   };
   const leaf = ({ name, file: f }, depth) => {
     const i = files.indexOf(f);
-    const b = line("file " + f.status + (isSeen(f) ? " seen" : ""), depth, { title: f.path, onclick: () => { toggleFiles(false); go(i); } });
+    const b = line("file " + f.status + (isSeen(f) ? " seen" : "") + (f.quiet ? " quiet" : ""), depth, { title: f.path, onclick: () => { toggleFiles(false); go(i); } });
     b.setAttribute("aria-current", i === at);
     b.append(icon(ICON.seen), el("i", { className: "sign " + (ROUND.has(f.kind) ? "round " : "") + f.kind, textContent: SIGN[f.kind] || "≡" }), el("span", { textContent: name }));
     if (isDirty(f.path)) b.classList.add("unsaved");

@@ -31,6 +31,9 @@ body.full #edge:hover + #bar, body.full #bar:hover, body.full #bar:focus-within 
 .row { display: grid; grid-template-columns: 50% 50%; }
 .one .row { grid-template-columns: 100%; }
 .side { display: flex; min-width: 0; }
+.row.hid { display: none; }
+.imports { display: flex; align-items: center; gap: .5ch; width: 100%; padding-left: .5ch; font: inherit; color: var(--dim); } .imports:hover { color: var(--ink); background: var(--lift); }
+.imports svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .n { flex: none; width: calc(var(--digits) * 1ch + 1ch); padding-right: .5ch; text-align: right; color: var(--dim); user-select: none; cursor: pointer; font: inherit; line-height: inherit; align-self: stretch; display: block; }
 button.n { display: flex; justify-content: flex-end; align-items: flex-start; }
 .n:hover, .n.said { background: var(--accent); color: var(--bg); }
@@ -108,7 +111,7 @@ body.full #map { top: 0; }
 .dir small { color: var(--dim); } .dir svg:nth-child(2) { color: var(--dim); } .module > span { font-weight: 600; } .module svg:nth-child(2) { color: var(--accent); }
 .dir.seen > span { color: var(--dim); }
 .file[aria-current="true"] { background-color: var(--bg); box-shadow: inset 3px 0 var(--accent); }
-.file > svg { opacity: 0; } .file.seen > svg { opacity: 1; color: var(--plus); }
+.file.quiet { opacity: .5; } .file > svg { opacity: 0; } .file.seen > svg { opacity: 1; color: var(--plus); }
 .file .plus { margin-left: auto; width: 44px; text-align: right; } .file .minus { width: 44px; text-align: right; }
 .file.A > span, .file.R > span { color: var(--plus); } .file.M > span, .file.T > span { color: var(--accent); } .file.D > span { color: var(--dim); text-decoration: line-through; }
 .sign { flex: none; width: 18px; font: 600 10px/16px var(--code); font-variant-ligatures: none; text-align: center; color: var(--dim); }

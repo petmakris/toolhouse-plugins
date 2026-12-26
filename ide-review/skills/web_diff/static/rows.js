@@ -1,5 +1,7 @@
 // From two texts and git's changed ranges to the rows a page draws. No DOM here: tests run it under node.
 
+import IMPORTS from "./imports.json" with { type: "json" };
+
 export function splitLines(text) {
   const lines = text.split("\n");
   if (lines[lines.length - 1] === "") lines.pop();
@@ -25,9 +27,49 @@ export function align(leftCount, rightCount, hunks) {
   return rows;
 }
 
+// The lines (from 1) that import something, a statement over several lines included. push.py's import_lines does the same.
+export function importLines(lines, lang) {
+  const out = new Set(), rule = IMPORTS[lang];
+  if (!rule) return out;
+  const start = new RegExp(rule.start), has = new RegExp(rule.has || "");
+  for (let i = 0; i < lines.length; i++) {
+    if (!start.test(lines[i])) continue;
+    let depth = 0, seen = false, end = i;
+    for (let j = i; j < Math.min(lines.length, i + 200); j++) {
+      depth += (lines[j].match(/[({]/g) || []).length - (lines[j].match(/[)}]/g) || []).length;
+      seen ||= has.test(lines[j]);
+      if (depth <= 0 && seen) { end = j; break; }
+    }
+    for (; i < end; i++) out.add(i + 1);
+    out.add(end + 1);
+  }
+  return out;
+}
+
+// Marks the rows of a file's imports with `fold`: the index of the first row of their block. Blank rows between imports belong to it,
+// and changed blank rows at its ends.
+export function foldImports(rows, left, right, lang) {
+  const l = importLines(left, lang), r = importLines(right, lang);
+  const is = (row) => (l.has(row.l) || r.has(row.r)) && (!row.l || l.has(row.l) || !left[row.l - 1].trim()) && (!row.r || r.has(row.r) || !right[row.r - 1].trim());
+  const blank = (row) => (!row.l || !left[row.l - 1].trim()) && (!row.r || !right[row.r - 1].trim());
+  for (let i = 0; i < rows.length; i++) {
+    if (!is(rows[i])) continue;
+    let a = i, b = i;
+    for (let j = i + 1; j < rows.length && (is(rows[j]) || blank(rows[j])); j++) if (is(rows[j])) b = j;
+    while (a > 0 && rows[a - 1].t !== "same" && blank(rows[a - 1])) a--;
+    while (b + 1 < rows.length && rows[b + 1].t !== "same" && blank(rows[b + 1])) b++;
+    for (let j = a; j <= b; j++) rows[j].fold = a;
+    i = b;
+  }
+  return rows;
+}
+
+// Imports are managed by the editor, so a change of theirs is none for the reader.
+export const isChange = (row) => row.t !== "same" && row.fold === undefined;
+
 // The first row of each run of changed rows.
 export function changes(rows) {
-  return rows.map((row, i) => (row.t !== "same" && (i === 0 || rows[i - 1].t === "same") ? i : -1)).filter((i) => i >= 0);
+  return rows.map((row, i) => (isChange(row) && (i === 0 || !isChange(rows[i - 1])) ? i : -1)).filter((i) => i >= 0);
 }
 
 const words = (s) => s.match(/\w+|\s+|[^\w\s]/g) || [];

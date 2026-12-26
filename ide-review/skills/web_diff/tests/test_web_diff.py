@@ -288,3 +288,38 @@ def test_a_message_names_files_and_shows_changes():
     assert got["html"][0][1].startswith("<script>")
     assert got["html"][1] == ["p", "x"]
     assert got["choices"] == [[], [["div", "YesNo"]]]
+
+
+IMPORTING = {
+    "java": ("package a;\n\nimport a.B;\n\nimport static a.C.d;\n\nclass X {\n  int important;\n}", {3, 5}),
+    "typescript": ("import {\n  a,\n} from 'x';\nimport 'y';\nconst z = import('q');\nimport.meta.url;", {1, 2, 3, 4}),
+    "python": ("import os\nfrom a import (\n    b,\n)\nfrom_here = 1", {1, 2, 3, 4}),
+    "go": ("import (\n  \"fmt\"\n)\nfunc x() {}", {1, 2, 3}),
+    "yaml": ("import: x", set()),
+}
+
+
+def test_imports_are_found_alike_on_both_ends():
+    got = node("""
+      const { importLines } = await import(%s);
+      const all = %s;
+      console.log(JSON.stringify(Object.fromEntries(Object.entries(all).map(([k, t]) => [k, [...importLines(t.split("\\n"), k)]]))));
+    """ % (json.dumps((HERE / "static/rows.js").as_uri()), json.dumps({k: v[0] for k, v in IMPORTING.items()})))
+    for lang, (text, lines) in IMPORTING.items():
+        assert push.import_lines(text.split("\n"), lang) == lines, lang
+        assert set(got[lang]) == lines, lang
+
+
+def test_a_change_of_imports_is_no_change():
+    left, right = "package a;\n\nimport a.B;\n\nclass X {\n  int a;\n}\n", "package a;\n\nimport a.B;\n\nimport a.C;\n\nclass X {\n  int b;\n}\n"
+    hunks = [[5, 0, 5, 2], [6, 1, 8, 1]]
+    f = {"left": left, "right": right, "hunks": hunks, "lang": "java"}
+    assert push.without_imports(f) == (1, 1)
+    assert push.without_imports({**f, "hunks": hunks[:1]}) == (0, 0)
+    got = node("""
+      const { align, changes, foldImports, splitLines } = await import(%s);
+      const [l, r] = [%s, %s].map(splitLines);
+      const rows = foldImports(align(l.length, r.length, %s), l, r, "java");
+      console.log(JSON.stringify([changes(rows).map((i) => rows[i].r), rows.filter((x) => x.fold !== undefined).map((x) => x.r)]));
+    """ % (json.dumps((HERE / "static/rows.js").as_uri()), json.dumps(left), json.dumps(right), json.dumps(hunks)))
+    assert got == [[8], [3, 4, 5, 6]]
