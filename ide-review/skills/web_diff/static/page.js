@@ -50,9 +50,9 @@ const look = { theme: "black", size: 12, ...(() => { try { return JSON.parse(loc
 if (!THEMES[look.theme]) look.theme = "black";
 const theme = () => THEMES[look.theme];
 const shades = new Map();
-const shade = (colour, t = theme(), marked = false) => {
-  const k = t.name + colour + marked;
-  if (!shades.has(k)) shades.set(k, readable(colour, t, marked));
+const shade = (colour, t = theme(), ground = "bg") => {
+  const k = t.name + colour + ground;
+  if (!shades.has(k)) shades.set(k, readable(colour, t, ground));
   return shades.get(k);
 };
 let files = [], nodes = [], versions = {}, threads = {};
@@ -135,7 +135,7 @@ function repaint(d) {
 }
 
 // ── drawing ─────────────────────────────────────────────────────────────
-function paintLine(side, line, marks) {
+function paintLine(side, line, marks, ground) {
   const text = (side === "l" ? doc.left : doc.right)[line - 1];
   const all = (doc.colours[theme().code] || {}).done;
   const toks = all && all[side] && all[side][line - 1];
@@ -145,7 +145,7 @@ function paintLine(side, line, marks) {
   for (const p of pieces(toks && toks.length ? toks : [{ content: text }], marks)) {
     const s = document.createElement(p.mark ? "mark" : "span");
     s.textContent = p.text;
-    if (p.color) s.style.color = shade(p.color, theme(), p.mark);
+    if (p.color) s.style.color = shade(p.color, theme(), p.mark ? ground + "Word" : ground);
     if (p.italic) s.style.fontStyle = "italic";
     if (p.bold) s.style.fontWeight = "700";
     run.append(s);
@@ -153,12 +153,12 @@ function paintLine(side, line, marks) {
   return c;
 }
 
-function sideOf(side, line, marks) {
+function sideOf(side, line, marks, ground) {
   if (!line) return el("div", { className: `side ${side} none` });
   const n = el("button", { type: "button", className: "n", textContent: line, title: "Comment", tabIndex: -1 });
   n.dataset.side = side;
   n.dataset.line = line;
-  return el("div", { className: "side " + side }, n, paintLine(side, line, marks));
+  return el("div", { className: "side " + side }, n, paintLine(side, line, marks, ground));
 }
 
 function draw(keep) {
@@ -174,8 +174,8 @@ function draw(keep) {
   doc.rows.forEach((row, i) => {
     const r = el("div", { className: "row " + row.t });
     r.dataset.i = i;
-    if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l));
-    if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r));
+    if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l, !one && (row.t === "del" || row.t === "mod") ? "del" : "bg"));
+    if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r, !one && (row.t === "add" || row.t === "mod") ? "add" : "bg"));
     out.append(r);
     for (const [side, line] of [["l", row.l], ["r", row.r]])
       for (const t of (line && talks.get(side + line)) || []) {
@@ -376,6 +376,8 @@ function wear(change) {
   if (doc) { redraw(); repaint(doc); }
   if (!looks.hidden) markLook();
 }
+// The code's text only; the bar and the panels keep theirs. The line at the top stays there.
+function resize(by) { wear({ size: Math.min(28, Math.max(8, look.size + by)) }); }
 function markLook() {
   for (const b of looks.querySelectorAll(".theme")) b.setAttribute("aria-pressed", b.dataset.theme === look.theme);
   looks.querySelector(".sizes span").textContent = look.size;
@@ -390,7 +392,7 @@ function toggleLook(show = looks.hidden) {
       const lines = SAMPLE.map((text, i) => {
         const c = el("code", { textContent: text });
         c.style.background = i ? t.add : t.del;
-        c.style.color = shade(t.ink, t);
+        c.style.color = shade(t.ink, t, i ? "add" : "del");
         return c;
       });
       const b = el("button", { type: "button", className: "theme", onclick: () => wear({ theme: id }) }, el("b", { textContent: t.name }), ...lines);
@@ -399,11 +401,10 @@ function toggleLook(show = looks.hidden) {
       b.style.color = t.ink;
       looks.append(b);
       import("./shiki/index.js").then((s) => s.tokens(SAMPLE.join("\n"), "java", t.code)).then((toks) => lines.forEach((c, i) =>
-        c.replaceChildren(...toks[i].map((k) => { const x = el("span", { textContent: k.content }); x.style.color = shade(k.color, t); return x; }))), () => {});
+        c.replaceChildren(...toks[i].map((k) => { const x = el("span", { textContent: k.content }); x.style.color = shade(k.color, t, i ? "add" : "del"); return x; }))), () => {});
     }
-    const resize = (by) => () => wear({ size: Math.min(20, Math.max(9, look.size + by)) });
-    const less = el("button", { type: "button", textContent: "A", title: "Smaller", onclick: resize(-1) });
-    const more = el("button", { type: "button", textContent: "A", title: "Bigger", onclick: resize(1) });
+    const less = el("button", { type: "button", textContent: "A", title: "Smaller (⌘−)", onclick: () => resize(-1) });
+    const more = el("button", { type: "button", textContent: "A", title: "Bigger (⌘+)", onclick: () => resize(1) });
     less.setAttribute("aria-label", "Smaller");
     more.setAttribute("aria-label", "Bigger");
     looks.append(el("div", { className: "sizes" }, less, el("span"), more));
@@ -538,6 +539,8 @@ document.addEventListener("keydown", (e) => {
   const run = (f) => { e.preventDefault(); f(); };
   if (e.altKey && e.metaKey && e.key === "ArrowDown") return run(() => step(1));
   if (e.altKey && e.metaKey && e.key === "ArrowUp") return run(() => step(-1));
+  if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "=" || e.key === "+")) return run(() => resize(1));
+  if (e.metaKey && !e.altKey && !e.ctrlKey && e.key === "-") return run(() => resize(-1));
   if (e.key === "Escape" && !looks.hidden) return run(() => toggleLook(false));
   if (e.key === "Escape" && !list.hidden) return run(() => toggleFiles(false));
   if (e.metaKey || e.ctrlKey || e.altKey) return;

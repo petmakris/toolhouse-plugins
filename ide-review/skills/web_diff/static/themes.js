@@ -7,7 +7,7 @@ export const THEMES = {
   "dark-plus": { ...dark, name: "Dark+", code: "dark-plus", bg: "#1e1e1e", ink: "#d4d4d4", dim: "#9a9a9a", lift: "#2a2a2b", line: "#454545",
     add: "#373d29", addWord: "#55662f", del: "#4b1818", delWord: "#7a2424" },
   black: { ...dark, name: "Black", least: 7, code: "dark-plus", bg: "#000000", ink: "#f0f0f0", dim: "#a8a8a8", lift: "#1a1a1a", line: "#4a4a4a",
-    add: "#06300f", addWord: "#0b5a1f", del: "#45090c", delWord: "#7d1218" },
+    add: "#04260b", addWord: "#094718", del: "#3a0709", delWord: "#6e0f15" },
   contrast: { ...dark, name: "High contrast", least: 7, code: "github-dark-high-contrast", bg: "#0a0c10", ink: "#f0f3f6", dim: "#b3bac4", lift: "#1f242c", line: "#7a828e",
     accent: "#71b7ff", plus: "#4ae168", minus: "#ffb1af", add: "#08391c", addWord: "#0a5a28", del: "#4d1016", delWord: "#8c1d26" },
   "github-dark": { ...dark, name: "GitHub Dark", code: "github-dark-default", bg: "#0d1117", ink: "#e6edf3", dim: "#9aa4ae", lift: "#1c2129", line: "#3d444d",
@@ -30,13 +30,13 @@ export function contrast(a, b) {
   return (x + 0.05) / (y + 0.05);
 }
 
-// `colour`, moved towards white (or black on a light theme) until it reads on every line of the theme, or on its marked words.
-export function readable(colour, theme, marked = false) {
-  const grounds = marked ? [theme.addWord, theme.delWord] : [theme.bg, theme.add, theme.del];
-  const from = /^#[0-9a-f]{6}/i.test(colour || "") ? colour.slice(0, 7) : theme.ink;
-  const end = theme.scheme === "dark" ? 255 : 0;
-  for (let k = 0; ; k += 0.05) {
-    const c = "#" + rgb(from).map((v) => Math.round(v + (end - v) * Math.min(k, 1)).toString(16).padStart(2, "0")).join("");
-    if (k >= 1 || grounds.every((b) => contrast(c, b) >= theme.least)) return c;
+// `colour` as the theme has it when it reads on that ground (bg, add, del, addWord, delWord); else every channel moves the same
+// way until it does. Its own strength stays, where mixing in white would wash it out.
+export function readable(colour, theme, ground = "bg") {
+  const from = rgb(/^#[0-9a-f]{6}/i.test(colour || "") ? colour : theme.ink);
+  const by = theme.scheme === "dark" ? 4 : -4;
+  for (let d = 0; ; d += by) {
+    const c = "#" + from.map((v) => Math.min(255, Math.max(0, v + d)).toString(16).padStart(2, "0")).join("");
+    if (Math.abs(d) >= 256 || contrast(c, theme[ground]) >= theme.least) return c;
   }
 }
