@@ -1,6 +1,6 @@
 """Builds one diff of a checkout as webcompanion items and opens it as a page.
 
-Each changed file is one item, `file:<n>`: both whole texts and git's own line ranges, so the page can unfold any part.
+Each changed file is one item, `file:<n>`: both whole texts and git's own line ranges, so the page shows the file whole.
 `__files__` lists them in reading order, `__meta__` names the checkout and the two sides. Run again with `--sid` to
 bring an open page up to date: the page redraws by itself.
 """

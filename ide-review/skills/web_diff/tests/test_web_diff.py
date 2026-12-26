@@ -90,17 +90,15 @@ def test_rows_show_every_line_once_and_pair_equal_lines(repo):
 
 def test_marks_and_moved_comments():
     got = node("""
-      import { folds, moved, pieces, wordDiff } from %s;
+      import { moved, pieces, wordDiff } from %s;
       const w = wordDiff("save(order);", "save(cart);");
       process.stdout.write(JSON.stringify({ w, far: wordDiff("abc def", "xyz + 1"),
         p: pieces([{ content: "save(" }, { content: "cart);" }], w.r).map((p) => [p.text, p.mark]),
-        moved: [moved(["a", "b", "x"], 1, "x"), moved(["a"], 1, "gone")],
-        folds: folds(Array.from({ length: 30 }, (_, i) => ({ t: i === 15 ? "mod" : "same" }))) }));
+        moved: [moved(["a", "b", "x"], 1, "x"), moved(["a"], 1, "gone")] }));
     """ % json.dumps((HERE / "static/rows.js").as_uri()))
     assert got["w"] == {"l": [[5, 10]], "r": [[5, 9]]} and got["far"] is None
     assert got["p"] == [["save(", False], ["cart", True], [");", False]]
     assert got["moved"] == [3, 0]
-    assert got["folds"] == [{"from": 0, "to": 11}, {"from": 20, "to": 30}]
 
 
 def test_every_theme_keeps_its_promised_contrast_on_every_line():

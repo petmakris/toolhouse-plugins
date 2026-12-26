@@ -6,7 +6,7 @@ description: Open a diff as a full-window web page, both sides edge to edge in V
 # web-diff
 
 One page for one diff: a file at a time, old on the left and new on the right with nothing between them. An added or
-deleted file takes the whole width. The page needs the webcompanion daemon (`/doctor` checks it).
+deleted file takes the whole width. Every file is shown whole, never folded. The page needs the webcompanion daemon (`/doctor` checks it).
 
 ## Open
 

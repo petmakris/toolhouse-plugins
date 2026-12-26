@@ -1,5 +1,5 @@
 // The page of one diff: one file at a time, both sides edge to edge, nothing between them.
-import { align, changes, folds, moved, pieces, splitLines, wordDiff } from "./rows.js";
+import { align, changes, moved, pieces, splitLines, wordDiff } from "./rows.js";
 import { THEMES, readable } from "./themes.js";
 
 const css = document.createElement("link");
@@ -25,7 +25,7 @@ const icon = (d) => {
 };
 const ICON = {
   files: "M2 4h12M2 8h12M2 12h12", left: "M10 3L5 8l5 5", right: "M6 3l5 5-5 5", up: "M8 13V3M4 7l4-4 4 4", down: "M8 3v10M4 9l4 4 4-4",
-  unfold: "M5 5l3-3 3 3M5 11l3 3 3-3M2 8h12", seen: "M3 8.5l3.5 3.5L13 4.5",
+  seen: "M3 8.5l3.5 3.5L13 4.5",
   drop: "M4 4l8 8M12 4l-8 8", look: "M8 2a6 6 0 1 0 0 12zM8 2a6 6 0 0 1 0 12",
   full: "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4",
 };
@@ -53,7 +53,7 @@ const shade = (colour, t = theme(), marked = false) => {
   return shades.get(k);
 };
 let files = [], versions = {}, threads = {};
-let at = -1, doc = null, change = -1, whole = false, asking = null, drawing = 0;
+let at = -1, doc = null, change = -1, asking = null, drawing = 0;
 const drafts = {};
 const cache = new Map();
 
@@ -65,14 +65,13 @@ const name = el("button", { type: "button", id: "name", title: "Files", onclick:
 const place = el("span", { className: "count" });
 const size = el("span", { className: "count" });
 const spot = el("span", { className: "count" });
-const unfold = button("unfold", "Whole file", () => { whole = !whole; draw(true); });
 const seen = button("seen", "Seen, next file", markSeen);
 const full = button("full", "Full screen (F)", toggleFull);
 const bar = el("header", { id: "bar" },
   button("files", "Files", () => toggleFiles()), button("left", "Previous file (←)", () => go(at - 1)), place,
   button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }),
   button("up", "Previous change (⌥⌘↑)", () => step(-1)), spot, button("down", "Next change (⌥⌘↓)", () => step(1)),
-  unfold, button("look", "Theme and size", () => toggleLook()), seen, full);
+  button("look", "Theme and size", () => toggleLook()), seen, full);
 
 const isSeen = (f) => saved.seen[f.path] !== undefined && saved.seen[f.path] === versions[f.id];
 const anchorOf = (side, line) => `${files[at].path}:${side === "l" ? "old" : "new"}:${line}`;
@@ -96,7 +95,7 @@ function prepare(body) {
   const left = splitLines(body.left), right = splitLines(body.right);
   const rows = align(left.length, right.length, body.hunks);
   for (const row of rows) if (row.t === "mod") row.words = wordDiff(left[row.l - 1], right[row.r - 1]);
-  const d = { ...body, left_text: body.left, right_text: body.right, left, right, rows, folds: folds(rows), changes: changes(rows), open: new Set() };
+  const d = { ...body, left_text: body.left, right_text: body.right, left, right, rows, changes: changes(rows) };
   d.colours = {};
   return d;
 }
@@ -116,7 +115,7 @@ async function go(i, landing = "first") {
   // Colours are ready in a moment for most files: wait that long so the text does not change colour under the eye.
   await Promise.race([colour(next), new Promise((done) => setTimeout(done, 250))]);
   if (mine !== drawing) return;
-  at = i; doc = next; whole = false; asking = null; change = -1;
+  at = i; doc = next; asking = null; change = -1;
   saved.file = files[i].path;
   save();
   draw(false);
@@ -168,20 +167,7 @@ function draw(keep) {
   const out = document.createDocumentFragment();
   if (doc.binary) out.append(el("div", { className: "blank", textContent: "Not text, or too large to show" }));
   const talks = placeThreads();
-  const closed = whole ? [] : doc.folds.filter((g) => !doc.open.has(g.from));
-  let g = 0;
   doc.rows.forEach((row, i) => {
-    while (g < closed.length && closed[g].to <= i) g++;
-    const fold = closed[g];
-    if (fold && i >= fold.from) {
-      const talk = talks.has("l" + row.l) || talks.has("r" + row.r);
-      if (i === fold.from) {
-        const b = el("button", { type: "button", className: "fold", textContent: "⋯ " + (fold.to - fold.from), title: "Show these lines" });
-        b.dataset.from = fold.from;
-        out.append(b);
-      }
-      if (!talk) return;
-    }
     const r = el("div", { className: "row " + row.t });
     r.dataset.i = i;
     if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l));
@@ -218,8 +204,6 @@ function heads() {
   size.replaceChildren(el("span", { className: "plus", textContent: "+" + f.add }), " ", el("span", { className: "minus", textContent: "−" + f.gone }));
   spot.textContent = `${change + 1}/${doc.changes.length}`;
   seen.setAttribute("aria-pressed", isSeen(f));
-  unfold.setAttribute("aria-pressed", whole);
-  unfold.disabled = !doc.folds.length;
 }
 
 function drawMap() {
@@ -463,8 +447,6 @@ function focusBox(anchor, caret) {
 }
 
 code.addEventListener("click", (e) => {
-  const fold = e.target.closest(".fold");
-  if (fold) { doc.open.add(+fold.dataset.from); return draw(true); }
   const n = e.target.closest(".n");
   if (!n) return;
   // The number is a switch: it opens the box of its line and closes it.

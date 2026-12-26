@@ -25,21 +25,6 @@ export function align(leftCount, rightCount, hunks) {
   return rows;
 }
 
-// Runs of unchanged rows longer than they are worth become one fold: {from, to}, `to` excluded.
-export function folds(rows, context = 4, least = 4) {
-  const out = [];
-  let i = 0;
-  while (i < rows.length) {
-    if (rows[i].t !== "same") { i++; continue; }
-    let j = i;
-    while (j < rows.length && rows[j].t === "same") j++;
-    const from = i === 0 ? 0 : i + context, to = j === rows.length ? j : j - context;
-    if (to - from >= least && !(i === 0 && j === rows.length)) out.push({ from, to });
-    i = j;
-  }
-  return out;
-}
-
 // The first row of each run of changed rows.
 export function changes(rows) {
   return rows.map((row, i) => (row.t !== "same" && (i === 0 || rows[i - 1].t === "same") ? i : -1)).filter((i) => i >= 0);
