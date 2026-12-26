@@ -2,7 +2,8 @@
 import { align, changes, follows, moved, pieces, splitLines, wordDiff } from "./rows.js";
 import { inOrder, tree } from "./tree.js";
 import { THEMES, readable } from "./themes.js";
-import { move, copied } from "./caret.js";
+import { move, copied, ends } from "./caret.js";
+import { carry, comment, editHunks, indentOf, lineDiff, merge } from "./edit.js";
 
 const css = document.createElement("link");
 css.rel = "stylesheet";
@@ -97,10 +98,19 @@ function load(i) {
   return cache.get(key);
 }
 
+function marksIn(rows, left, right, seen = new Map()) {
+  for (const row of rows) {
+    if (row.t !== "mod") continue;
+    const a = left[row.l - 1], b = right[row.r - 1], k = a + "\n" + b;
+    if (!seen.has(k)) seen.set(k, wordDiff(a, b));
+    row.words = seen.get(k);
+  }
+}
+
 function prepare(body) {
   const left = splitLines(body.left), right = splitLines(body.right);
   const rows = align(left.length, right.length, body.hunks);
-  for (const row of rows) if (row.t === "mod") row.words = wordDiff(left[row.l - 1], right[row.r - 1]);
+  marksIn(rows, left, right);
   const d = { ...body, left_text: body.left, right_text: body.right, left, right, rows, changes: changes(rows) };
   d.colours = {};
   return d;
@@ -117,7 +127,7 @@ function colour(d) {
 async function go(i, landing = "first") {
   if (i < 0 || i >= files.length) return;
   const mine = ++drawing;
-  const next = await load(i);
+  const next = await open(i);
   // Colours are ready in a moment for most files: wait that long so the text does not change colour under the eye.
   await Promise.race([colour(next), new Promise((done) => setTimeout(done, 250))]);
   if (mine !== drawing) return;
@@ -127,7 +137,7 @@ async function go(i, landing = "first") {
   draw(false);
   repaint(next);
   if (landing === "last") step(-1);
-  else if (doc.changes.length && files[i].status !== "A" && files[i].status !== "D") step(1);
+  else if (doc.changes.length && !isWhole()) step(1);
   else { code.scrollTop = 0; wide.scrollLeft = 0; change = doc.changes.length ? 0 : -1; heads(); }
   load(i + 1);
 }
@@ -163,11 +173,15 @@ function sideOf(side, line, marks, ground) {
   return el("div", { className: "side " + side }, n, paintLine(side, line, marks, ground));
 }
 
+// An added or deleted file has the whole width and no coloured ground.
+const isWhole = () => !doc.conflict && (files[at].status === "A" || files[at].status === "D");
+const groundOf = (row, side) => (isWhole() || row.t === "same" ? "bg" : side === "l" ? "del" : "add");
+
 function draw(keep) {
   const f = files[at];
   const top = keep ? anchorRow() : null;
   doc.painted = (doc.colours[theme().code] || {}).done ? theme().code : "";
-  const one = f.status === "A" ? "r" : f.status === "D" ? "l" : "";
+  const one = !isWhole() ? "" : f.status === "A" ? "r" : "l";
   code.className = one ? "one" : "";
   code.style.setProperty("--digits", String(Math.max(doc.left.length, doc.right.length)).length);
   const out = document.createDocumentFragment();
@@ -176,8 +190,8 @@ function draw(keep) {
   doc.rows.forEach((row, i) => {
     const r = el("div", { className: "row " + row.t });
     r.dataset.i = i;
-    if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l, !one && (row.t === "del" || row.t === "mod") ? "del" : "bg"));
-    if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r, !one && (row.t === "add" || row.t === "mod") ? "add" : "bg"));
+    if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l, groundOf(row, "l")));
+    if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r, groundOf(row, "r")));
     out.append(r);
     for (const [side, line] of [["l", row.l], ["r", row.r]])
       for (const t of (line && talks.get(side + line)) || []) {
@@ -206,7 +220,13 @@ function anchorRow() {
 
 function heads() {
   const f = files[at], cut = f.path.lastIndexOf("/") + 1;
-  document.title = f.path.slice(cut);
+  const u = unsaved[f.path], dirty = isDirty(f.path);
+  document.title = (dirty ? "● " : "") + f.path.slice(cut);
+  keepButton.hidden = !dirty;
+  keepButton.textContent = u && u.conflict ? "Keep mine" : "Save";
+  keepButton.title = (u && u.failed ? "Not saved: " + u.failed : u && u.conflict ? "The disk's version is on the left, yours on the right" : "Not on the disk yet") + " (⌘S)";
+  keepButton.className = u && u.failed ? "failed" : "";
+  takeButton.hidden = !(dirty && u.conflict);
   name.replaceChildren(el("b", { textContent: f.path.slice(cut) }), el("span", { textContent: f.path.slice(0, Math.max(0, cut - 1)) }));
   place.textContent = `${at + 1}/${files.length}`;
   size.replaceChildren(el("span", { className: "plus", textContent: "+" + f.add }), " ", el("span", { className: "minus", textContent: "−" + f.gone }));
@@ -216,7 +236,7 @@ function heads() {
 
 function drawMap() {
   map.replaceChildren();
-  if (files[at].status !== "A" && files[at].status !== "D") {
+  if (!isWhole()) {
     const h = code.scrollHeight, base = code.getBoundingClientRect().top - code.scrollTop;
     for (const from of doc.changes) {
       let to = from;
@@ -264,7 +284,7 @@ function drawThumb() {
 }
 
 // ── the cursor ──────────────────────────────────────────────────────────
-// A click puts it in the code; it moves and selects as in an editor, and changes nothing. While it is there the arrow keys are its own.
+// A click puts it in the code; it moves and selects as in an editor. While it is there the arrow keys are its own.
 let pos = null;
 const caret = el("i", { className: "caret" });
 const linesOfDoc = (d, side) => (side === "l" ? d.left : d.right);
@@ -289,6 +309,7 @@ function spotOf(node, offset) {
 
 function showSpot(follow = true) {
   caret.remove();
+  if (window.CSS && CSS.highlights) CSS.highlights.delete("pick");
   if (!pos) return;
   const run = runAt(pos.side, pos.line);
   if (!run) { pos = null; return; }
@@ -302,7 +323,20 @@ function showSpot(follow = true) {
   run.append(caret);
   for (const a of caret.getAnimations()) a.currentTime = 0;
   const other = pos.from && runAt(pos.side, pos.from.line);
-  getSelection().setBaseAndExtent(...(other ? placeOf(other, pos.from.col) : here), ...here);
+  const there = other ? placeOf(other, pos.from.col) : here;
+  if (editing()) {
+    // The keyboard writes into `typed`, which takes the browser's one selection: this one is painted.
+    const free = [null, document.body, code, typed].includes(document.activeElement), at = caret.getBoundingClientRect();
+    typed.style.left = at.left + "px";
+    typed.style.top = at.top + "px";
+    if (other) {
+      const pick = document.createRange(), back = pos.from.line < pos.line || (pos.from.line === pos.line && pos.from.col < pos.col);
+      pick.setStart(...(back ? there : here));
+      pick.setEnd(...(back ? here : there));
+      CSS.highlights.set("pick", new Highlight(pick));
+    }
+    if ((follow || free) && document.activeElement !== typed) { getSelection().removeAllRanges(); typed.focus({ preventScroll: true }); }
+  } else getSelection().setBaseAndExtent(...there, ...here);
   if (!follow) return;
   const view = code.getBoundingClientRect(), row = run.closest(".row").getBoundingClientRect(), room = row.height * 2;
   if (row.top < view.top + room) code.scrollTop -= view.top + room - row.top;
@@ -322,7 +356,7 @@ function startSpot() {
   pos = { side, line: row[side], col: 0, want: null, from: null };
   showSpot();
 }
-function dropSpot() { pos = null; caret.remove(); getSelection().removeAllRanges(); }
+function dropSpot() { pos = null; showSpot(); getSelection().removeAllRanges(); code.focus({ preventScroll: true }); }
 
 // The browser makes the selection of a click or a drag; the cursor takes it over.
 function takeSelection(e) {
@@ -333,6 +367,7 @@ function takeSelection(e) {
     const hit = document.caretRangeFromPoint(e.clientX, e.clientY), got = hit && c.contains(hit.startContainer) && spotOf(hit.startContainer, hit.startOffset);
     const past = e.clientX >= run.getBoundingClientRect().right;
     pos = { side, line, col: past ? linesOf(side)[line - 1].length : got ? got.col : 0, want: null, from: null };
+    if (e.shiftKey && before && before.side === side) pos.from = before.from || { line: before.line, col: before.col };
   } else {
     const from = spotOf(s.anchorNode, s.anchorOffset), to = spotOf(s.focusNode, s.focusOffset);
     if (!from || !to || from.side !== to.side) { pos = null; caret.remove(); return; }
@@ -363,6 +398,251 @@ function spotKey(e) {
   return true;
 }
 
+// ── writing ─────────────────────────────────────────────────────────────
+// On a live page the right side takes what is typed. It reaches the disk with ⌘S, through live.py, and only over the content
+// this page was shown; until then it is kept here, in the browser too, whatever file is on screen.
+const DRAFTS = KEY + ":unsaved";
+const unsaved = (() => { try { return JSON.parse(localStorage.getItem(DRAFTS)) || {}; } catch (_) { return {}; } })();
+const history = {};  // path: what can be undone and done again
+let alive = false;
+const typed = el("textarea", { id: "typed", rows: 1, spellcheck: false, autocapitalize: "off", autocomplete: "off" });
+typed.setAttribute("aria-label", "Code");
+const keepButton = el("button", { type: "button", id: "keep", hidden: true, onclick: () => saveFile() });
+const takeButton = el("button", { type: "button", id: "take", hidden: true, textContent: "Take disk", onclick: () => takeDisk() });
+source.before(keepButton, takeButton);
+const isDirty = (path) => !!unsaved[path] && unsaved[path].text !== unsaved[path].was;
+const editing = () => !!pos && pos.side === "r" && !!doc && !!doc.mark && (doc.conflict || files[at].status !== "D") && (alive || !!unsaved[doc.path]) && api.writable;
+const textOf = (d) => d.right.join("\n") + (d.trail ? "\n" : "");
+
+let storing = null;
+function store() {
+  clearTimeout(storing);
+  storing = setTimeout(storeNow, 200);
+}
+function storeNow() {
+  const out = {};
+  for (const [path, u] of Object.entries(unsaved)) if (isDirty(path)) out[path] = { was: u.was, text: u.text, mark: u.mark, conflict: u.conflict };
+  try { localStorage.setItem(DRAFTS, JSON.stringify(out)); } catch (e) { console.warn("the unsaved text is kept in this tab only", e); }
+}
+addEventListener("pagehide", storeNow);
+
+// A file as the page shows it: what the disk holds, with what was typed and not saved on top.
+async function open(i) {
+  const f = files[i], u = unsaved[f.path];
+  if (versions[f.id] === undefined && u && u.doc) return u.doc;  // the disk has no change of this file any more; the typed one stays
+  const d = await load(i);
+  if (!u || !d.mark) return d;
+  if (u.doc && u.from === d) return u.doc;
+  if (d.right_text === u.text) { delete unsaved[f.path]; store(); return d; }
+  if (d.right_text !== u.was && !u.conflict) {
+    const both = merge(u.was, u.text, d.right_text);
+    if (both === null) u.conflict = true;
+    else { u.text = both; delete history[f.path]; }
+  }
+  Object.assign(u, { was: d.right_text, mark: d.mark, from: d, file: f, doc: withText(d, u.text, u.conflict) });
+  if (!u.conflict) count(f, u.doc);
+  store();
+  if (u.again) { u.again = false; if (!u.conflict) setTimeout(() => saveFile(f.path)); }
+  return u.doc;
+}
+function count(f, d) { f.add = d.hunks.reduce((n, h) => n + h[3], 0); f.gone = d.hunks.reduce((n, h) => n + h[1], 0); }
+function withText(d, text, conflict) {
+  if (conflict) {
+    // The disk's version on the left, the typed one on the right.
+    const c = prepare({ ...d, left: d.right_text, right: text, hunks: lineDiff(splitLines(d.right_text), splitLines(text)) });
+    return Object.assign(c, { conflict: true, trail: text.endsWith("\n") });
+  }
+  const c = { ...d, right: splitLines(text), right_text: text, trail: text.endsWith("\n") || !text, colours: {} };
+  if (text === d.right_text) {
+    for (const [t, was] of Object.entries(d.colours)) if (was.done) c.colours[t] = Object.assign(Promise.resolve(), { done: { l: was.done.l, r: [...was.done.r] } });
+    return c;
+  }
+  let a = 0, b = 0;
+  const [was, now] = [d.right, c.right];
+  while (a < was.length && a < now.length && was[a] === now[a]) a++;
+  while (b < was.length - a && b < now.length - a && was[was.length - 1 - b] === now[now.length - 1 - b]) b++;
+  c.hunks = editHunks(d.hunks, d.left, now, a + 1, was.length - a - b, now.length - a - b);
+  c.rows = align(c.left.length, now.length, c.hunks);
+  marksIn(c.rows, c.left, now);
+  c.changes = changes(c.rows);
+  return c;
+}
+
+// The one way the text changes: `removed` lines from line `line` on become `lines`.
+function apply(line, removed, lines, after) {
+  const f = files[at];
+  if (!unsaved[f.path]) {
+    const from = doc;
+    doc = withText(from, from.right_text, false);
+    unsaved[f.path] = { was: from.right_text, text: from.right_text, mark: from.mark, from, file: f, doc };
+  }
+  const u = unsaved[f.path], was = doc.right.splice(line - 1, removed, ...lines);
+  if (!doc.right.length) doc.right.push(""), lines = [""];
+  for (const c of Object.values(doc.colours)) if (c.done && c.done.r) c.done.r.splice(line - 1, removed, ...lines.map((t, i) => (i < was.length ? carry(c.done.r[line - 1 + i], was[i], t) : null)));
+  doc.hunks = editHunks(doc.hunks, doc.left, doc.right, line, removed, lines.length);
+  const rows = align(doc.left.length, doc.right.length, doc.hunks), old = doc.rows;
+  marksIn(rows, doc.left, doc.right, (doc.marks ||= new Map()));
+  doc.rows = rows;
+  doc.changes = changes(rows);
+  change = Math.min(change, doc.changes.length - 1);
+  u.text = doc.right_text = textOf(doc);
+  if (!doc.conflict) count(f, doc);
+  pos = { side: "r", want: null, from: null, ...after };
+  // Typing inside a line redraws that line alone.
+  if (rows.length === old.length && rows.every((r, i) => r.t === old[i].t && r.l === old[i].l && r.r === old[i].r)) {
+    rows.forEach((r, i) => { if (r.r >= line && r.r < line + lines.length) repaintRow(i); });
+    drawWide();
+    heads();
+  } else draw(true);
+  showSpot();
+  recolour();
+  store();
+}
+function repaintRow(i) {
+  const r = rowAt(i), row = doc.rows[i];
+  for (const side of ["l", "r"]) {
+    const c = r && row[side] && r.querySelector(`.side.${side} code`);
+    if (c) c.replaceWith(paintLine(side, row[side], row.words && row.words[side], groundOf(row, side)));
+  }
+}
+let colouring = null;
+function recolour() {
+  clearTimeout(colouring);
+  colouring = setTimeout(async () => {
+    const d = doc, text = d.right_text, t = theme().code, s = await import("./shiki/index.js"), r = await s.tokens(text, d.lang, t).catch(() => null);
+    const has = d.colours[t] && d.colours[t].done;
+    if (!r || !has || d.right_text !== text) return;
+    const old = has.r;
+    has.r = r;
+    if (doc !== d || theme().code !== t) return;
+    const look1 = (toks) => (toks || []).map((x) => x.content + "\t" + x.color + x.fontStyle).join("\n");
+    d.rows.forEach((row, i) => { if (row.r && look1(old && old[row.r - 1]) !== look1(r[row.r - 1])) repaintRow(i); });
+    showSpot(false);
+  }, 120);
+}
+
+// `join` names a run of typing that is undone in one step.
+function commit(line, removed, lines, after, join = "") {
+  const h = (history[doc.path] ||= { done: [], undone: [] }), last = h.done[h.done.length - 1];
+  const was = doc.right.slice(line - 1, line - 1 + removed), start = { line: pos.line, col: pos.col, from: pos.from };
+  if (join && last && last.join === join && last.line === line && removed === 1 && lines.length === 1 && last.now.length === 1 && !pos.from
+      && last.after.line === pos.line && last.after.col === pos.col && Date.now() - last.time < 1500) Object.assign(last, { now: lines, after, time: Date.now() });
+  else h.done.push({ line, was, now: lines, before: start, after, join, time: Date.now() });
+  h.undone = [];
+  apply(line, removed, lines, after);
+}
+function undo(again) {
+  const h = history[doc.path], op = h && (again ? h.undone : h.done).pop();
+  if (!op) return;
+  (again ? h.done : h.undone).push(op);
+  op.join = "";
+  if (again) apply(op.line, op.was.length, op.now, op.after); else apply(op.line, op.now.length || +(doc.right.length === 1 && !doc.right[0]), op.was, op.before);
+}
+function replace(a, b, text, join) {
+  const parts = text.split("\n"), head = doc.right[a.line - 1].slice(0, a.col), tail = doc.right[b.line - 1].slice(b.col);
+  const col = parts.length > 1 ? parts[parts.length - 1].length : a.col + text.length;
+  commit(a.line, b.line - a.line + 1, (head + text + tail).split("\n"), { line: a.line + parts.length - 1, col }, join);
+}
+const type = (text, join) => replace(...ends(pos), text.replace(/\r\n?/g, "\n"), join);
+
+// true: done; "type": the character is for `typed`; false: not a key of the editor.
+function editKey(e) {
+  if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && e.key === "s" && doc && (alive || isDirty(doc.path))) { saveFile(); return true; }
+  if (!editing()) return false;
+  if (e.isComposing || e.keyCode === 229) return "type";
+  const [a, b] = ends(pos), cmd = e.metaKey && !e.altKey && !e.ctrlKey, plain = !e.metaKey && !e.altKey && !e.ctrlKey, line = doc.right[pos.line - 1];
+  if (cmd && e.key.toLowerCase() === "z") { undo(e.shiftKey); return true; }
+  if (cmd && e.key === "/") {
+    const now = comment(doc.right.slice(a.line - 1, b.line), doc.lang);
+    if (now) {
+      const by = (n, col) => Math.max(0, col + now[n - a.line].length - doc.right[n - 1].length);
+      commit(a.line, now.length, now, { line: pos.line, col: by(pos.line, pos.col), from: pos.from && { line: pos.from.line, col: by(pos.from.line, pos.from.col) } });
+    }
+    return true;
+  }
+  if (e.key === "Backspace" || e.key === "Delete") {
+    if (cmd && e.key === "Backspace") {
+      const n = b.line - a.line + 1, to = Math.min(a.line, Math.max(1, doc.right.length - n));
+      commit(a.line, n, [], { line: to, col: 0 });
+    } else if (pos.from) replace(a, b, "");
+    else {
+      const back = e.key === "Backspace", unit = indentOf(doc.right).length;
+      let to = move(doc.right, pos, back ? "ArrowLeft" : "ArrowRight", { word: e.altKey });
+      if (back && !e.altKey && pos.col > 1 && !line.slice(0, pos.col).trim() && line[0] === " ") to = { line: pos.line, col: Math.floor((pos.col - 1) / unit) * unit };
+      if (to.line !== pos.line || to.col !== pos.col) replace(...(back ? [to, pos] : [pos, to]), "", e.altKey ? "" : "rub");
+    }
+    return true;
+  }
+  if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+    const head = doc.right[a.line - 1].slice(0, a.col), deeper = /[{([]\s*$/.test(head) || (/^(yaml|python)$/.test(doc.lang) && /:\s*$/.test(head));
+    type("\n" + /^\s*/.exec(head)[0] + (deeper ? indentOf(doc.right) : ""));
+    return true;
+  }
+  if (e.key === "Tab" && plain) {
+    const unit = indentOf(doc.right);
+    if (!e.shiftKey && a.line === b.line) { type(unit === "\t" ? unit : " ".repeat(unit.length - (a.col % unit.length))); return true; }
+    const now = doc.right.slice(a.line - 1, b.line).map((l) => (e.shiftKey ? l.replace(unit === "\t" ? /^\t/ : new RegExp(`^ {1,${unit.length}}`), "") : l && unit + l));
+    const by = (n, col) => Math.max(0, col + now[n - a.line].length - doc.right[n - 1].length);
+    commit(a.line, now.length, now, { line: pos.line, col: by(pos.line, pos.col), from: pos.from && { line: pos.from.line, col: by(pos.from.line, pos.from.col) } });
+    return true;
+  }
+  if (e.metaKey || e.ctrlKey || e.key === "Escape" || (e.key.length > 1 && e.key !== "Dead")) return false;
+  if (document.activeElement !== typed) typed.focus({ preventScroll: true });
+  return "type";
+}
+function written() {
+  const text = typed.value;
+  typed.value = "";
+  if (text && editing()) type(text, /^\w$/.test(text) ? "word" : text.length === 1 ? "sign" : "");
+}
+typed.addEventListener("input", (e) => { if (!e.isComposing) written(); });
+typed.addEventListener("compositionend", () => setTimeout(written));
+typed.addEventListener("paste", (e) => { e.preventDefault(); const text = e.clipboardData.getData("text/plain"); if (text && editing()) type(text); });
+document.addEventListener("cut", (e) => {
+  if (!editing() || document.activeElement !== typed) return;
+  e.clipboardData.setData("text/plain", copied(doc.right, pos));
+  e.preventDefault();
+  const [a, b] = ends(pos);
+  if (pos.from) replace(a, b, ""); else commit(pos.line, 1, [], { line: Math.min(pos.line, Math.max(1, doc.right.length - 1)), col: 0 });
+});
+
+// ── to the disk ─────────────────────────────────────────────────────────
+let waiting = null;  // the save under way: {nonce, done}
+async function saveFile(path = doc && doc.path) {
+  const u = unsaved[path];
+  if (!u || !isDirty(path) || waiting) return;
+  const nonce = Math.random().toString(36).slice(2), text = u.text;
+  u.failed = "";
+  heads();
+  const answer = await new Promise(async (done) => {
+    waiting = { nonce, done };
+    setTimeout(() => done({ ok: false, why: "nothing answers" }), 6000);
+    try {
+      await api.fetchJSON("items/__edit__", { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path, mark: u.mark, text, nonce, at: Date.now() / 1000 }) });
+    } catch (e) { done({ ok: false, why: String(e.message || e) }); }
+  });
+  waiting = null;
+  if (answer.ok) Object.assign(u, { was: text, mark: answer.mark, conflict: false });
+  else if (answer.why === "changed") {
+    // The new content of the disk is on its way here; when both changes fit together the save goes on by itself.
+    if (files.some((f) => f.path === path && versions[f.id] !== undefined)) { u.again = true; update().catch(() => {}); }
+    else { u.mark = answer.mark; u.conflict = true; u.failed = "The file changed on the disk"; }
+  } else { u.failed = answer.why; if (answer.why === "nothing answers") quiet(); }
+  store();
+  if (doc) heads();
+}
+async function savedNow() {
+  const got = await api.fetchJSON("items/__saved__").catch(() => null);
+  if (got && waiting && got.body.nonce === waiting.nonce) waiting.done(got.body);
+}
+function takeDisk() {
+  delete unsaved[doc.path];
+  delete history[doc.path];
+  storeNow();
+  update().catch((e) => console.warn(e));
+}
+
 // ── moving ──────────────────────────────────────────────────────────────
 // Past the last change of a file comes the first of the next one, so one key reads the whole branch.
 function step(by) {
@@ -383,7 +663,7 @@ function step(by) {
 // A change taller than the screen is read to its end before the next one: true when it scrolled.
 function readOn() {
   if (!doc.changes.length) return false;
-  if (change < 0 && files[at].status !== "A" && files[at].status !== "D") return false;
+  if (change < 0 && !isWhole()) return false;
   let end = doc.changes[Math.max(change, 0)];
   while (end + 1 < doc.rows.length && doc.rows[end + 1].t !== "same") end++;
   const r = rowAt(end), view = code.getBoundingClientRect();
@@ -452,6 +732,7 @@ function drawFiles() {
     const b = line("file " + f.status + (isSeen(f) ? " seen" : ""), depth, { title: f.path, onclick: () => { toggleFiles(false); go(i); } });
     b.setAttribute("aria-current", i === at);
     b.append(icon(ICON.seen), el("i", { className: "sign " + (ROUND.has(f.kind) ? "round " : "") + f.kind, textContent: SIGN[f.kind] || "≡" }), el("span", { textContent: name }));
+    if (isDirty(f.path)) b.classList.add("unsaved");
     if (talked.has(f.path)) b.append(el("i", { className: "dot" }));
     b.append(el("small", { className: "plus", textContent: f.add ? "+" + f.add : "" }), el("small", { className: "minus", textContent: f.gone ? "−" + f.gone : "" }));
     return b;
@@ -627,11 +908,11 @@ code.addEventListener("click", (e) => {
   draw(true);
   focusBox(anchor);
 });
-let pressed = false;
-code.addEventListener("pointerdown", (e) => { pressed = e.button === 0 && !e.target.closest(".n, .talk"); if (pressed) caret.remove(); });
+let pressed = false, before = null;
+code.addEventListener("pointerdown", (e) => { pressed = e.button === 0 && !e.target.closest(".n, .talk"); if (pressed) { before = pos; caret.remove(); } });
 document.addEventListener("pointerup", (e) => { if (pressed) setTimeout(() => takeSelection(e)); pressed = false; });
 document.addEventListener("copy", (e) => {
-  if (!pos || (document.activeElement && document.activeElement.closest("textarea"))) return;
+  if (!pos || (document.activeElement && document.activeElement.closest("textarea:not(#typed)"))) return;
   const s = getSelection();
   if (!s.isCollapsed && !spotOf(s.anchorNode, s.anchorOffset)) return;  // text of a conversation
   e.clipboardData.setData("text/plain", copied(linesOf(pos.side), pos));
@@ -650,7 +931,7 @@ code.addEventListener("wheel", (e) => {
 document.addEventListener("pointerdown", (e) => { for (const [p, shut] of [[list, toggleFiles], [looks, toggleLook]]) if (!p.hidden && !p.contains(e.target) && !bar.contains(e.target)) shut(false); });
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest && e.target.closest("textarea")) return;
+  if (e.target.closest && e.target.closest("textarea:not(#typed)")) return;
   const run = (f) => { e.preventDefault(); f(); };
   if (e.altKey && e.metaKey && e.key === "ArrowDown") return run(() => step(1));
   if (e.altKey && e.metaKey && e.key === "ArrowUp") return run(() => step(-1));
@@ -659,7 +940,12 @@ document.addEventListener("keydown", (e) => {
   if (e.metaKey && !e.altKey && !e.ctrlKey && e.key === "-") return run(() => resize(-1));
   if (e.key === "Escape" && !looks.hidden) return run(() => toggleLook(false));
   if (e.key === "Escape" && !list.hidden) return run(() => toggleFiles(false));
-  if (list.hidden && looks.hidden && doc && spotKey(e)) return e.preventDefault();
+  if (list.hidden && looks.hidden && doc) {
+    const done = editKey(e);
+    if (done === "type") return;
+    if (done || spotKey(e)) return e.preventDefault();
+    if (editing()) return;  // no key of the page fires while the cursor writes
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (!list.hidden && e.key.startsWith("Arrow")) {
     return run(() => {
@@ -683,6 +969,8 @@ document.addEventListener("keydown", (e) => {
 let repo = "";
 async function refresh() {
   const [{ body }, state] = await Promise.all([api.fetchJSON("items/__files__"), api.fetchJSON("poll")]);
+  // A file with text that is not saved stays, also when the disk has no change of it any more.
+  for (const [path, u] of Object.entries(unsaved)) if (isDirty(path) && u.file && u.doc && !body.files.some((f) => f.path === path)) body.files.push(u.file);
   nodes = tree(body.files, repo);
   files = inOrder(nodes);  // "next file" goes down the tree
   versions = state.items;
@@ -693,6 +981,8 @@ function follow({ kind, anchor, initial }) {
   if (kind === "thread" || kind === "thread-deleted") return void loadThreads();
   if (kind !== "item") return;
   if (anchor === "__live__") return void beat();
+  if (anchor === "__edit__") return;
+  if (anchor === "__saved__") return void savedNow();
   clearTimeout(pending);  // one push writes many items; one redraw answers them all
   pending = setTimeout(() => void update().catch((e) => console.warn("the files changed again while they were read", e)), 150);
 }
@@ -704,9 +994,11 @@ async function update() {
   if (!files.length) return nothing();
   const same = files.findIndex((f) => f.path === path);
   if (same < 0) return void go(Math.min(Math.max(was, 0), files.length - 1));  // the file on screen has no change left
-  const next = await load(same);
+  const next = await open(same);
+  if (next === doc) { at = same; return heads(); }
   await colour(next);
   if (mine !== drawing) return;
+  if (next.right_text !== doc.right_text) delete history[path];
   const old = doc, top = anchorRow(), row = top && old.rows[top.i];
   const to = (side, line) => follows(side === "l" ? old.left : old.right, side === "l" ? next.left : next.right, line);
   const box = document.activeElement && document.activeElement.closest(".talk"), typing = box && [box.dataset.anchor, document.activeElement.selectionStart];
@@ -741,11 +1033,18 @@ function nothing() {
 
 // What is on the right: the files on disk, a pull request or a commit. The dot is green while saved files arrive by themselves.
 let beats = null;
+function quiet() {
+  alive = false;
+  source.classList.remove("on");
+  source.title = "Not live: ask Claude to refresh this page";
+}
 async function beat() {
   const got = await api.fetchJSON("items/__live__").catch(() => null);
   const on = got && got.body.on && Date.now() / 1000 - got.body.at < 150;
-  source.classList.toggle("on", !!on);
-  source.title = on ? "Live: a saved file shows here by itself" : "Not live: ask Claude to refresh this page";
+  if (!on) quiet();
+  alive = !!on;
+  if (alive) { source.classList.add("on"); source.title = "Live: a saved file shows here by itself"; }
+  if (doc) showSpot(false);
   clearTimeout(beats);
   beats = setTimeout(beat, 160000);  // no beat for that long means the follower died
 }
@@ -754,7 +1053,7 @@ function sourceOf(meta) {
   source.append(meta.pr ? el("a", { href: meta.pr.url, target: "_blank", rel: "noopener", textContent: "#" + meta.pr.number }) : meta.head.slice(0, 8));
 }
 
-document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, wide, list, looks);
+document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, wide, list, looks, typed);
 wear({});
 try {
   const meta = await api.fetchJSON("items/__meta__");

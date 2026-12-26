@@ -92,6 +92,11 @@ def text_of(data: bytes) -> str | None:
     return None if b"\0" in data[:8000] or len(data) > MAX_TEXT else data.decode("utf-8", "replace")
 
 
+def mark_of(data: bytes, text: str | None) -> str | None:
+    """Names the content a page may edit; None for what a browser would not write back byte for byte."""
+    return hashlib.sha256(data).hexdigest() if text is not None and "\r" not in text and text.encode() == data else None
+
+
 def collect(repo: str, base: str, head: str, known: dict | None = None) -> list[dict]:
     """Every changed file. `known` keeps what git said about contents already read, for a caller that asks again and again."""
     known = {} if known is None else known
@@ -116,6 +121,7 @@ def collect(repo: str, base: str, head: str, known: dict | None = None) -> list[
         else:
             right = git(repo, "show", "%s:%s" % (head, f["path"]))
         f["left"], f["right"] = text_of(left), text_of(right)
+        f["mark"] = mark_of(right, f["right"]) if head == WORKTREE and f["status"] != "D" and not disk.is_symlink() else None
         f["lang"], f["kind"] = language(f["path"]), kind(f["path"], f["right"] or f["left"] or "")
         if f["left"] is None or f["right"] is None:
             f.update(left="", right="", binary=True, hunks=[], add=0, gone=0)
@@ -151,7 +157,7 @@ class Page:
 
     def show(self, files: list[dict], meta: dict | None = None) -> None:
         listed = [dict({k: f[k] for k in ("path", "old", "status", "kind", "add", "gone")}, id=self.id_of(f["path"])) for f in files]
-        body = {self.id_of(f["path"]): {k: f[k] for k in ("path", "lang", "left", "right", "hunks")} | {"binary": f.get("binary", False)}
+        body = {self.id_of(f["path"]): {k: f[k] for k in ("path", "lang", "left", "right", "hunks", "mark")} | {"binary": f.get("binary", False)}
                 for f in files}
         rest = {"__files__": {"files": listed}} | ({"__meta__": meta} if meta else {})
         mark = {k: hashlib.sha256(json.dumps(v).encode()).digest() for k, v in (body | rest).items()}
@@ -161,7 +167,7 @@ class Page:
         # A few files at a time: one request with every text of a large branch would outlive the client's timeout.
         for i in range(0, len(new), 20):
             wc.put_items(self.sid, {k: body[k] for k in new[i:i + 20]}, kind=KIND)
-        wc.put_items(self.sid, rest, kind=KIND, replace=True, keep=[k for k in (*body, "__meta__", "__live__") if k not in rest])
+        wc.put_items(self.sid, rest, kind=KIND, replace=True, keep=[k for k in (*body, "__meta__", "__live__", "__edit__", "__saved__") if k not in rest])
         self.sent = mark
 
 

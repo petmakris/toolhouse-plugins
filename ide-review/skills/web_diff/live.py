@@ -1,5 +1,7 @@
 """Follows a checkout for one open diff page: a saved file is on the page about a second later.
 
+It also writes what is edited on the page to disk, only over the content the page was shown.
+
 `push.py` starts one for each page that shows the files on disk. It is woken by the file system, never by a clock, and ends
 when the page's session ends, the checkout goes, or nothing changed for a week. Its beat (`__live__`) lets the page tell
 a follower that died from a checkout that is quiet.
@@ -7,6 +9,7 @@ a follower that died from a checkout that is quiet.
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import queue
@@ -27,7 +30,11 @@ from skills.web_diff import push
 QUIET_S, LONGEST_S = 0.25, 1.5  # a build or a checkout saves many files: wait for a pause, but not for long
 BEAT_S = 60
 IDLE_S = 7 * 86400
+STALE_S = 5  # an edit older than this was given up on by its page
 WATCHDOG = "watchdog>=6,<7"
+
+
+EDIT = object()
 
 
 def folder() -> Path:
@@ -51,7 +58,7 @@ def start(sid: str) -> None:
 def claim(sid: str):
     """The one follower of `sid` holds the lock; the one before it is told to stop."""
     f = open(folder() / (sid + ".lock"), "a+")
-    for _ in range(100):
+    for turn in range(100):
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             f.seek(0)
@@ -65,21 +72,23 @@ def claim(sid: str):
             # The lock is held, so the number in it is a live follower's.
             if pid:
                 try:
-                    os.kill(int(pid), signal.SIGTERM)
+                    os.kill(int(pid), signal.SIGTERM if turn < 30 else signal.SIGKILL)
                 except ProcessLookupError:
                     pass
             time.sleep(0.1)
     raise SystemExit("another follower of %s does not stop" % sid)
 
 
-def wait_for_end(sid: str, changes: queue.Queue) -> None:
-    """Reads the session's stream until the daemon says it ended."""
+def wait_for_end(sid: str, changes: queue.SimpleQueue) -> None:
+    """Reads the session's stream: an edit made on the page, and the end of the session."""
     while True:
         try:
             with urllib.request.urlopen(wc._base_url(wc.load_config()) + "/s/%s/stream" % sid, timeout=90) as r:
                 for line in r:
                     if line.startswith(b"event: session-ended"):
                         return changes.put(None)
+                    if line.startswith(b"data:") and b'"__edit__"' in line:
+                        changes.put(EDIT)
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return changes.put(None)
@@ -98,19 +107,51 @@ def of_interest(repo: str, paths: set[str]) -> bool:
     return len([p for p in r.stdout.split(b"\0") if p]) < len(inside)
 
 
-def batch(changes: queue.Queue, timeout: float) -> set[str] | None:
+def batch(changes: queue.SimpleQueue, timeout: float) -> set[str] | None:
     """The paths of one burst of saves; None to stop, an empty set when only time passed."""
     try:
         first = changes.get(timeout=timeout)
     except queue.Empty:
         return set()
     out, until = {first}, time.monotonic() + LONGEST_S
-    while None not in out and time.monotonic() < until:
+    while None not in out and EDIT not in out and time.monotonic() < until:
         try:
             out.add(changes.get(timeout=QUIET_S))
         except queue.Empty:
             break
+        if EDIT in out:
+            break
     return None if None in out else out
+
+
+def write(repo: str, listed, edit: dict) -> dict:
+    """Puts an edit on disk when the file still holds what the page showed; else says what it holds now."""
+    path = edit.get("path")
+    disk = Path(repo, str(path))
+    if path not in listed or disk.is_symlink() or not disk.is_file() or not disk.resolve().is_relative_to(Path(repo).resolve()):
+        return {"ok": False, "why": "not a file of this diff"}
+    now = hashlib.sha256(disk.read_bytes()).hexdigest()
+    if now != edit.get("mark"):
+        return {"ok": False, "why": "changed", "mark": now}
+    data = edit["text"].encode()
+    with open(disk, "wb") as f:  # in place: the file keeps its mode, and an editor that has it open sees a save
+        f.write(data)
+    return {"ok": True, "mark": hashlib.sha256(data).hexdigest()}
+
+
+def take_edit(sid: str, repo: str, listed) -> None:
+    item = wc.get_item(sid, "__edit__", allow_missing=True)
+    if not item:
+        return
+    edit = item["body"]
+    wc.delete_item(sid, "__edit__", kind=push.KIND)
+    if abs(time.time() - edit.get("at", 0)) > STALE_S:
+        return
+    try:
+        answer = write(repo, listed, edit)
+    except (OSError, KeyError, UnicodeError, AttributeError) as e:
+        answer = {"ok": False, "why": str(e)}
+    wc.put_item(sid, "__saved__", answer | {"nonce": edit.get("nonce")})
 
 
 def follow(sid: str) -> None:
@@ -119,7 +160,7 @@ def follow(sid: str) -> None:
 
     meta = wc.get_item(sid, "__meta__")["body"]
     repo = meta["checkout"]
-    changes: queue.Queue = queue.Queue()
+    changes = queue.SimpleQueue()  # the one queue a signal handler may put into
     dot_git = os.path.join(repo, ".git")
 
     class Saved(FileSystemEventHandler):
@@ -146,6 +187,9 @@ def follow(sid: str) -> None:
         if paths is None:
             break
         try:
+            if EDIT in paths:
+                paths.discard(EDIT)
+                take_edit(sid, repo, page.ids)
             if paths and of_interest(repo, paths):
                 page.show(push.collect(repo, meta["base"], push.WORKTREE, page.known))
                 moved = time.monotonic()

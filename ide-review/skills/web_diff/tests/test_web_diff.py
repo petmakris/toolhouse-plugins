@@ -196,3 +196,71 @@ def test_a_line_is_followed_when_lines_come_and_go_above_it():
         [3, ["a", "b", "C", "d", "e"]], [3, ["a", "b", "d", "e"]], [5, []]].map(([n, now]) => follows(was, now, n))));
     """ % json.dumps((HERE / "static/rows.js").as_uri()))
     assert got == [1, 5, 2, 3, 2, 1]
+
+
+def test_typing_keeps_every_line_paired_as_git_would():
+    got = node("""
+      import { align } from %s;
+      import { carry, comment, editHunks, indentOf, lineDiff, merge } from %s;
+      let seed = 7;
+      const rnd = (n) => (seed = (seed * 1103515245 + 12345) %% 2147483648) %% n;
+      const bad = [];
+      for (let round = 0; round < 400; round++) {
+        const left = Array.from({ length: rnd(12) }, () => "abcde"[rnd(5)]);
+        const right = [...left];
+        let hunks = [];
+        for (let k = 0; k < 6; k++) {
+          const at = 1 + rnd(right.length + 1), removed = rnd(Math.min(3, right.length - at + 1) + 1), now = Array.from({ length: rnd(3) }, () => "abcdeXY"[rnd(7)]);
+          right.splice(at - 1, removed, ...now);
+          hunks = editHunks(hunks, left, right, at, removed, now.length);
+          for (const h of [hunks, lineDiff(left, right)]) {
+            const rows = align(left.length, right.length, h);
+            const l = rows.filter((r) => r.l).map((r) => r.l), r = rows.filter((x) => x.r).map((x) => x.r);
+            if (l.some((n, i) => n !== i + 1) || l.length !== left.length || r.some((n, i) => n !== i + 1) || r.length !== right.length
+                || rows.some((x) => x.t === "same" && left[x.l - 1] !== right[x.r - 1])) bad.push([left.join(""), right.join(""), h]);
+          }
+        }
+      }
+      const back = ["a", "b"];
+      process.stdout.write(JSON.stringify({ bad: bad.slice(0, 3), none: editHunks([[2, 1, 2, 1]], back, back, 2, 1, 1),
+        both: merge("a\\nb\\nc\\nd\\n", "A\\nb\\nc\\nd\\n", "a\\nb\\nc\\nD\\ne\\n"), clash: merge("a\\nb\\n", "x\\nb\\n", "y\\nb\\n"), beside: merge("a\\nb\\nc\\n", "x\\nb\\nc\\n", "a\\ny\\nc\\n"),
+        carry: carry([{ content: "int ", color: "k" }, { content: "a;", color: "v" }], "int a;", "int abc;").map((t) => t.content + t.color),
+        on: comment(["  a", "", "    b"], "java"), off: comment(["  // a", "", "  //   b"], "java"), no: comment(["a"], "json"),
+        unit: [indentOf(["a", "  b", "    c"]), indentOf(["a", "    b", " * c"]), indentOf(["\\tb"])] }));
+    """ % (json.dumps((HERE / "static/rows.js").as_uri()), json.dumps((HERE / "static/edit.js").as_uri())))
+    assert got["bad"] == [] and got["none"] == []
+    assert got["both"] == "A\nb\nc\nD\ne\n" and got["clash"] is None and got["beside"] is None
+    assert got["carry"] == ["int k", "av", "bcv", ";v"]
+    assert got["on"] == ["  // a", "", "  //   b"] and got["off"] == ["  a", "", "    b"] and got["no"] is None
+    assert got["unit"] == ["  ", "    ", "\t"]
+
+
+def test_an_edit_reaches_the_disk_only_over_what_the_page_showed(repo, tmp_path_factory):
+    from skills.web_diff import live
+    change(repo)
+    f = next(f for f in push.collect(str(repo), "HEAD", push.WORKTREE) if f["path"] == "src/Shop.java")
+    disk = repo / "src/Shop.java"
+    disk.chmod(0o755)
+    edit = {"path": "src/Shop.java", "mark": f["mark"], "text": f["right"] + "ünd\n"}
+    done = live.write(str(repo), {"src/Shop.java"}, edit)
+    assert done["ok"] and disk.read_text() == edit["text"] and disk.stat().st_mode & 0o777 == 0o755
+    late = live.write(str(repo), {"src/Shop.java"}, dict(edit, text="lost"))
+    assert late == {"ok": False, "why": "changed", "mark": done["mark"]} and disk.read_text() == edit["text"]
+    outside = tmp_path_factory.mktemp("other") / "x"
+    outside.write_text("safe\n")
+    (repo / "link").symlink_to(outside)
+    for path in ("link", "../" + outside.name, str(outside), ".git/config", None):
+        assert not live.write(str(repo), {"link", str(outside)}, {"path": path, "mark": "", "text": "x"})["ok"]
+    assert outside.read_text() == "safe\n"
+
+
+def test_only_text_a_browser_writes_back_unchanged_can_be_edited(repo):
+    (repo / "crlf.txt").write_bytes(b"a\r\nb\r\n")
+    (repo / "latin.txt").write_bytes(b"caf\xe9\n")
+    (repo / "good.txt").write_text("a\n")
+    (repo / "gone.txt").unlink()
+    marks = {f["path"]: f.get("mark") for f in push.collect(str(repo), "HEAD", push.WORKTREE)}
+    assert marks["good.txt"] and not marks["crlf.txt"] and not marks["latin.txt"] and not marks["gone.txt"]
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "two")
+    assert not any(f["mark"] for f in push.collect(str(repo), "HEAD~1", "HEAD"))
