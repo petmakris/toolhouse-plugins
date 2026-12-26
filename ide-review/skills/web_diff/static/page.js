@@ -60,6 +60,7 @@ const cache = new Map();
 const code = el("main", { id: "code", tabIndex: -1 });
 const map = el("div", { id: "map" });
 const list = el("aside", { id: "files", hidden: true });
+const wide = el("div", { id: "wide", hidden: true }, document.createElement("i"));
 const looks = el("aside", { id: "look", hidden: true });
 const name = el("button", { type: "button", id: "name", title: "Files", onclick: () => toggleFiles() });
 const place = el("span", { className: "count" });
@@ -122,7 +123,7 @@ async function go(i, landing = "first") {
   repaint(next);
   if (landing === "last") step(-1);
   else if (doc.changes.length && files[i].status !== "A" && files[i].status !== "D") step(1);
-  else { code.scrollTop = 0; change = doc.changes.length ? 0 : -1; heads(); }
+  else { code.scrollTop = 0; wide.scrollLeft = 0; change = doc.changes.length ? 0 : -1; heads(); }
   load(i + 1);
 }
 
@@ -136,15 +137,15 @@ function paintLine(side, line, marks) {
   const all = (doc.colours[theme().code] || {}).done;
   const toks = all && all[side] && all[side][line - 1];
   const c = document.createElement("code");
-  const lead = /^[ \t]*/.exec(text)[0].replace(/\t/g, "    ").length;
-  c.style.setProperty("--in", Math.min(lead, 40) + 4);
+  const run = document.createElement("div");
+  c.append(run);
   for (const p of pieces(toks && toks.length ? toks : [{ content: text }], marks)) {
     const s = document.createElement(p.mark ? "mark" : "span");
     s.textContent = p.text;
     if (p.color) s.style.color = shade(p.color, theme(), p.mark);
     if (p.italic) s.style.fontStyle = "italic";
     if (p.bold) s.style.fontWeight = "700";
-    c.append(s);
+    run.append(s);
   }
   return c;
 }
@@ -184,6 +185,7 @@ function draw(keep) {
   if (top) { const r = rowAt(top.i); if (r) code.scrollTop += r.getBoundingClientRect().top - top.y; }
   heads();
   drawMap();
+  drawWide();
 }
 
 const rowAt = (i) => code.querySelector(`.row[data-i="${i}"]`);
@@ -225,6 +227,28 @@ function drawMap() {
   map.append(document.createElement("u"));
   drawThumb();
 }
+// The longest line decides how far both sides can move; one bar at the bottom moves them.
+function drawWide() {
+  let over = 0;
+  for (const c of code.querySelectorAll(".side code")) over = Math.max(over, c.firstChild.offsetWidth - c.clientWidth);
+  wide.hidden = over <= 0;
+  code.style.paddingBottom = over > 0 ? "10px" : "";
+  wide.firstChild.style.width = `calc(100% + ${over > 0 ? over + 16 : 0}px)`;
+  slide();
+}
+function slide() { code.style.setProperty("--x", -(wide.hidden ? 0 : wide.scrollLeft) + "px"); }
+// Brings the words that changed into view when they stand past the edge; otherwise the lines show from their start.
+function reach() {
+  if (wide.hidden) return;
+  wide.scrollLeft = 0;
+  slide();
+  const m = code.querySelector(".now mark"), c = m && m.closest("code");
+  if (c) {
+    const past = m.getBoundingClientRect().right - c.getBoundingClientRect().right;
+    if (past > 0) wide.scrollLeft = past + 80;
+  }
+  slide();
+}
 function drawThumb() {
   const u = map.querySelector("u");
   if (!u) return;
@@ -245,6 +269,7 @@ function step(by) {
   for (let i = from; i < doc.rows.length && doc.rows[i].t !== "same"; i++) { const r = rowAt(i); if (r) r.classList.add("now"); }
   const r = rowAt(from);
   if (r) code.scrollTop += r.getBoundingClientRect().top - code.getBoundingClientRect().top - code.clientHeight * 0.2;
+  reach();
   heads();
 }
 
@@ -275,7 +300,7 @@ function toggleFull() {
 }
 document.addEventListener("fullscreenchange", () => {
   document.body.classList.toggle("full", !!document.fullscreenElement);
-  if (doc) drawMap();
+  if (doc) { drawMap(); drawWide(); }
 });
 
 function toggleFiles(show = list.hidden) {
@@ -460,7 +485,13 @@ code.addEventListener("click", (e) => {
 // A selection stays on the side it starts on.
 code.addEventListener("pointerdown", (e) => { const s = e.target.closest(".side"); code.dataset.pick = !s ? "" : s.classList.contains("l") ? "l" : "r"; });
 code.addEventListener("scroll", drawThumb, { passive: true });
-addEventListener("resize", () => { if (doc) drawMap(); });
+addEventListener("resize", () => { if (doc) { drawMap(); drawWide(); } });
+wide.addEventListener("scroll", slide, { passive: true });
+code.addEventListener("wheel", (e) => {
+  if (wide.hidden || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.target.closest(".talk")) return;
+  e.preventDefault();
+  wide.scrollLeft += e.deltaX;
+}, { passive: false });
 document.addEventListener("pointerdown", (e) => { for (const [p, shut] of [[list, toggleFiles], [looks, toggleLook]]) if (!p.hidden && !p.contains(e.target) && !bar.contains(e.target)) shut(false); });
 
 document.addEventListener("keydown", (e) => {
@@ -506,7 +537,7 @@ function follow({ kind, initial }) {
   }, 300);
 }
 
-document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, list, looks);
+document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, wide, list, looks);
 wear({});
 try {
   const [meta] = await Promise.all([api.fetchJSON("items/__meta__"), refresh(), styled]);

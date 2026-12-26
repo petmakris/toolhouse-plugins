@@ -20,7 +20,7 @@ button:focus-visible, textarea:focus-visible { outline: 1px solid var(--accent);
 .plus { color: var(--plus); } .minus { color: var(--minus); }
 
 /* the code */
-#code { position: absolute; inset: var(--bar) 0 0 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; font: var(--size)/1.5 var(--code); font-variant-ligatures: none; tab-size: 4; outline: 0; }
+#code { position: absolute; inset: var(--bar) 0 0 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: none; scrollbar-width: none; font: var(--size)/1.5 var(--code); tab-size: 4; outline: 0; }
 #code::-webkit-scrollbar { display: none; }
 body.full #code { top: 0; }
 body.full #bar { transform: translateY(-100%); }
@@ -32,7 +32,9 @@ body.full #edge:hover + #bar, body.full #bar:hover, body.full #bar:focus-within 
 .n { flex: none; width: calc(var(--digits) * 1ch + 1ch); padding-right: .5ch; text-align: right; color: var(--dim); user-select: none; cursor: pointer; font: inherit; line-height: inherit; align-self: stretch; display: block; }
 button.n { display: flex; justify-content: flex-end; align-items: flex-start; }
 .n:hover, .n.said { background: var(--accent); color: var(--bg); }
-.side code { flex: 1; min-width: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: calc(var(--in) * 1ch); text-indent: calc(var(--in) * -1ch); }
+/* A line is never wrapped: one line of the file is one row, as in an editor. Both sides move sideways together. */
+.side code { flex: 1; min-width: 0; font: inherit; white-space: pre; overflow: hidden; }
+.side code > div { width: max-content; transform: translateX(var(--x, 0)); }
 [data-pick="l"] .side.r code, [data-pick="r"] .side.l code, [data-pick="l"] .talk, [data-pick="r"] .talk { user-select: none; }
 .del .l, .mod .l { background: var(--del); } .add .r, .mod .r { background: var(--add); }
 .one .add .r, .one .del .l { background: none; }
@@ -46,6 +48,11 @@ button.n { display: flex; justify-content: flex-end; align-items: flex-start; }
 body.full #map { top: 0; }
 #map i { position: absolute; right: 0; width: 4px; min-height: 2px; background: var(--plus); } #map i.del { background: var(--minus); } #map i.mod { background: var(--accent); }
 #map u { position: absolute; right: 0; width: 5px; background: color-mix(in srgb, var(--ink) 25%, transparent); }
+
+#wide { position: fixed; left: 0; right: 0; bottom: 0; height: 10px; z-index: 3; overflow-x: scroll; overflow-y: hidden; }
+#wide[hidden] { display: none; } #wide i { display: block; height: 1px; }
+#wide::-webkit-scrollbar { height: 10px; } #wide::-webkit-scrollbar-track { background: transparent; }
+#wide::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 35%, transparent); } #wide::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ink) 60%, transparent); }
 
 /* a conversation under a line */
 .talk { font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: var(--lift); border-left: 2px solid var(--accent); padding: 8px 12px; }
