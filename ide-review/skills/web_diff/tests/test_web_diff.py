@@ -264,3 +264,27 @@ def test_only_text_a_browser_writes_back_unchanged_can_be_edited(repo):
     run(repo, "add", "-A")
     run(repo, "commit", "-qm", "two")
     assert not any(f["mark"] for f in push.collect(str(repo), "HEAD~1", "HEAD"))
+
+
+def test_a_message_names_files_and_shows_changes():
+    got = node("""
+      const { fileOf, fence, prose } = await import(%s);
+      const paths = ["a/src/Order.java", "a/test/OrderTest.java", "b/one/Same.java", "b/two/Same.java"];
+      const el = (tag, props = {}, ...kids) => ({ tag, ...props, style: {}, kids });
+      const flat = (n) => typeof n === "string" ? n : n.textContent ?? n.kids.map(flat).join("");
+      const page = { el, paths, open() {}, code: (text, lang, marks) => el("pre", { textContent: lang + ":" + marks.join() }), choose: null };
+      const draw = (t, more = {}) => prose(t, { ...page, ...more }).map((n) => [n.tag, flat(n)]);
+      console.log(JSON.stringify({
+        files: ["Order", "Order.java:45", "test/OrderTest.java:3-9", "Same", "order", "save()"].map((t) => fileOf(t, paths)),
+        fence: fence("diff java", "@@ -1 +1 @@\\n-int a;\\n+int b;\\n int c;"),
+        blocks: draw("# Hi\\n\\n| a | b |\\n|---|---|\\n| `x` | y |\\n\\n- one\\n\\n```java\\nint a;\\n```"),
+        html: draw("<script>alert(1)</script>\\n\\n[x](javascript:alert(1))"),
+        choices: [draw("```choices\\nYes\\nNo\\n```"), draw("```choices\\nYes\\nNo\\n```", { choose() {} })],
+      }));
+    """ % json.dumps((HERE / "static/prose.js").as_uri()))
+    assert got["files"] == [{"file": 0, "line": 0}, {"file": 0, "line": 45}, {"file": 1, "line": 3}, None, None, None]
+    assert got["fence"] == {"lang": "java", "text": "int a;\nint b;\nint c;", "marks": ["del", "add", ""]}
+    assert [b[0] for b in got["blocks"]] == ["h3", "div", "ul", "pre"]
+    assert got["html"][0][1].startswith("<script>")
+    assert got["html"][1] == ["p", "x"]
+    assert got["choices"] == [[], [["div", "YesNo"]]]

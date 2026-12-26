@@ -3,6 +3,7 @@ import { align, changes, follows, moved, pieces, splitLines, wordDiff } from "./
 import { inOrder, tree } from "./tree.js";
 import { THEMES, readable } from "./themes.js";
 import { move, copied, ends } from "./caret.js";
+import { prose } from "./prose.js";
 import { carry, comment, editHunks, indentOf, lineDiff, merge } from "./edit.js";
 
 const css = document.createElement("link");
@@ -29,7 +30,7 @@ const icon = (d) => {
 const ICON = {
   files: "M2 4h12M2 8h12M2 12h12", left: "M10 3L5 8l5 5", right: "M6 3l5 5-5 5", up: "M8 13V3M4 7l4-4 4 4", down: "M8 3v10M4 9l4 4 4-4",
   open: "M3 6l5 5 5-5", dir: "M2 4.5V12.5h12V5.5H8L6.5 3.5H2z", module: "M2 4.5V12.5h12V5.5H8L6.5 3.5H2zM9 9h3v3H9z",
-  seen: "M3 8.5l3.5 3.5L13 4.5",
+  seen: "M3 8.5l3.5 3.5L13 4.5", copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3",
   drop: "M4 4l8 8M12 4l-8 8", look: "M8 2a6 6 0 1 0 0 12zM8 2a6 6 0 0 1 0 12",
   full: "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4",
 };
@@ -812,24 +813,43 @@ function placeThreads() {
   return out;
 }
 
-// Markdown as far as an answer needs it: fences, code, bold, paragraphs. Text nodes only, so nothing in it can run.
-function prose(text) {
-  const out = [];
-  text.split(/^```.*$/m).forEach((part, i) => {
-    if (i % 2) return out.push(el("pre", {}, el("code", { textContent: part.replace(/^\n|\n$/g, "") })));
-    for (const para of part.split(/\n\s*\n/)) {
-      if (!para.trim()) continue;
-      const p = el("p");
-      p.style.whiteSpace = "pre-line";
-      for (const bit of para.trim().split(/(`[^`]+`|\*\*[^*]+\*\*)/)) {
-        if (/^`.+`$/s.test(bit)) p.append(el("code", { textContent: bit.slice(1, -1) }));
-        else if (/^\*\*.+\*\*$/s.test(bit)) p.append(el("b", { textContent: bit.slice(2, -2) }));
-        else p.append(bit);
-      }
-      out.push(p);
+// Code in a message, in the theme's colours. The colours are kept, so a redraw does not flicker.
+const painted = new Map();
+function block(text, lang, marks) {
+  const t = theme(), key = t.code + "\0" + lang + "\0" + text, lines = text.split("\n");
+  const inner = el("code"), copy = button("copy", "Copy", () => navigator.clipboard.writeText(text).then(() => {
+    copy.replaceChildren(icon(ICON.seen));
+    setTimeout(() => copy.replaceChildren(icon(ICON.copy)), 1200);
+  }));
+  copy.className = "copy";
+  const paint = (tokens) => inner.replaceChildren(...lines.map((line, i) => {
+    const row = el("div", { className: marks[i] || "" }), toks = tokens && tokens[i];
+    for (const k of toks && toks.length ? toks : [{ content: line }]) {
+      const s = el("span", { textContent: k.content });
+      if (k.color) s.style.color = shade(k.color, t, marks[i] || "bg");
+      row.append(s);
     }
-  });
-  return out;
+    return row;
+  }));
+  paint(painted.get(key));
+  if (lang && !painted.has(key)) import("./shiki/index.js").then((s) => s.tokens(text, NICK[lang] || lang, t.code)).then((tokens) => {
+    if (painted.size > 200) painted.clear();
+    painted.set(key, tokens);
+    paint(tokens);
+  }).catch((e) => console.warn("no colours for a message", e));
+  return el("div", { className: "block" }, el("pre", {}, inner), copy);
+}
+const NICK = { js: "javascript", ts: "typescript", py: "python", yml: "yaml", sh: "shellscript", bash: "shellscript", zsh: "shellscript", shell: "shellscript", kt: "kotlin", dockerfile: "docker", md: "markdown" };
+
+// A file named in an answer opens here, with the cursor on its line.
+async function openAt(i, line) {
+  if (i !== at) await go(i);
+  if (i !== at || !line) return;
+  const side = files[i].status === "D" ? "l" : "r";
+  if (!linesOf(side).length) return;
+  pos = { side, line: Math.min(line, linesOf(side).length), col: 0 };
+  code.focus({ preventScroll: true });
+  showSpot();
 }
 
 // A closed conversation opens again by itself when an answer arrives.
@@ -843,26 +863,45 @@ function dismiss(anchor) {
 }
 
 function talk({ anchor, messages }) {
-  const box = el("div", { className: "talk " + parse(anchor).side });
+  const box = el("div", { className: "talk " + parse(anchor).side }), flow = el("div", { className: "flow" });
   box.dataset.anchor = anchor;
-  for (const m of messages) box.append(el("div", { className: "msg " + (m.role === "agent" ? "agent" : "user") }, ...prose(m.text)));
-  if (messages.length && messages[messages.length - 1].role !== "agent") box.append(el("i", { className: "wait", title: "Waiting for the answer" }));
-  const text = el("textarea", { rows: 1, value: drafts[anchor] || "", oninput: () => { drafts[anchor] = text.value; } });
+  const text = el("textarea", { rows: 1, value: drafts[anchor] || "", placeholder: messages.length ? "Reply" : "Comment" });
   text.setAttribute("aria-label", "Comment");
+  const go = button("up", "Send (Enter)", null);
+  go.type = "submit";
+  const ready = () => { go.disabled = !text.value.trim(); };
+  text.oninput = () => { drafts[anchor] = text.value; ready(); };
+  ready();
+  const say = el("form", { className: "say", onsubmit: (e) => { e.preventDefault(); send(anchor, text.value, say); } }, text, go);
+  const paths = files.map((f) => f.path);
+  messages.forEach((m, i) => {
+    const agent = m.role === "agent", last = i === messages.length - 1;
+    const msg = el("div", { className: "msg " + (agent ? "agent" : "user") },
+      ...prose(m.text, { el, paths, open: openAt, code: block, choose: agent && last ? (c) => send(anchor, c, say) : null }));
+    if (m.ts) msg.title = new Date(m.ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    flow.append(msg);
+  });
+  if (messages.length && messages[messages.length - 1].role !== "agent") {
+    const wait = el("div", { className: "wait" }, el("i"), el("i"), el("i"));
+    wait.setAttribute("role", "status");
+    wait.setAttribute("aria-label", "Waiting for the answer");
+    flow.append(wait);
+  }
   const drop = button("drop", "Close (Esc)", () => dismiss(anchor));
   drop.className = "drop";
-  const say = el("form", { className: "say", onsubmit: (e) => { e.preventDefault(); send(anchor, text, say); } }, text, el("button", { type: "submit", textContent: "Send" }), drop);
   text.onkeydown = (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); say.requestSubmit(); }
     if (e.key === "Escape") { e.stopPropagation(); dismiss(anchor); }
   };
-  box.append(say);
+  flow.append(say);
+  box.append(flow, drop);
   return box;
 }
 
 async function send(anchor, text, form) {
-  const said = text.value.trim(), p = parse(anchor);
-  if (!said) return;
+  const said = text.trim(), p = parse(anchor);
+  if (!said || form.dataset.busy) return;
+  form.dataset.busy = "1";
   const line = (p.side === "l" ? doc.left : doc.right)[p.line - 1] || "";
   const go = form.querySelector("[type=submit]");
   go.disabled = true;
@@ -877,6 +916,7 @@ async function send(anchor, text, form) {
   } catch (e) {
     console.warn("not sent", e);
     form.classList.add("failed");
+    delete form.dataset.busy;
     go.disabled = false;
   }
 }

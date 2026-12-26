@@ -1,8 +1,8 @@
-// Builds ../static/shiki/: the Shiki highlighter (VS Code's grammars, and the themes that ../static/themes.js names) as offline ES modules.
+// Copies ../static/marked.js (Markdown, for the conversations) and builds ../static/shiki/: the Shiki highlighter (VS Code's grammars, and the themes that ../static/themes.js names) as offline ES modules.
 // index.js holds the engine; each grammar and theme is a chunk the page imports the first time it is needed.
 //   npm ci && npm run build
 import { build } from "esbuild";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { THEMES } from "../static/themes.js";
@@ -36,3 +36,7 @@ await build({
   outdir: out, entryNames: "index", chunkNames: "[hash]",
   banner: { js: "/* Shiki 4.4.3 (MIT). Built by web_diff/build/build.mjs; do not edit. */" },
 });
+
+const { version } = JSON.parse(readFileSync(join(here, "node_modules/marked/package.json"), "utf8"));
+const lib = readFileSync(join(here, "node_modules/marked/lib/marked.esm.js"), "utf8").replace(/^\/\/# sourceMappingURL.*\n?/m, "");
+writeFileSync(join(out, "..", "marked.js"), `/* marked ${version} (MIT), https://github.com/markedjs/marked. Copied by web_diff/build/build.mjs; do not edit. */\n${lib}`);

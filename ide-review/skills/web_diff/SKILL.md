@@ -47,7 +47,10 @@ A comment arrives as a message whose first line is `WEBCOMPANION_EVENT skill=web
 
 1. `webcompanion event --sid <sid> --event-id <id>` prints it. Its text names the file, line and side, quotes the line,
    and then holds the user's words.
-2. Read the code around the line in the checkout. Answer a question in 2 to 4 sentences. When the user asks for a change,
+2. Read the code around the line in the checkout. Answer a question in 2 to 4 sentences, the answer first. The page draws
+   Markdown: lists, tables, links, and code in the theme's colours. Give every fence its language; `diff java` shows
+   removed and added lines. A file of this diff in backticks (`Name`, `Name.java`, `Name.java:45`) is a button that opens it.
+   When the answer ends in a question, end it with a `choices` fence, one short answer a line: each is a button that sends it. When the user asks for a change,
    make it, bring the page up to date, and say what changed.
 3. Write the answer to a file with `Write`, then post it, which also marks the comment as answered:
 

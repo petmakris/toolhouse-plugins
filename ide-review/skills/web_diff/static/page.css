@@ -11,7 +11,7 @@ button:focus-visible, textarea:focus-visible { outline: 1px solid var(--accent);
 #bar button { min-width: 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
 #bar button:hover { background: var(--line); }
 #bar button[aria-pressed="true"] { color: var(--accent); }
-#bar svg, #files svg, .say svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+#bar svg, #files svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 #bar #name { flex: 0 1 auto; min-width: 0; justify-content: flex-start; gap: 8px; padding: 0 8px; }
 #name b { font-weight: 600; }
 #name span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
@@ -63,20 +63,39 @@ body.full #map { top: 0; }
 #wide::-webkit-scrollbar { height: 10px; } #wide::-webkit-scrollbar-track { background: transparent; }
 #wide::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 35%, transparent); } #wide::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ink) 60%, transparent); }
 
-/* a conversation under a line */
-.talk { font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: var(--lift); border-left: 2px solid var(--accent); padding: 8px 12px; }
-#code:not(.one) .talk { width: 50%; } #code:not(.one) .talk.r { margin-left: 50%; }
-.msg { margin: 0 0 8px; overflow-wrap: anywhere; } .msg.user { font-weight: 600; }
-.msg p { margin: 0 0 6px; } .msg code { font: 12px var(--code); background: var(--line); padding: 0 3px; }
-.msg pre { margin: 6px 0; padding: 8px; background: var(--bg); overflow-x: auto; } .msg pre code { background: none; padding: 0; }
-.wait { display: inline-block; width: 8px; height: 8px; margin-bottom: 8px; border-radius: 50%; background: var(--accent); animation: beat 1.2s infinite ease-in-out; }
+/* a conversation under a line: a card on its side of the diff. The reader's words are a bubble on the right, an answer is a page of text. */
+.talk { position: relative; margin: 8px 12px 14px 8px; display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 4px; padding: 12px 6px 12px 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--lift); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+.talk::before { content: ""; position: absolute; top: -6px; left: 14px; width: 10px; height: 10px; rotate: 45deg; background: var(--lift); border: solid var(--line); border-width: 1px 0 0 1px; }
+#code:not(.one) .talk { width: calc(50% - 20px); } #code:not(.one) .talk.r { margin-left: calc(50% + 8px); }
+.talk svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.talk .drop { position: sticky; top: 8px; align-self: start; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--dim); } .talk .drop:hover { background: var(--line); color: var(--ink); }
+.flow { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.msg { min-width: 0; overflow-wrap: anywhere; }
+.msg.user { align-self: flex-end; max-width: 85%; padding: 7px 13px; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--accent) 24%, var(--lift)); } .msg.user p { white-space: pre-line; }
+.msg > * { margin: 0 0 10px; } .msg > :last-child { margin-bottom: 0; }
+.msg p, .msg li, .msg blockquote { max-width: 80ch; } .msg li > p { margin: 0 0 6px; }
+.msg h3, .msg h4, .msg h5, .msg h6 { margin: 18px 0 6px; font-size: 14px; font-weight: 650; } .msg h3 { font-size: 16px; } .msg > :first-child { margin-top: 0; }
+.msg ul, .msg ol { padding-left: 22px; } .msg li { margin: 3px 0; } .msg li > ul, .msg li > ol { margin: 3px 0; } .msg li::marker { color: var(--dim); }
+.msg .task { list-style: none; margin-left: -20px; } .tick { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 1px solid var(--dim); border-radius: 3px; vertical-align: -1px; } .tick.on { background: var(--accent); border-color: var(--accent); }
+.msg blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--dim); } .msg hr { border: 0; border-top: 1px solid var(--line); }
+.msg a { color: var(--accent); text-underline-offset: 2px; }
+.msg code { font: .9em/1.5 var(--code); padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.msg .to { text-align: left; } .msg .to code { color: var(--accent); } .msg .to:hover code { text-decoration: underline; text-underline-offset: 3px; }
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; } .table table { width: 100%; border-collapse: collapse; }
+.table th, .table td { padding: 6px 12px; text-align: left; vertical-align: top; } .table th { font-weight: 600; color: var(--dim); background: var(--bg); } .table td { border-top: 1px solid var(--line); }
+.block { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; }
+.block pre { margin: 0; padding: 10px 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; tab-size: 4; }
+.block pre code { display: block; width: max-content; min-width: 100%; padding: 0; background: none; font: var(--size)/1.55 var(--code); overflow-wrap: normal; }
+.block pre div { padding: 0 14px; min-height: 1.55em; white-space: pre; } .block .add { background: var(--add); } .block .del { background: var(--del); }
+.block .copy { position: absolute; top: 5px; right: 5px; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--lift); opacity: 0; } .block:hover .copy, .copy:focus-visible { opacity: 1; } .block .copy:hover { background: var(--line); }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; } .choices button { padding: 5px 14px; border: 1px solid var(--accent); border-radius: 16px; font-weight: 600; } .choices button:hover { background: var(--send); border-color: var(--send); color: #fff; }
+.wait { display: flex; gap: 5px; padding: 6px 2px; } .wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: beat 1.2s infinite ease-in-out; } .wait i:nth-child(2) { animation-delay: .15s; } .wait i:nth-child(3) { animation-delay: .3s; }
 @keyframes beat { 50% { opacity: .2; } }
-@media (prefers-reduced-motion: reduce) { .wait { animation: none; } }
-.say { display: flex; gap: 6px; align-items: flex-end; }
-.say textarea { flex: 1; min-height: 32px; field-sizing: content; max-height: 240px; resize: none; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 5px 8px; }
-.say button { height: 32px; padding: 0 12px; background: var(--send); color: #fff; } .say button:hover { filter: brightness(1.15); }
-.say .drop { padding: 0; width: 32px; background: none; color: var(--ink); display: grid; place-items: center; } .say .drop:hover { background: var(--line); filter: none; } .say button:disabled { opacity: .5; }
-.say.failed textarea { border-color: var(--minus); }
+@media (prefers-reduced-motion: reduce) { .wait i { animation: none; } }
+.say { display: flex; align-items: flex-end; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); } .say:focus-within { border-color: var(--accent); } .say.failed { border-color: var(--minus); }
+.say textarea { flex: 1; min-width: 0; min-height: 30px; max-height: 240px; padding: 4px 8px; field-sizing: content; resize: none; font: inherit; color: var(--ink); background: none; border: 0; outline: 0; } .say textarea::placeholder { color: var(--dim); }
+.say button { flex: none; width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; background: var(--send); color: #fff; } .say button:hover { filter: brightness(1.15); } .say button:disabled { background: none; color: var(--dim); filter: none; cursor: default; }
 
 /* the files, over the code: they take no room of their own. A tree of modules and folders, one guide for each level. */
 #files { position: fixed; top: var(--bar); left: 0; bottom: 0; width: min(640px, 95vw); z-index: 6; background: var(--lift); overflow-y: auto; box-shadow: 8px 0 24px rgba(0, 0, 0, .5); padding: 6px 0 12px; font-size: 13px; }
