@@ -1,5 +1,6 @@
 // The page of one diff: one file at a time, both sides edge to edge, nothing between them.
 import { align, changes, folds, moved, pieces, splitLines, wordDiff } from "./rows.js";
+import { THEMES, readable } from "./themes.js";
 
 const css = document.createElement("link");
 css.rel = "stylesheet";
@@ -25,6 +26,7 @@ const icon = (d) => {
 const ICON = {
   files: "M2 4h12M2 8h12M2 12h12", left: "M10 3L5 8l5 5", right: "M6 3l5 5-5 5", up: "M8 13V3M4 7l4-4 4 4", down: "M8 3v10M4 9l4 4 4-4",
   unfold: "M5 5l3-3 3 3M5 11l3 3 3-3M2 8h12", seen: "M3 8.5l3.5 3.5L13 4.5",
+  drop: "M4 4l8 8M12 4l-8 8", look: "M8 2a6 6 0 1 0 0 12zM8 2a6 6 0 0 1 0 12",
   full: "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4",
 };
 const button = (name, title, run) => {
@@ -38,6 +40,18 @@ const KEY = "web-diff:" + api.BASE;
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {} };
 saved.seen ||= {};
+saved.shut ||= {};  // anchor: how many messages the conversation had when it was closed
+// The look belongs to the reader, so it holds for every diff.
+const LOOK = "web-diff-look";
+const look = { theme: "dark-plus", size: 12, ...(() => { try { return JSON.parse(localStorage.getItem(LOOK)); } catch (_) { return null; } })() };
+if (!THEMES[look.theme]) look.theme = "dark-plus";
+const theme = () => THEMES[look.theme];
+const shades = new Map();
+const shade = (colour, t = theme(), marked = false) => {
+  const k = t.name + colour + marked;
+  if (!shades.has(k)) shades.set(k, readable(colour, t, marked));
+  return shades.get(k);
+};
 let files = [], versions = {}, threads = {};
 let at = -1, doc = null, change = -1, whole = false, asking = null, drawing = 0;
 const drafts = {};
@@ -46,6 +60,7 @@ const cache = new Map();
 const code = el("main", { id: "code", tabIndex: -1 });
 const map = el("div", { id: "map" });
 const list = el("aside", { id: "files", hidden: true });
+const looks = el("aside", { id: "look", hidden: true });
 const name = el("button", { type: "button", id: "name", title: "Files", onclick: () => toggleFiles() });
 const place = el("span", { className: "count" });
 const size = el("span", { className: "count" });
@@ -57,7 +72,7 @@ const bar = el("header", { id: "bar" },
   button("files", "Files", () => toggleFiles()), button("left", "Previous file (←)", () => go(at - 1)), place,
   button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }),
   button("up", "Previous change (⌥⌘↑)", () => step(-1)), spot, button("down", "Next change (⌥⌘↓)", () => step(1)),
-  unfold, seen, full);
+  unfold, button("look", "Theme and size", () => toggleLook()), seen, full);
 
 const isSeen = (f) => saved.seen[f.path] !== undefined && saved.seen[f.path] === versions[f.id];
 const anchorOf = (side, line) => `${files[at].path}:${side === "l" ? "old" : "new"}:${line}`;
@@ -81,11 +96,17 @@ function prepare(body) {
   const left = splitLines(body.left), right = splitLines(body.right);
   const rows = align(left.length, right.length, body.hunks);
   for (const row of rows) if (row.t === "mod") row.words = wordDiff(left[row.l - 1], right[row.r - 1]);
-  const d = { ...body, left, right, rows, folds: folds(rows), changes: changes(rows), open: new Set() };
-  d.coloured = import("./shiki/index.js")
-    .then((s) => Promise.all([s.tokens(body.left, body.lang), s.tokens(body.right, body.lang)]))
-    .then(([l, r]) => { d.tokens = { l, r }; }, (e) => console.warn("no colours for " + body.path, e));
+  const d = { ...body, left_text: body.left, right_text: body.right, left, right, rows, folds: folds(rows), changes: changes(rows), open: new Set() };
+  d.colours = {};
   return d;
+}
+
+// Both sides in the current theme's colours; done once for each theme.
+function colour(d) {
+  const t = theme().code;
+  return d.colours[t] ||= import("./shiki/index.js")
+    .then((s) => Promise.all([s.tokens(d.left_text, d.lang, t), s.tokens(d.right_text, d.lang, t)]))
+    .then(([l, r]) => { d.colours[t].done = { l, r }; }, (e) => console.warn("no colours for " + d.path, e));
 }
 
 async function go(i, landing = "first") {
@@ -93,30 +114,35 @@ async function go(i, landing = "first") {
   const mine = ++drawing;
   const next = await load(i);
   // Colours are ready in a moment for most files: wait that long so the text does not change colour under the eye.
-  await Promise.race([next.coloured, new Promise((done) => setTimeout(done, 250))]);
+  await Promise.race([colour(next), new Promise((done) => setTimeout(done, 250))]);
   if (mine !== drawing) return;
   at = i; doc = next; whole = false; asking = null; change = -1;
   saved.file = files[i].path;
   save();
   draw(false);
-  next.coloured.then(() => { if (doc === next && !next.painted) draw(true); });
+  repaint(next);
   if (landing === "last") step(-1);
   else if (doc.changes.length && files[i].status !== "A" && files[i].status !== "D") step(1);
   else { code.scrollTop = 0; change = doc.changes.length ? 0 : -1; heads(); }
   load(i + 1);
 }
 
+function repaint(d) {
+  colour(d).then(() => { if (doc === d && d.painted !== theme().code && d.colours[theme().code].done) redraw(); });
+}
+
 // ── drawing ─────────────────────────────────────────────────────────────
 function paintLine(side, line, marks) {
   const text = (side === "l" ? doc.left : doc.right)[line - 1];
-  const toks = doc.tokens && doc.tokens[side] && doc.tokens[side][line - 1];
+  const all = (doc.colours[theme().code] || {}).done;
+  const toks = all && all[side] && all[side][line - 1];
   const c = document.createElement("code");
   const lead = /^[ \t]*/.exec(text)[0].replace(/\t/g, "    ").length;
   c.style.setProperty("--in", Math.min(lead, 40) + 4);
   for (const p of pieces(toks && toks.length ? toks : [{ content: text }], marks)) {
     const s = document.createElement(p.mark ? "mark" : "span");
     s.textContent = p.text;
-    if (p.color) s.style.color = p.color;
+    if (p.color) s.style.color = shade(p.color, theme(), p.mark);
     if (p.italic) s.style.fontStyle = "italic";
     if (p.bold) s.style.fontWeight = "700";
     c.append(s);
@@ -135,7 +161,7 @@ function sideOf(side, line, marks) {
 function draw(keep) {
   const f = files[at];
   const top = keep ? anchorRow() : null;
-  doc.painted = !!doc.tokens;
+  doc.painted = (doc.colours[theme().code] || {}).done ? theme().code : "";
   const one = f.status === "A" ? "r" : f.status === "D" ? "l" : "";
   code.className = one ? "one" : "";
   code.style.setProperty("--digits", String(Math.max(doc.left.length, doc.right.length)).length);
@@ -162,7 +188,11 @@ function draw(keep) {
     if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r));
     out.append(r);
     for (const [side, line] of [["l", row.l], ["r", row.r]])
-      for (const t of (line && talks.get(side + line)) || []) out.append(talk(t));
+      for (const t of (line && talks.get(side + line)) || []) {
+        if (!isShut(t.anchor)) out.append(talk(t));
+        const n = t.messages.length && r.querySelector(`.n[data-side="${side}"]`);
+        if (n) { n.classList.add("said"); n.dataset.anchor = t.anchor; n.title = "Conversation"; }
+      }
   });
   code.replaceChildren(out);
   if (top) { const r = rowAt(top.i); if (r) code.scrollTop += r.getBoundingClientRect().top - top.y; }
@@ -267,6 +297,7 @@ document.addEventListener("fullscreenchange", () => {
 function toggleFiles(show = list.hidden) {
   list.hidden = !show;
   if (!show) return;
+  looks.hidden = true;
   const talked = new Set(Object.keys(threads).map((a) => (parse(a) || {}).path));
   let last = null;
   list.replaceChildren(...files.flatMap((f, i) => {
@@ -282,6 +313,54 @@ function toggleFiles(show = list.hidden) {
   }));
   const cur = list.querySelector('[aria-current="true"]');
   if (cur) { cur.scrollIntoView({ block: "center" }); cur.focus(); }
+}
+
+// ── the look ────────────────────────────────────────────────────────────
+function dress(t, to) {
+  for (const k of ["bg", "ink", "dim", "lift", "line", "accent", "plus", "minus", "send", "add", "addWord", "del", "delWord"]) to.style.setProperty("--" + k, t[k]);
+  to.style.colorScheme = t.scheme;
+}
+function wear(change) {
+  Object.assign(look, change);
+  try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch (_) {}
+  dress(theme(), document.documentElement);
+  document.documentElement.style.setProperty("--size", look.size + "px");
+  if (doc) { redraw(); repaint(doc); }
+  if (!looks.hidden) markLook();
+}
+function markLook() {
+  for (const b of looks.querySelectorAll(".theme")) b.setAttribute("aria-pressed", b.dataset.theme === look.theme);
+  looks.querySelector(".sizes span").textContent = look.size;
+}
+const SAMPLE = ['return goal.text("en"); // old', "return live.get(key, 42);"];
+function toggleLook(show = looks.hidden) {
+  looks.hidden = !show;
+  if (!show) return;
+  toggleFiles(false);
+  if (!looks.children.length) {
+    for (const [id, t] of Object.entries(THEMES)) {
+      const lines = SAMPLE.map((text, i) => {
+        const c = el("code", { textContent: text });
+        c.style.background = i ? t.add : t.del;
+        c.style.color = shade(t.ink, t);
+        return c;
+      });
+      const b = el("button", { type: "button", className: "theme", onclick: () => wear({ theme: id }) }, el("b", { textContent: t.name }), ...lines);
+      b.dataset.theme = id;
+      b.style.background = t.bg;
+      b.style.color = t.ink;
+      looks.append(b);
+      import("./shiki/index.js").then((s) => s.tokens(SAMPLE.join("\n"), "java", t.code)).then((toks) => lines.forEach((c, i) =>
+        c.replaceChildren(...toks[i].map((k) => { const x = el("span", { textContent: k.content }); x.style.color = shade(k.color, t); return x; }))), () => {});
+    }
+    const resize = (by) => () => wear({ size: Math.min(20, Math.max(9, look.size + by)) });
+    const less = el("button", { type: "button", textContent: "A", title: "Smaller", onclick: resize(-1) });
+    const more = el("button", { type: "button", textContent: "A", title: "Bigger", onclick: resize(1) });
+    less.setAttribute("aria-label", "Smaller");
+    more.setAttribute("aria-label", "Bigger");
+    looks.append(el("div", { className: "sizes" }, less, el("span"), more));
+  }
+  markLook();
 }
 
 // ── talking about a line ────────────────────────────────────────────────
@@ -318,6 +397,16 @@ function prose(text) {
   return out;
 }
 
+// A closed conversation opens again by itself when an answer arrives.
+const isShut = (anchor) => threads[anchor] !== undefined && saved.shut[anchor] === threads[anchor].messages.length;
+// Closing sends nothing and loses nothing: a sent comment stays behind its line number, an unsent text comes back with the box.
+function dismiss(anchor) {
+  if (threads[anchor]) { saved.shut[anchor] = threads[anchor].messages.length; save(); }
+  asking = null;
+  draw(true);
+  code.focus({ preventScroll: true });
+}
+
 function talk({ anchor, messages }) {
   const box = el("div", { className: "talk " + parse(anchor).side });
   box.dataset.anchor = anchor;
@@ -325,10 +414,12 @@ function talk({ anchor, messages }) {
   if (messages.length && messages[messages.length - 1].role !== "agent") box.append(el("i", { className: "wait", title: "Waiting for the answer" }));
   const text = el("textarea", { rows: 1, value: drafts[anchor] || "", oninput: () => { drafts[anchor] = text.value; } });
   text.setAttribute("aria-label", "Comment");
-  const say = el("form", { className: "say", onsubmit: (e) => { e.preventDefault(); send(anchor, text, say); } }, text, el("button", { type: "submit", textContent: "Send" }));
+  const drop = button("drop", "Close (Esc)", () => dismiss(anchor));
+  drop.className = "drop";
+  const say = el("form", { className: "say", onsubmit: (e) => { e.preventDefault(); send(anchor, text, say); } }, text, el("button", { type: "submit", textContent: "Send" }), drop);
   text.onkeydown = (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); say.requestSubmit(); }
-    if (e.key === "Escape") { e.stopPropagation(); asking = null; if (messages.length) text.blur(); else draw(true); code.focus({ preventScroll: true }); }
+    if (e.key === "Escape") { e.stopPropagation(); dismiss(anchor); }
   };
   box.append(say);
   return box;
@@ -338,7 +429,7 @@ async function send(anchor, text, form) {
   const said = text.value.trim(), p = parse(anchor);
   if (!said) return;
   const line = (p.side === "l" ? doc.left : doc.right)[p.line - 1] || "";
-  const go = form.querySelector("button");
+  const go = form.querySelector("[type=submit]");
   go.disabled = true;
   form.classList.remove("failed");
   try {
@@ -376,21 +467,26 @@ code.addEventListener("click", (e) => {
   if (fold) { doc.open.add(+fold.dataset.from); return draw(true); }
   const n = e.target.closest(".n");
   if (!n) return;
-  asking = { side: n.dataset.side, line: +n.dataset.line, anchor: anchorOf(n.dataset.side, n.dataset.line) };
+  // The number is a switch: it opens the box of its line and closes it.
+  const anchor = n.dataset.anchor || anchorOf(n.dataset.side, n.dataset.line);
+  if (code.querySelector(`.talk[data-anchor="${CSS.escape(anchor)}"]`)) return dismiss(anchor);
+  if (threads[anchor]) { delete saved.shut[anchor]; save(); }
+  else asking = { side: n.dataset.side, line: +n.dataset.line, anchor };
   draw(true);
-  focusBox(asking.anchor);
+  focusBox(anchor);
 });
 // A selection stays on the side it starts on.
 code.addEventListener("pointerdown", (e) => { const s = e.target.closest(".side"); code.dataset.pick = !s ? "" : s.classList.contains("l") ? "l" : "r"; });
 code.addEventListener("scroll", drawThumb, { passive: true });
 addEventListener("resize", () => { if (doc) drawMap(); });
-document.addEventListener("pointerdown", (e) => { if (!list.hidden && !list.contains(e.target) && !bar.contains(e.target)) toggleFiles(false); });
+document.addEventListener("pointerdown", (e) => { for (const [p, shut] of [[list, toggleFiles], [looks, toggleLook]]) if (!p.hidden && !p.contains(e.target) && !bar.contains(e.target)) shut(false); });
 
 document.addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("textarea")) return;
   const run = (f) => { e.preventDefault(); f(); };
   if (e.altKey && e.metaKey && e.key === "ArrowDown") return run(() => step(1));
   if (e.altKey && e.metaKey && e.key === "ArrowUp") return run(() => step(-1));
+  if (e.key === "Escape" && !looks.hidden) return run(() => toggleLook(false));
   if (e.key === "Escape" && !list.hidden) return run(() => toggleFiles(false));
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (!list.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -422,13 +518,14 @@ function follow({ kind, initial }) {
     await refresh();
     const i = Math.max(0, files.findIndex((f) => f.path === path));
     const next = await load(i);
-    await next.coloured;
+    await colour(next);
     at = i; doc = next; change = Math.min(change, doc.changes.length - 1);
     redraw();
   }, 300);
 }
 
-document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, list);
+document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, list, looks);
+wear({});
 try {
   const [meta] = await Promise.all([api.fetchJSON("items/__meta__"), refresh(), styled]);
   if (meta.body.font) document.documentElement.style.setProperty("--code", `"${meta.body.font.replace(/["\\]/g, "")}", ui-monospace, Menlo, monospace`);

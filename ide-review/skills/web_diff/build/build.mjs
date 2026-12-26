@@ -1,13 +1,15 @@
-// Builds ../static/shiki/: the Shiki highlighter (VS Code's grammars and its Dark+ theme) as offline ES modules.
-// index.js holds the engine and the theme; each grammar is a chunk the page imports the first time a file needs it.
+// Builds ../static/shiki/: the Shiki highlighter (VS Code's grammars, and the themes that ../static/themes.js names) as offline ES modules.
+// index.js holds the engine; each grammar and theme is a chunk the page imports the first time it is needed.
 //   npm ci && npm run build
 import { build } from "esbuild";
 import { rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { THEMES } from "../static/themes.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "static", "shiki");
+const names = [...new Set(Object.values(THEMES).map((t) => t.code))];
 const LANGS = ["java", "kotlin", "groovy", "scala", "typescript", "tsx", "javascript", "jsx", "vue", "python", "yaml",
   "json", "sql", "shellscript", "xml", "html", "css", "scss", "properties", "docker", "markdown", "go", "rust", "toml",
   "make", "c", "cpp", "csharp", "swift", "ruby", "php", "graphql", "proto", "hcl"];
@@ -20,14 +22,14 @@ await build({
     contents: `
       import { createHighlighterCore } from "shiki/core";
       import { createOnigurumaEngine } from "shiki/engine/oniguruma";
-      import theme from "@shikijs/themes/dark-plus";
       const LANGS = { ${LANGS.map((l) => `${JSON.stringify(l)}: () => import("@shikijs/langs/${l}")`).join(", ")} };
-      const core = createHighlighterCore({ langs: [], themes: [theme], engine: createOnigurumaEngine(import("shiki/wasm")) });
-      export async function tokens(code, lang) {
+      const THEMES = { ${names.map((t) => `${JSON.stringify(t)}: () => import("@shikijs/themes/${t}")`).join(", ")} };
+      const core = createHighlighterCore({ langs: [], themes: [], engine: createOnigurumaEngine(import("shiki/wasm")) });
+      export async function tokens(code, lang, theme) {
         if (!LANGS[lang]) return null;
         const h = await core;
-        await h.loadLanguage(LANGS[lang]());
-        return h.codeToTokensBase(code, { lang, theme: "dark-plus", tokenizeMaxLineLength: 5000 });
+        await Promise.all([h.loadLanguage(LANGS[lang]()), h.loadTheme(THEMES[theme]())]);
+        return h.codeToTokensBase(code, { lang, theme, tokenizeMaxLineLength: 5000 });
       }`,
   },
   bundle: true, format: "esm", splitting: true, minify: true, legalComments: "none",

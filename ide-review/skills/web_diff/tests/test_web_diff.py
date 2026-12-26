@@ -101,3 +101,18 @@ def test_marks_and_moved_comments():
     assert got["p"] == [["save(", False], ["cart", True], [");", False]]
     assert got["moved"] == [3, 0]
     assert got["folds"] == [{"from": 0, "to": 11}, {"from": 20, "to": 30}]
+
+
+def test_every_theme_keeps_its_promised_contrast_on_every_line():
+    low = node("""
+      import { THEMES, contrast, readable } from %s;
+      const low = [];
+      for (const [id, t] of Object.entries(THEMES))
+        for (const bg of ["bg", "add", "del", "addWord", "delWord"])
+          for (const c of [t.ink, "#6a9955", "#808080", "#0000ff", "#fff"])
+            if (contrast(readable(c, t, bg.endsWith("Word")), t[bg]) < t.least) low.push([id, bg, c]);
+      for (const [id, t] of Object.entries(THEMES))
+        for (const bg of ["bg", "lift"]) if (contrast(t.dim, t[bg]) < 4.5) low.push([id, "dim", bg]);
+      process.stdout.write(JSON.stringify(low));
+    """ % json.dumps((HERE / "static/themes.js").as_uri()))
+    assert low == []

@@ -55,6 +55,7 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 | File name | The list of files, over the code; application code first, tests last |
 | ← → | Previous, next file |
 | ⌥⌘↑ ⌥⌘↓ | Previous, next change; past the last one, the next file |
-| Line number | Comment on that line; Enter sends |
+| Line number | Comment on that line; Enter sends. The number again, ✕ or Esc closes the box: an unsent text is kept, a sent comment stays behind its highlighted number |
+| Half-filled circle | Eight themes, each shown on real code, and the text size; kept for every diff |
 | ✓ | Marks the file as seen and opens the next unseen one |
 | F, or the corner icon | Full screen; the bar comes back at the top edge |
