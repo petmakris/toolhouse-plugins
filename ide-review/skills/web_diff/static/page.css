@@ -35,6 +35,8 @@ body.full #edge:hover + #bar, body.full #bar:hover, body.full #bar:focus-within 
 .imports { display: flex; align-items: center; gap: .5ch; width: 100%; padding-left: .5ch; font: inherit; color: var(--dim); } .imports:hover { color: var(--ink); background: var(--lift); }
 .imports svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .n { flex: none; width: calc(var(--digits) * 1ch + 1ch); padding-right: .5ch; text-align: right; color: var(--dim); user-select: none; cursor: pointer; font: inherit; line-height: inherit; align-self: stretch; display: block; }
+/* Without numbers a narrow strip stays, to comment on a line. */
+.bare .n { width: 1.2ch; padding: 0; color: transparent; overflow: hidden; } .bare .n:hover, .bare .n.said { color: transparent; } .bare .now .n:not(:hover, .said) { color: transparent; }
 button.n { display: flex; justify-content: flex-end; align-items: flex-start; }
 .n:hover, .n.said { background: var(--accent); color: var(--bg); }
 /* A line is never wrapped: one line of the file is one row, as in an editor. Both sides move sideways together. */
@@ -120,6 +122,9 @@ body.full #map { top: 0; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
 /* the look: each theme shows itself */
+.sizes .numbers { width: auto; margin-left: 24px; padding: 0 10px; display: flex; align-items: center; gap: 8px; }
+.numbers i { position: relative; width: 28px; height: 16px; border-radius: 8px; background: var(--line); } .numbers i::after { content: ""; position: absolute; inset: 2px auto 2px 2px; width: 12px; border-radius: 50%; background: var(--ink); }
+.numbers[aria-checked="true"] i { background: var(--send); } .numbers[aria-checked="true"] i::after { left: 14px; background: #fff; }
 #look { position: fixed; top: var(--bar); right: 0; z-index: 6; width: min(600px, 100vw); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: var(--lift); box-shadow: -8px 8px 24px rgba(0, 0, 0, .5); }
 #look[hidden] { display: none; }
 .theme { text-align: left; border: 1px solid var(--line); overflow: hidden; }
@@ -127,4 +132,4 @@ body.full #map { top: 0; }
 .theme b { display: block; padding: 5px 8px 3px; font-weight: 600; }
 .theme code { display: block; font: 12px/19px var(--code); padding: 0 8px; white-space: pre; }
 .sizes { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 4px; }
-.sizes button { width: 40px; height: 28px; } .sizes button:hover { background: var(--line); } .sizes button:last-child { font-size: 17px; } .sizes span { width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
+.sizes button { width: 40px; height: 28px; } .sizes button:hover { background: var(--line); } .sizes button:nth-of-type(2) { font-size: 17px; } .sizes span { width: 32px; text-align: center; font-variant-numeric: tabular-nums; }

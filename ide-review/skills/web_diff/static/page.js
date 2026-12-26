@@ -49,7 +49,7 @@ saved.closed ||= {};  // folders closed in the tree
 saved.shut ||= {};  // anchor: how many messages the conversation had when it was closed
 // The look belongs to the reader, so it holds for every diff.
 const LOOK = "web-diff:look";
-const look = { theme: "black", size: 12, ...(() => { try { return JSON.parse(localStorage.getItem(LOOK)); } catch (_) { return null; } })() };
+const look = { theme: "black", size: 12, numbers: true, ...(() => { try { return JSON.parse(localStorage.getItem(LOOK)); } catch (_) { return null; } })() };
 if (!THEMES[look.theme]) look.theme = "black";
 const theme = () => THEMES[look.theme];
 const shades = new Map();
@@ -793,6 +793,7 @@ function wear(change) {
   if (Object.keys(change).length) try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch (_) {}
   dress(theme(), document.documentElement);
   document.documentElement.style.setProperty("--size", look.size + "px");
+  document.body.classList.toggle("bare", !look.numbers);
   if (doc) { redraw(); repaint(doc); }
   if (!looks.hidden) markLook();
 }
@@ -801,6 +802,7 @@ function resize(by) { wear({ size: Math.min(28, Math.max(8, look.size + by)) });
 function markLook() {
   for (const b of looks.querySelectorAll(".theme")) b.setAttribute("aria-pressed", b.dataset.theme === look.theme);
   looks.querySelector(".sizes span").textContent = look.size;
+  looks.querySelector(".numbers").setAttribute("aria-checked", look.numbers);
 }
 const SAMPLE = ['return goal.text("en"); // old', "return live.get(key, 42);"];
 function toggleLook(show = looks.hidden) {
@@ -827,7 +829,9 @@ function toggleLook(show = looks.hidden) {
     const more = el("button", { type: "button", textContent: "A", title: "Bigger (⌘+)", onclick: () => resize(1) });
     less.setAttribute("aria-label", "Smaller");
     more.setAttribute("aria-label", "Bigger");
-    looks.append(el("div", { className: "sizes" }, less, el("span"), more));
+    const numbers = el("button", { type: "button", className: "numbers", onclick: () => wear({ numbers: !look.numbers }) }, "Line numbers", el("i"));
+    numbers.setAttribute("role", "switch");
+    looks.append(el("div", { className: "sizes" }, less, el("span"), more, numbers));
   }
   markLook();
 }

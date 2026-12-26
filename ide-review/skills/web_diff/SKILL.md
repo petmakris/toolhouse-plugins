@@ -71,7 +71,7 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 | ⌥⌘↑ ⌥⌘↓ | Previous, next change; past the last one, the next file |
 | A click in the code, or ↑ ↓ | A cursor: arrows, ⌥ by word, ⌘ to the ends, ⇧ selects, ⌘A the whole side, ⌘C copies (the line when nothing is selected). While it is there ← → are its own; Esc removes it |
 | Line number | Comment on that line; Enter sends. The number again, ✕ or Esc closes the box: an unsent text is kept, a sent comment stays behind its highlighted number |
-| Half-filled circle | Eight themes (Black unless another is picked), each shown on real code, and the text size; kept for every diff |
+| Half-filled circle | Eight themes (Black unless another is picked), each shown on real code, the text size, and a switch for the line numbers; kept for every diff. Without numbers a narrow strip stays beside each line, to comment on it |
 | ⌘+ ⌘− | Bigger, smaller code; the bar and the panels keep their size |
 | Live, or the pull request's number | What the right side is; the green dot says that saved files arrive by themselves |
 | Typing, on the right side of a live page | Edits the file: undo ⌘Z ⇧⌘Z, comment ⌘/, delete line ⌘⌫, Tab and ⇧Tab, cut and paste. ⌘S or Save writes it to the disk, unstaged; until then it is kept in the browser and marked ● |
