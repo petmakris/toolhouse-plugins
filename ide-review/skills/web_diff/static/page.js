@@ -42,9 +42,9 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } c
 saved.seen ||= {};
 saved.shut ||= {};  // anchor: how many messages the conversation had when it was closed
 // The look belongs to the reader, so it holds for every diff.
-const LOOK = "web-diff-look";
-const look = { theme: "dark-plus", size: 12, ...(() => { try { return JSON.parse(localStorage.getItem(LOOK)); } catch (_) { return null; } })() };
-if (!THEMES[look.theme]) look.theme = "dark-plus";
+const LOOK = "web-diff:look";
+const look = { theme: "black", size: 12, ...(() => { try { return JSON.parse(localStorage.getItem(LOOK)); } catch (_) { return null; } })() };
+if (!THEMES[look.theme]) look.theme = "black";
 const theme = () => THEMES[look.theme];
 const shades = new Map();
 const shade = (colour, t = theme(), marked = false) => {
@@ -322,7 +322,7 @@ function dress(t, to) {
 }
 function wear(change) {
   Object.assign(look, change);
-  try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch (_) {}
+  if (Object.keys(change).length) try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch (_) {}
   dress(theme(), document.documentElement);
   document.documentElement.style.setProperty("--size", look.size + "px");
   if (doc) { redraw(); repaint(doc); }
