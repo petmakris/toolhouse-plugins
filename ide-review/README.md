@@ -9,6 +9,7 @@ step of a code walkthrough in IntelliJ, and on any diff in VS Code. The answer a
 | `/walkthrough` | Claude answers a codebase question as ordered steps; IntelliJ walks you through them (Alt+N next, Alt+P back, Alt+A ask, Alt+X close) |
 | `/pr-diff` | Open a PR's diff in the IntelliJ window whose checkout has the PR's branch |
 | `/show-diff` | Every changed file of a branch, or any two revisions, as one scrollable diff in VS Code; ask on a line |
+| `/web-diff` | Any diff as a full-window web page: both sides edge to edge, full screen, comments on a line; no IDE needed |
 | `/app-map` | A map of the whole application; IntelliJ's Cmd+Shift+M shows it over the editor with the open file's part lit |
 | `/doctor` | Check this machine can run the plugin, and install the daemon |
 
@@ -30,11 +31,11 @@ unstaged changes. The IntelliJ plugin follows it for the project's branch with n
 ## Requirements
 
 - **`uv` on your `PATH`** (`brew install uv`, or `curl -LsSf https://astral.sh/uv/install.sh | sh`). Every skill that
-  talks to the daemon runs under `uv`, which fetches the `webcompanion` package (1.2 or newer) on first use.
+  talks to the daemon runs under `uv`, which fetches the `webcompanion` package (1.16.1 or newer) on first use.
 - **`python3` 3.9 or newer** on your `PATH`, standard library only: there is nothing to `pip install`.
 - **`bash` and `curl`**, and **`node`** to build or test the VS Code extension. macOS or Linux; Windows is not supported.
 - **The webcompanion daemon**, a separate always-on service (`uv tool install webcompanion && webcompanion install-service`,
-  from [pypi.org/project/webcompanion](https://pypi.org/project/webcompanion/)). `/ask-diff`, `/walkthrough` and
+  from [pypi.org/project/webcompanion](https://pypi.org/project/webcompanion/)). `/ask-diff`, `/walkthrough`, `/web-diff` and
   `/show-diff`'s per-line comments need it; `/show-diff`'s read-only diff and `/app-map` do not.
 - **An IDE half** for each editor you use, see below.
 

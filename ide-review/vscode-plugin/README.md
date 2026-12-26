@@ -5,7 +5,7 @@ Personal VS Code customizations packaged as a single sideloadable extension. Rep
 ## What's included
 
 - **Editor color theme** — "Petros Makris" (dark, IntelliJ Darcula derivative). Picked from the standard Color Theme dialog (`Cmd+K Cmd+T`).
-- **Markdown preview theme switcher** — command **Petros: Set Markdown Preview Theme** (`Cmd+Shift+P`). Eight themes (Catppuccin / Dracula / Rose Pine / Tokyo Night × Inter / Mono).
+- **Markdown preview theme switcher** — command **Petros: Set Markdown Preview Theme** (`Cmd+Shift+P`). Five themes (Ink & Slate Light, Ink & Slate Dark, Dracula Mono, Rose Pine Mono, Neon Mono).
 - **Branch-diff URI handler and multi-file diff editor** — driven by `ide-review-run`'s `show-diff` skill; opens two revs (or the worktree) of a checkout as one scrollable diff, with a sidebar file list.
 - **Per-line comment review on an open diff** — click any line in a diff opened this way to ask Claude a question inline; replies land as threaded comments, polled from the `webcompanion` daemon.
 
@@ -28,14 +28,14 @@ If you've changed sources and want to rebuild before installing:
 ## Switch markdown theme
 
 1. `Cmd+Shift+P` → **Petros: Set Markdown Preview Theme**
-2. Pick one of the 8 themes
+2. Pick one of the 5 themes
 3. Reopen any open Markdown previews to see the change
 
 The chosen theme is remembered across VS Code restarts and across extension version bumps (the activation handler refreshes the absolute path on startup, so version-drift doesn't break the setting).
 
 ## Rebuild after editing
 
-After editing `src/extension.js`, `package.json`, or any of the source CSS files in your theme sources folder:
+After editing `src/extension.js`, `package.json`, or any CSS file in `markdown-themes/`:
 
 ```bash
 ./build.sh                              # produces a new petros-makris-vscode.vsix
@@ -65,11 +65,11 @@ vscode-plugin/
   themes/Petros-Makris-color-theme.json  the editor color theme
   test/                           mocha unit tests for the src/ modules above
   build.sh                        copy CSS + run vsce package
-  install.sh, uninstall.sh        targets of the libexec/vscode/extension-* symlinks
+  install.sh, uninstall.sh        install and remove the built extension
   petros-makris-vscode.vsix       gitignored build output
   dist/                           gitignored; build output staging
 ```
 
 ## IntelliJ markdown themes
 
-This extension does not affect IntelliJ. The IntelliJ paste flow lives outside this repository, in your own theme sources.
+This extension does not affect IntelliJ.

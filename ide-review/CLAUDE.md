@@ -7,7 +7,7 @@ hence `ide-review`.
 
 - **Public plugin.** No machine, host, company or account names in code, tests or docs; `tests/test_repo.py` greps for the
   known ones.
-- **Stands alone.** It depends on the webcompanion package (`webcompanion>=1.16.1`, named once in `bin/ide-review-run`) and its
+- **Stands alone.** It depends on the webcompanion package (`webcompanion>=1.16.1`, named in `bin/ide-review-run` and `skills/ask_diff/install_hooks.sh`) and its
   daemon, and on nothing in glasshouse. No skill reaches into another plugin's folder; `/app-map`
   checks its drawings with `webcompanion draw check`.
 - **Python 3.9+, standard library**, run by `bin/ide-review-run` under `uv run --with webcompanion`.
@@ -15,7 +15,7 @@ hence `ide-review`.
 
 | Folder | What |
 |---|---|
-| `skills/` | ask_diff, walkthrough, show-diff, pr-diff, app_map, doctor; each skill's tests sit beside it, shared ones in `skills/tests/` |
+| `skills/` | ask_diff, walkthrough, show-diff, web_diff, pr-diff, app_map, doctor; each skill's tests sit beside it, shared ones in `skills/tests/` |
 | `bin/ide-review` | the installer: `install vscode\|intellij\|all`, `check`, `install-cli` (links it into `~/.local/bin`); on PATH in a Claude session; builds from its own tree, never from another repo |
 | `bin/ide-review-run` | the runner: `ide-review-run <skill>.<module>`, `root`, `python` |
 | `hooks/` | the settings bridge (a `SessionStart` hook that hands the plugin's settings to commands as variables) |
@@ -36,6 +36,10 @@ queued. The design is "Waking a session by message" in `webcompanion/docs/waking
 `skills/tests/test_wake_wording.py` keeps the skills' wording to it. The IDE plugin never latches read-only on a
 heartbeat's age. PAUSED is soft: it shows `DaemonSessionClient.NOT_LISTENING`, still sends questions, and goes back to
 ACTIVE when a watcher beats or the listener is alive (`DaemonSessionClient.listening`). Only finished or cancelled is ENDED.
+
+**Web diff.** `/web-diff` (`skills/web_diff`): `push.py` turns a git diff into items of the daemon's `web-diff` kind (each file whole, with
+git's own line ranges) and `static/` is the page, with no framework and no build. Only `static/shiki/` is built, by
+`build/build.mjs` (`npm ci && npm run build`); do not edit it. `static/rows.js` has no DOM and is tested under node.
 
 **App map.** `/app-map` (`skills/app_map`) builds a map of an application that the IntelliJ key Cmd+Shift+M shows
 (`AppMapPromoter` puts it ahead of the stock "Move to another changelist" on the same key) over the editor with the open

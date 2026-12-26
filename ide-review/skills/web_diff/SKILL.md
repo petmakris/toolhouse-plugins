@@ -1,0 +1,60 @@
+---
+name: web-diff
+description: Open a diff as a full-window web page, both sides edge to edge in VS Code's dark colours, with full screen and comments on any line that reach this session. Use when the user wants to read or review a diff, a branch, a pull request's checkout or uncommitted work in the browser, asks for a side-by-side diff with more room, or types /web-diff. For VS Code's own window use show-diff; for IntelliJ use pr-diff.
+---
+
+# web-diff
+
+One page for one diff: a file at a time, old on the left and new on the right with nothing between them. An added or
+deleted file takes the whole width. The page needs the webcompanion daemon (`/doctor` checks it).
+
+## Open
+
+From the checkout:
+
+```bash
+ide-review-run web_diff.push --base <rev> --title "<short name>"
+```
+
+- `--head` is the files on disk unless a revision is given; untracked files are included.
+- `--base` is `HEAD` unless given, which shows uncommitted work. For a branch, pass the commit it forked from
+  (`git merge-base origin/<main> HEAD`), or a pinned base ref when the checkout has one: the main branch itself would show
+  its own newer commits as deletions.
+- `--cwd <checkout>` names another checkout. Nothing is checked out, staged or written there.
+
+It prints `sid`, `url` and the number of files. Give the user the url. Relay a `note` when there is one: it says that
+comments do not wake this session. Do not summarise the diff.
+
+## Keep it current
+
+After changing a file of the checkout, or when the user says they did, run the same command with `--sid <sid>`. The open
+page redraws by itself, stays at its line, and keeps its comments on their lines. A file whose content changed is no longer
+marked as seen.
+
+## Answer a comment
+
+A comment arrives as a message whose first line is `WEBCOMPANION_EVENT skill=web-diff sid=<sid> event_id=<id>`.
+
+1. `webcompanion event --sid <sid> --event-id <id>` prints it. Its text names the file, line and side, quotes the line,
+   and then holds the user's words.
+2. Read the code around the line in the checkout. Answer a question in 2 to 4 sentences. When the user asks for a change,
+   make it, bring the page up to date, and say what changed.
+3. Write the answer to a file with `Write`, then post it, which also marks the comment as answered:
+
+```bash
+webcompanion reply --sid <sid> --event-id <id> --text <file>
+```
+
+After this session was closed and resumed, `webcompanion watch --kind web-diff --sid <sid>` with `run_in_background: true`
+prints the comments still waiting. When the user is done, `webcompanion end --sid <sid>`.
+
+## The page
+
+| Control | Does |
+|---|---|
+| File name | The list of files, over the code; application code first, tests last |
+| ← → | Previous, next file |
+| ⌥⌘↑ ⌥⌘↓ | Previous, next change; past the last one, the next file |
+| Line number | Comment on that line; Enter sends |
+| ✓ | Marks the file as seen and opens the next unseen one |
+| F, or the corner icon | Full screen; the bar comes back at the top edge |

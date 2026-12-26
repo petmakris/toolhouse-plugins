@@ -45,7 +45,7 @@ those belong to IDE versions the user no longer runs.
 
 ## The two renderers behind the synthesis popup
 
-`SynthesisPopup` picks one at construction (`tryCreateBrowser`), and they are
+`ThreadConversationView` picks one at construction (`tryCreateBrowser`), and they are
 NOT interchangeable — a fix applied to the wrong one is invisible:
 
 - `JBCefApp.isSupported()` is true → **`SynthesisBrowser`** → `SynthesisHtmlRenderer`

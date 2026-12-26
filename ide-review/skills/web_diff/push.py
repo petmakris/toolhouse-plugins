@@ -1,0 +1,177 @@
+"""Builds one diff of a checkout as webcompanion items and opens it as a page.
+
+Each changed file is one item, `file:<n>`: both whole texts and git's own line ranges, so the page can unfold any part.
+`__files__` lists them in reading order, `__meta__` names the checkout and the two sides. Run again with `--sid` to
+bring an open page up to date: the page redraws by itself.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from webcompanion import api as wc
+
+KIND = "web-diff"
+STATIC = Path(__file__).resolve().parent / "static"
+WORKTREE = "worktree"
+MAX_TEXT = 900_000  # a file over this is listed and not shown: an item holds 2 MB, both sides and JSON escapes included
+LANGS = {
+    "java": "java", "kt": "kotlin", "kts": "kotlin", "groovy": "groovy", "gradle": "groovy", "scala": "scala",
+    "ts": "typescript", "mts": "typescript", "tsx": "tsx", "js": "javascript", "mjs": "javascript", "cjs": "javascript",
+    "jsx": "jsx", "vue": "vue", "py": "python", "yml": "yaml", "yaml": "yaml", "json": "json", "sql": "sql",
+    "sh": "shellscript", "bash": "shellscript", "zsh": "shellscript", "xml": "xml", "bpmn": "xml", "svg": "xml",
+    "html": "html", "css": "css", "scss": "scss", "properties": "properties", "md": "markdown", "go": "go",
+    "rs": "rust", "toml": "toml", "c": "c", "h": "c", "cpp": "cpp", "hpp": "cpp", "cs": "csharp", "swift": "swift",
+    "rb": "ruby", "php": "php", "graphql": "graphql", "proto": "proto", "tf": "hcl", "hcl": "hcl",
+}
+TEST_RE = re.compile(r"(^|/)(tests?|__tests__|testFixtures|spec)/|(\.|_|-)(test|spec)\.[a-z]+$|(^|/)test_[^/]+$|Tests?\.[a-z]+$")
+HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def git(repo: str, *args: str, ok=(0,)) -> bytes:
+    # No optional locks: a diff must never write the index of the checkout it reads.
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C")
+    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, env=env)
+    if r.returncode not in ok:
+        raise ValueError("git %s: %s" % (args[0], r.stderr.decode(errors="replace").strip()))
+    return r.stdout
+
+
+def language(path: str) -> str:
+    name = path.rsplit("/", 1)[-1]
+    if name.startswith("Dockerfile"):
+        return "docker"
+    if name == "Makefile":
+        return "make"
+    return LANGS.get(name.rsplit(".", 1)[-1].lower(), "") if "." in name else ""
+
+
+def group(path: str) -> int:
+    """0 application code, 1 everything else, 2 tests: the order a reader needs them in."""
+    if TEST_RE.search(path):
+        return 2
+    return 0 if language(path) not in ("", "json", "yaml", "xml", "markdown", "properties", "toml", "sql") else 1
+
+
+def name_status(raw: bytes) -> list[dict]:
+    parts = raw.decode("utf-8", "replace").split("\0")
+    out, i = [], 0
+    while i < len(parts) and parts[i]:
+        status = parts[i][0]
+        if status in "RC":
+            out.append({"status": "R" if status == "R" else "A", "old": parts[i + 1], "path": parts[i + 2]})
+            i += 3
+        else:
+            out.append({"status": status, "old": parts[i + 1], "path": parts[i + 1]})
+            i += 2
+    return out
+
+
+def hunks(patch: str) -> list[list[int]]:
+    """[old start, old count, new start, new count], 1-based; a side with no lines starts after the line git names."""
+    out = []
+    for line in patch.splitlines():
+        m = HUNK_RE.match(line)
+        if m:
+            a, b, c, d = (int(x) if x is not None else 1 for x in m.groups())
+            out.append([a if b else a + 1, b, c if d else c + 1, d])
+    return out
+
+
+def text_of(data: bytes) -> str | None:
+    """None for what cannot be shown as text."""
+    return None if b"\0" in data[:8000] or len(data) > MAX_TEXT else data.decode("utf-8", "replace")
+
+
+def collect(repo: str, base: str, head: str) -> list[dict]:
+    rng = [base] if head == WORKTREE else [base, head]
+    files = name_status(git(repo, "diff", "-z", "-M", "--name-status", *rng, "--"))
+    if head == WORKTREE:
+        new = git(repo, "ls-files", "--others", "--exclude-standard", "-z").decode("utf-8", "replace")
+        files += [{"status": "A", "old": p, "path": p, "untracked": True} for p in new.split("\0") if p]
+    for f in files:
+        left = b"" if f["status"] == "A" else git(repo, "show", "%s:%s" % (base, f["old"]))
+        disk = Path(repo, f["path"])
+        if f["status"] == "D":
+            right = b""
+        elif head == WORKTREE:
+            right = os.readlink(disk).encode() if disk.is_symlink() else disk.read_bytes() if disk.is_file() else b""
+        else:
+            right = git(repo, "show", "%s:%s" % (head, f["path"]))
+        f["left"], f["right"] = text_of(left), text_of(right)
+        f["lang"], f["group"] = language(f["path"]), group(f["path"])
+        if f["left"] is None or f["right"] is None:
+            f.update(left="", right="", binary=True, hunks=[], add=0, gone=0)
+            continue
+        if f["status"] in "AD":
+            n = len(split_lines(f["left"] or f["right"]))
+            f["hunks"] = [[1, n, 1, 0]] if f["status"] == "D" else [[1, 0, 1, n]]
+        else:
+            names = [f["old"], f["path"]] if f["old"] != f["path"] else [f["path"]]
+            f["hunks"] = hunks(git(repo, "diff", "-U0", "-M", "--histogram", "--no-color", "--no-ext-diff",
+                                   *rng, "--", *names).decode("utf-8", "replace"))
+        f["gone"], f["add"] = sum(h[1] for h in f["hunks"]), sum(h[3] for h in f["hunks"])
+    return sorted(files, key=lambda f: f["group"])
+
+
+def split_lines(text: str) -> list[str]:
+    lines = text.split("\n")
+    return lines[:-1] if lines and lines[-1] == "" else lines
+
+
+def items(files: list[dict], meta: dict) -> dict:
+    keys = ("path", "old", "status", "group", "add", "gone")
+    out = {"__meta__": meta,
+           "__files__": {"files": [dict({k: f[k] for k in keys}, id="file:%d" % i) for i, f in enumerate(files)]}}
+    for i, f in enumerate(files):
+        out["file:%d" % i] = {k: f[k] for k in ("path", "lang", "left", "right", "hunks")} | {"binary": f.get("binary", False)}
+    return out
+
+
+def push(cwd: str, base: str, head: str, *, title: str | None = None, sid: str | None = None) -> dict:
+    repo = git(cwd, "rev-parse", "--show-toplevel").decode().strip()
+    base_sha = git(repo, "rev-parse", "--verify", base + "^{commit}").decode().strip()
+    head_sha = WORKTREE if head == WORKTREE else git(repo, "rev-parse", "--verify", head + "^{commit}").decode().strip()
+    files = collect(repo, base_sha, head_sha)
+    if not files:
+        raise ValueError("nothing differs between %s and %s" % (base, head))
+    name = title or "%s: %s..%s" % (Path(repo).name, base, head)
+    res = wc.create_or_attach(KIND, repo, title=name, slug=sid)
+    sid = res["sid"]
+    wc.register_assets(sid, str(STATIC), "page.js", kind=KIND)
+    meta = {"checkout": repo, "base": base_sha, "head": head_sha, "title": res.get("title") or name,
+            "font": os.environ.get("WEB_DIFF_FONT", "")}
+    body = items(files, meta)
+    # A few files at a time: one request with every text of a large branch would outlive the client's timeout.
+    keys = [k for k in body if k.startswith("file:")]
+    for i in range(0, len(keys), 20):
+        wc.put_items(sid, {k: body[k] for k in keys[i:i + 20]}, kind=KIND)
+    wc.put_items(sid, {k: body[k] for k in ("__meta__", "__files__")}, kind=KIND, replace=True, keep=keys)
+    wake = wc.wake_to(sid, kind=KIND)
+    out = {"sid": sid, "slug": res.get("slug"), "url": res["url"], "files": len(files)}
+    if wake.get("note"):
+        out["note"] = wake["note"]
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="web_diff.push", description=__doc__.splitlines()[0])
+    ap.add_argument("--cwd", default=".", help="the checkout")
+    ap.add_argument("--base", default="HEAD", help="the left side, any revision")
+    ap.add_argument("--head", default=WORKTREE, help="the right side: a revision, or 'worktree' for the files on disk")
+    ap.add_argument("--title")
+    ap.add_argument("--sid", help="bring this open page up to date instead of making a new one")
+    a = ap.parse_args(argv)
+    res, rc = wc.run_cli("web_diff push", push, a.cwd, a.base, a.head, title=a.title, sid=a.sid, also=(ValueError,))
+    if not rc:
+        print(json.dumps(res, indent=2))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,5 +1,6 @@
 {
   "app_map_home": "APP_MAP_HOME",
   "ask_diff_local_exclude": "ASK_DIFF_LOCAL_EXCLUDE",
-  "show_diff_history": "SHOW_DIFF_HISTORY"
+  "show_diff_history": "SHOW_DIFF_HISTORY",
+  "web_diff_font": "WEB_DIFF_FONT"
 }

@@ -1,0 +1,442 @@
+// The page of one diff: one file at a time, both sides edge to edge, nothing between them.
+import { align, changes, folds, moved, pieces, splitLines, wordDiff } from "./rows.js";
+
+const css = document.createElement("link");
+css.rel = "stylesheet";
+css.href = new URL("page.css", import.meta.url).href;
+const styled = new Promise((done) => { css.onload = css.onerror = done; });
+document.head.append(css);
+
+const { api } = window.WebCompanion;
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
+const icon = (d) => {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 16 16");
+  s.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", d);
+  s.append(p);
+  return s;
+};
+const ICON = {
+  files: "M2 4h12M2 8h12M2 12h12", left: "M10 3L5 8l5 5", right: "M6 3l5 5-5 5", up: "M8 13V3M4 7l4-4 4 4", down: "M8 3v10M4 9l4 4 4-4",
+  unfold: "M5 5l3-3 3 3M5 11l3 3 3-3M2 8h12", seen: "M3 8.5l3.5 3.5L13 4.5",
+  full: "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4",
+};
+const button = (name, title, run) => {
+  const b = el("button", { type: "button", title, onclick: run }, icon(ICON[name]));
+  b.setAttribute("aria-label", title);
+  return b;
+};
+
+// ── what is on screen ───────────────────────────────────────────────────
+const KEY = "web-diff:" + api.BASE;
+const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {} };
+saved.seen ||= {};
+let files = [], versions = {}, threads = {};
+let at = -1, doc = null, change = -1, whole = false, asking = null, drawing = 0;
+const drafts = {};
+const cache = new Map();
+
+const code = el("main", { id: "code", tabIndex: -1 });
+const map = el("div", { id: "map" });
+const list = el("aside", { id: "files", hidden: true });
+const name = el("button", { type: "button", id: "name", title: "Files", onclick: () => toggleFiles() });
+const place = el("span", { className: "count" });
+const size = el("span", { className: "count" });
+const spot = el("span", { className: "count" });
+const unfold = button("unfold", "Whole file", () => { whole = !whole; draw(true); });
+const seen = button("seen", "Seen, next file", markSeen);
+const full = button("full", "Full screen (F)", toggleFull);
+const bar = el("header", { id: "bar" },
+  button("files", "Files", () => toggleFiles()), button("left", "Previous file (←)", () => go(at - 1)), place,
+  button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }),
+  button("up", "Previous change (⌥⌘↑)", () => step(-1)), spot, button("down", "Next change (⌥⌘↓)", () => step(1)),
+  unfold, seen, full);
+
+const isSeen = (f) => saved.seen[f.path] !== undefined && saved.seen[f.path] === versions[f.id];
+const anchorOf = (side, line) => `${files[at].path}:${side === "l" ? "old" : "new"}:${line}`;
+const parse = (anchor) => { const m = /^(.*):(old|new):(\d+)$/.exec(anchor); return m && { path: m[1], side: m[2] === "old" ? "l" : "r", line: +m[3] }; };
+
+// ── files ───────────────────────────────────────────────────────────────
+function load(i) {
+  const f = files[i];
+  if (!f) return null;
+  const key = f.id + "@" + versions[f.id];
+  if (!cache.has(key)) {
+    if (cache.size > 12) cache.delete(cache.keys().next().value);
+    const p = api.fetchJSON("items/" + encodeURIComponent(f.id)).then(({ body }) => prepare(body));
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
+  }
+  return cache.get(key);
+}
+
+function prepare(body) {
+  const left = splitLines(body.left), right = splitLines(body.right);
+  const rows = align(left.length, right.length, body.hunks);
+  for (const row of rows) if (row.t === "mod") row.words = wordDiff(left[row.l - 1], right[row.r - 1]);
+  const d = { ...body, left, right, rows, folds: folds(rows), changes: changes(rows), open: new Set() };
+  d.coloured = import("./shiki/index.js")
+    .then((s) => Promise.all([s.tokens(body.left, body.lang), s.tokens(body.right, body.lang)]))
+    .then(([l, r]) => { d.tokens = { l, r }; }, (e) => console.warn("no colours for " + body.path, e));
+  return d;
+}
+
+async function go(i, landing = "first") {
+  if (i < 0 || i >= files.length) return;
+  const mine = ++drawing;
+  const next = await load(i);
+  // Colours are ready in a moment for most files: wait that long so the text does not change colour under the eye.
+  await Promise.race([next.coloured, new Promise((done) => setTimeout(done, 250))]);
+  if (mine !== drawing) return;
+  at = i; doc = next; whole = false; asking = null; change = -1;
+  saved.file = files[i].path;
+  save();
+  draw(false);
+  next.coloured.then(() => { if (doc === next && !next.painted) draw(true); });
+  if (landing === "last") step(-1);
+  else if (doc.changes.length && files[i].status !== "A" && files[i].status !== "D") step(1);
+  else { code.scrollTop = 0; change = doc.changes.length ? 0 : -1; heads(); }
+  load(i + 1);
+}
+
+// ── drawing ─────────────────────────────────────────────────────────────
+function paintLine(side, line, marks) {
+  const text = (side === "l" ? doc.left : doc.right)[line - 1];
+  const toks = doc.tokens && doc.tokens[side] && doc.tokens[side][line - 1];
+  const c = document.createElement("code");
+  const lead = /^[ \t]*/.exec(text)[0].replace(/\t/g, "    ").length;
+  c.style.setProperty("--in", Math.min(lead, 40) + 4);
+  for (const p of pieces(toks && toks.length ? toks : [{ content: text }], marks)) {
+    const s = document.createElement(p.mark ? "mark" : "span");
+    s.textContent = p.text;
+    if (p.color) s.style.color = p.color;
+    if (p.italic) s.style.fontStyle = "italic";
+    if (p.bold) s.style.fontWeight = "700";
+    c.append(s);
+  }
+  return c;
+}
+
+function sideOf(side, line, marks) {
+  if (!line) return el("div", { className: `side ${side} none` });
+  const n = el("button", { type: "button", className: "n", textContent: line, title: "Comment", tabIndex: -1 });
+  n.dataset.side = side;
+  n.dataset.line = line;
+  return el("div", { className: "side " + side }, n, paintLine(side, line, marks));
+}
+
+function draw(keep) {
+  const f = files[at];
+  const top = keep ? anchorRow() : null;
+  doc.painted = !!doc.tokens;
+  const one = f.status === "A" ? "r" : f.status === "D" ? "l" : "";
+  code.className = one ? "one" : "";
+  code.style.setProperty("--digits", String(Math.max(doc.left.length, doc.right.length)).length);
+  const out = document.createDocumentFragment();
+  if (doc.binary) out.append(el("div", { className: "blank", textContent: "Not text, or too large to show" }));
+  const talks = placeThreads();
+  const closed = whole ? [] : doc.folds.filter((g) => !doc.open.has(g.from));
+  let g = 0;
+  doc.rows.forEach((row, i) => {
+    while (g < closed.length && closed[g].to <= i) g++;
+    const fold = closed[g];
+    if (fold && i >= fold.from) {
+      const talk = talks.has("l" + row.l) || talks.has("r" + row.r);
+      if (i === fold.from) {
+        const b = el("button", { type: "button", className: "fold", textContent: "⋯ " + (fold.to - fold.from), title: "Show these lines" });
+        b.dataset.from = fold.from;
+        out.append(b);
+      }
+      if (!talk) return;
+    }
+    const r = el("div", { className: "row " + row.t });
+    r.dataset.i = i;
+    if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l));
+    if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r));
+    out.append(r);
+    for (const [side, line] of [["l", row.l], ["r", row.r]])
+      for (const t of (line && talks.get(side + line)) || []) out.append(talk(t));
+  });
+  code.replaceChildren(out);
+  if (top) { const r = rowAt(top.i); if (r) code.scrollTop += r.getBoundingClientRect().top - top.y; }
+  heads();
+  drawMap();
+}
+
+const rowAt = (i) => code.querySelector(`.row[data-i="${i}"]`);
+function anchorRow() {
+  const edge = code.getBoundingClientRect().top;
+  for (const r of code.querySelectorAll(".row")) {
+    const b = r.getBoundingClientRect();
+    if (b.bottom > edge) return { i: r.dataset.i, y: b.top };
+  }
+  return null;
+}
+
+function heads() {
+  const f = files[at], cut = f.path.lastIndexOf("/") + 1;
+  document.title = f.path.slice(cut);
+  name.replaceChildren(el("b", { textContent: f.path.slice(cut) }), el("span", { textContent: f.path.slice(0, Math.max(0, cut - 1)) }));
+  place.textContent = `${at + 1}/${files.length}`;
+  size.replaceChildren(el("span", { className: "plus", textContent: "+" + f.add }), " ", el("span", { className: "minus", textContent: "−" + f.gone }));
+  spot.textContent = `${change + 1}/${doc.changes.length}`;
+  seen.setAttribute("aria-pressed", isSeen(f));
+  unfold.setAttribute("aria-pressed", whole);
+  unfold.disabled = !doc.folds.length;
+}
+
+function drawMap() {
+  map.replaceChildren();
+  if (files[at].status !== "A" && files[at].status !== "D") {
+    const h = code.scrollHeight, base = code.getBoundingClientRect().top - code.scrollTop;
+    for (const from of doc.changes) {
+      let to = from;
+      while (to + 1 < doc.rows.length && doc.rows[to + 1].t !== "same") to++;
+      const a = rowAt(from), b = rowAt(to);
+      if (!a || !b) continue;
+      const kinds = new Set(doc.rows.slice(from, to + 1).map((r) => r.t));
+      const m = el("i", { className: kinds.size === 1 ? [...kinds][0] : "mod" });
+      m.style.top = ((a.getBoundingClientRect().top - base) / h) * 100 + "%";
+      m.style.height = ((b.getBoundingClientRect().bottom - a.getBoundingClientRect().top) / h) * 100 + "%";
+      map.append(m);
+    }
+  }
+  map.append(document.createElement("u"));
+  drawThumb();
+}
+function drawThumb() {
+  const u = map.querySelector("u");
+  if (!u) return;
+  u.hidden = code.scrollHeight <= code.clientHeight + 1;
+  u.style.top = (code.scrollTop / code.scrollHeight) * 100 + "%";
+  u.style.height = (code.clientHeight / code.scrollHeight) * 100 + "%";
+}
+
+// ── moving ──────────────────────────────────────────────────────────────
+// Past the last change of a file comes the first of the next one, so one key reads the whole branch.
+function step(by) {
+  if (!doc || (by > 0 && readOn())) return;
+  const next = change < 0 && by < 0 ? doc.changes.length - 1 : change + by;
+  if (next < 0 || next >= doc.changes.length) return void go(at + by, by < 0 ? "last" : "first");
+  change = next;
+  for (const r of code.querySelectorAll(".now")) r.classList.remove("now");
+  const from = doc.changes[change];
+  for (let i = from; i < doc.rows.length && doc.rows[i].t !== "same"; i++) { const r = rowAt(i); if (r) r.classList.add("now"); }
+  const r = rowAt(from);
+  if (r) code.scrollTop += r.getBoundingClientRect().top - code.getBoundingClientRect().top - code.clientHeight * 0.2;
+  heads();
+}
+
+// A change taller than the screen is read to its end before the next one: true when it scrolled.
+function readOn() {
+  if (!doc.changes.length) return false;
+  if (change < 0 && files[at].status !== "A" && files[at].status !== "D") return false;
+  let end = doc.changes[Math.max(change, 0)];
+  while (end + 1 < doc.rows.length && doc.rows[end + 1].t !== "same") end++;
+  const r = rowAt(end), view = code.getBoundingClientRect();
+  if (!r || r.getBoundingClientRect().bottom <= view.bottom + 1) return false;
+  const before = code.scrollTop;
+  code.scrollTop += Math.min(code.clientHeight * 0.85, r.getBoundingClientRect().bottom - view.bottom + 8);
+  return code.scrollTop !== before;
+}
+
+function markSeen() {
+  const f = files[at];
+  if (isSeen(f)) { delete saved.seen[f.path]; save(); return heads(); }
+  saved.seen[f.path] = versions[f.id];
+  save();
+  const next = files.findIndex((x, i) => i > at && !isSeen(x));
+  if (next > 0) go(next); else heads();
+}
+
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+}
+document.addEventListener("fullscreenchange", () => {
+  document.body.classList.toggle("full", !!document.fullscreenElement);
+  if (doc) drawMap();
+});
+
+function toggleFiles(show = list.hidden) {
+  list.hidden = !show;
+  if (!show) return;
+  const talked = new Set(Object.keys(threads).map((a) => (parse(a) || {}).path));
+  let last = null;
+  list.replaceChildren(...files.flatMap((f, i) => {
+    const cut = f.path.lastIndexOf("/") + 1;
+    const row = el("button", { type: "button", className: "file" + (isSeen(f) ? " seen" : ""), title: f.path, onclick: () => { toggleFiles(false); go(i); } },
+      icon(ICON.seen), el("b", { className: f.status, textContent: f.status }), el("span", { textContent: f.path.slice(cut) }),
+      el("span", { className: "plus", textContent: f.add ? "+" + f.add : "" }), el("span", { className: "minus", textContent: f.gone ? "−" + f.gone : "" }),
+      el("i", { className: talked.has(f.path) ? "dot" : "" }));
+    row.setAttribute("aria-current", i === at);
+    const split = last !== null && last !== f.group;
+    last = f.group;
+    return split ? [document.createElement("hr"), row] : [row];
+  }));
+  const cur = list.querySelector('[aria-current="true"]');
+  if (cur) { cur.scrollIntoView({ block: "center" }); cur.focus(); }
+}
+
+// ── talking about a line ────────────────────────────────────────────────
+function placeThreads() {
+  const out = new Map();
+  const put = (side, line, t) => { const k = side + line; if (!out.has(k)) out.set(k, []); out.get(k).push(t); };
+  for (const [anchor, t] of Object.entries(threads)) {
+    const p = parse(anchor);
+    if (!p || p.path !== files[at].path || !t.messages.length) continue;
+    const lines = p.side === "l" ? doc.left : doc.right;
+    put(p.side, moved(lines, p.line, t.anchor_text) || Math.min(p.line, lines.length) || 1, { anchor, messages: t.messages });
+  }
+  if (asking && !threads[asking.anchor]) put(asking.side, asking.line, { anchor: asking.anchor, messages: [] });
+  return out;
+}
+
+// Markdown as far as an answer needs it: fences, code, bold, paragraphs. Text nodes only, so nothing in it can run.
+function prose(text) {
+  const out = [];
+  text.split(/^```.*$/m).forEach((part, i) => {
+    if (i % 2) return out.push(el("pre", {}, el("code", { textContent: part.replace(/^\n|\n$/g, "") })));
+    for (const para of part.split(/\n\s*\n/)) {
+      if (!para.trim()) continue;
+      const p = el("p");
+      p.style.whiteSpace = "pre-line";
+      for (const bit of para.trim().split(/(`[^`]+`|\*\*[^*]+\*\*)/)) {
+        if (/^`.+`$/s.test(bit)) p.append(el("code", { textContent: bit.slice(1, -1) }));
+        else if (/^\*\*.+\*\*$/s.test(bit)) p.append(el("b", { textContent: bit.slice(2, -2) }));
+        else p.append(bit);
+      }
+      out.push(p);
+    }
+  });
+  return out;
+}
+
+function talk({ anchor, messages }) {
+  const box = el("div", { className: "talk " + parse(anchor).side });
+  box.dataset.anchor = anchor;
+  for (const m of messages) box.append(el("div", { className: "msg " + (m.role === "agent" ? "agent" : "user") }, ...prose(m.text)));
+  if (messages.length && messages[messages.length - 1].role !== "agent") box.append(el("i", { className: "wait", title: "Waiting for the answer" }));
+  const text = el("textarea", { rows: 1, value: drafts[anchor] || "", oninput: () => { drafts[anchor] = text.value; } });
+  text.setAttribute("aria-label", "Comment");
+  const say = el("form", { className: "say", onsubmit: (e) => { e.preventDefault(); send(anchor, text, say); } }, text, el("button", { type: "submit", textContent: "Send" }));
+  text.onkeydown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); say.requestSubmit(); }
+    if (e.key === "Escape") { e.stopPropagation(); asking = null; if (messages.length) text.blur(); else draw(true); code.focus({ preventScroll: true }); }
+  };
+  box.append(say);
+  return box;
+}
+
+async function send(anchor, text, form) {
+  const said = text.value.trim(), p = parse(anchor);
+  if (!said) return;
+  const line = (p.side === "l" ? doc.left : doc.right)[p.line - 1] || "";
+  const go = form.querySelector("button");
+  go.disabled = true;
+  form.classList.remove("failed");
+  try {
+    const { event_id } = await api.submit({ anchor, text: `${p.path}:${p.line} (${p.side === "l" ? "old" : "new"} side)\n> ${line.trim()}\n\n${said}` });
+    await api.fetchJSON("threads/" + encodeURIComponent(anchor), { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: said, role: "user", anchor_text: line, source_event_id: event_id + ":asked" }) });
+    delete drafts[anchor];
+    asking = null;
+    await loadThreads();
+  } catch (e) {
+    console.warn("not sent", e);
+    form.classList.add("failed");
+    go.disabled = false;
+  }
+}
+
+async function loadThreads() {
+  threads = await api.fetchJSON("threads");
+  if (doc) redraw();
+}
+// A redraw keeps the box somebody is typing in.
+function redraw() {
+  const box = document.activeElement && document.activeElement.closest(".talk");
+  const typing = box && document.activeElement.tagName === "TEXTAREA" ? [box.dataset.anchor, document.activeElement.selectionStart] : null;
+  draw(true);
+  if (typing) focusBox(typing[0], typing[1]);
+}
+function focusBox(anchor, caret) {
+  const t = code.querySelector(`.talk[data-anchor="${CSS.escape(anchor)}"] textarea`);
+  if (t) { t.focus({ preventScroll: true }); if (caret !== undefined) t.setSelectionRange(caret, caret); t.scrollIntoView({ block: "nearest" }); }
+}
+
+code.addEventListener("click", (e) => {
+  const fold = e.target.closest(".fold");
+  if (fold) { doc.open.add(+fold.dataset.from); return draw(true); }
+  const n = e.target.closest(".n");
+  if (!n) return;
+  asking = { side: n.dataset.side, line: +n.dataset.line, anchor: anchorOf(n.dataset.side, n.dataset.line) };
+  draw(true);
+  focusBox(asking.anchor);
+});
+// A selection stays on the side it starts on.
+code.addEventListener("pointerdown", (e) => { const s = e.target.closest(".side"); code.dataset.pick = !s ? "" : s.classList.contains("l") ? "l" : "r"; });
+code.addEventListener("scroll", drawThumb, { passive: true });
+addEventListener("resize", () => { if (doc) drawMap(); });
+document.addEventListener("pointerdown", (e) => { if (!list.hidden && !list.contains(e.target) && !bar.contains(e.target)) toggleFiles(false); });
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest && e.target.closest("textarea")) return;
+  const run = (f) => { e.preventDefault(); f(); };
+  if (e.altKey && e.metaKey && e.key === "ArrowDown") return run(() => step(1));
+  if (e.altKey && e.metaKey && e.key === "ArrowUp") return run(() => step(-1));
+  if (e.key === "Escape" && !list.hidden) return run(() => toggleFiles(false));
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!list.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    return run(() => {
+      const all = [...list.querySelectorAll(".file")];
+      const to = all[all.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1)];
+      if (to) to.focus();
+    });
+  }
+  if (e.key === "ArrowRight") return run(() => go(at + 1));
+  if (e.key === "ArrowLeft") return run(() => go(at - 1));
+  if (e.key === "f") return run(toggleFull);
+});
+
+// ── start, and follow what is pushed later ──────────────────────────────
+async function refresh() {
+  const [{ body }, state] = await Promise.all([api.fetchJSON("items/__files__"), api.fetchJSON("poll")]);
+  files = body.files;
+  versions = state.items;
+}
+let pending = null;
+function follow({ kind, initial }) {
+  if (initial) return;
+  if (kind === "thread" || kind === "thread-deleted") return void loadThreads();
+  if (kind !== "item") return;
+  clearTimeout(pending);  // one push writes many items; one redraw answers them all
+  pending = setTimeout(async () => {
+    const path = files[at] && files[at].path;
+    await refresh();
+    const i = Math.max(0, files.findIndex((f) => f.path === path));
+    const next = await load(i);
+    await next.coloured;
+    at = i; doc = next; change = Math.min(change, doc.changes.length - 1);
+    redraw();
+  }, 300);
+}
+
+document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, list);
+try {
+  const [meta] = await Promise.all([api.fetchJSON("items/__meta__"), refresh(), styled]);
+  if (meta.body.font) document.documentElement.style.setProperty("--code", `"${meta.body.font.replace(/["\\]/g, "")}", ui-monospace, Menlo, monospace`);
+  threads = await api.fetchJSON("threads");
+  await go(Math.max(0, files.findIndex((f) => f.path === saved.file)));
+  code.focus({ preventScroll: true });
+} catch (e) {
+  console.error(e);
+  code.replaceChildren(el("div", { className: "blank", textContent: "The diff did not load. Reload the page." }));
+}
+window.WebCompanion.init({ onDelta: follow });
