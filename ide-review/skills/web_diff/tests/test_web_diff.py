@@ -320,6 +320,6 @@ def test_a_change_of_imports_is_no_change():
       const { align, changes, foldImports, splitLines } = await import(%s);
       const [l, r] = [%s, %s].map(splitLines);
       const rows = foldImports(align(l.length, r.length, %s), l, r, "java");
-      console.log(JSON.stringify([changes(rows).map((i) => rows[i].r), rows.filter((x) => x.fold !== undefined).map((x) => x.r)]));
+      console.log(JSON.stringify([changes(rows).map((i) => rows[i].r), rows.filter((x) => x.fold !== undefined).map((x) => x.r), rows.filter((x) => x.quiet).map((x) => x.r)]));
     """ % (json.dumps((HERE / "static/rows.js").as_uri()), json.dumps(left), json.dumps(right), json.dumps(hunks)))
-    assert got == [[8], [3, 4, 5, 6]]
+    assert got == [[8], [3, 4, 5], [6]]

@@ -193,7 +193,7 @@ function draw(keep) {
   const opened = new Set(doc.rows.flatMap((row) => (row.fold !== undefined && (unfolded.has(f.path) || talksOf(row).length) ? [row.fold] : [])));
   doc.rows.forEach((row, i) => {
     if (row.fold === i) out.append(importsBar(opened.has(i)));
-    const r = el("div", { className: "row " + row.t + (row.fold === undefined || opened.has(row.fold) ? "" : " hid") });
+    const r = el("div", { className: "row " + (row.quiet ? "same" : row.t) + (row.fold === undefined || opened.has(row.fold) ? "" : " hid") });
     r.dataset.i = i;
     if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l, groundOf(row, "l")));
     if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r, groundOf(row, "r")));
@@ -517,7 +517,7 @@ function apply(line, removed, lines, after) {
   if (!doc.conflict) count(f, doc);
   pos = { side: "r", want: null, from: null, ...after };
   // Typing inside a line redraws that line alone.
-  if (rows.length === old.length && rows.every((r, i) => r.t === old[i].t && r.l === old[i].l && r.r === old[i].r && r.fold === old[i].fold)) {
+  if (rows.length === old.length && rows.every((r, i) => r.t === old[i].t && r.l === old[i].l && r.r === old[i].r && r.fold === old[i].fold && r.quiet === old[i].quiet)) {
     rows.forEach((r, i) => { if (r.r >= line && r.r < line + lines.length) repaintRow(i); });
     drawWide();
     heads();

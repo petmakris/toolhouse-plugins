@@ -47,7 +47,7 @@ export function importLines(lines, lang) {
 }
 
 // Marks the rows of a file's imports with `fold`: the index of the first row of their block. Blank rows between imports belong to it,
-// and changed blank rows at its ends.
+// and a changed blank row at its ends stays visible but is no change (`quiet`).
 export function foldImports(rows, left, right, lang) {
   const l = importLines(left, lang), r = importLines(right, lang);
   const is = (row) => (l.has(row.l) || r.has(row.r)) && (!row.l || l.has(row.l) || !left[row.l - 1].trim()) && (!row.r || r.has(row.r) || !right[row.r - 1].trim());
@@ -56,8 +56,8 @@ export function foldImports(rows, left, right, lang) {
     if (!is(rows[i])) continue;
     let a = i, b = i;
     for (let j = i + 1; j < rows.length && (is(rows[j]) || blank(rows[j])); j++) if (is(rows[j])) b = j;
-    while (a > 0 && rows[a - 1].t !== "same" && blank(rows[a - 1])) a--;
-    while (b + 1 < rows.length && rows[b + 1].t !== "same" && blank(rows[b + 1])) b++;
+    for (let j = a - 1; j >= 0 && rows[j].t !== "same" && blank(rows[j]); j--) rows[j].quiet = true;
+    for (let j = b + 1; j < rows.length && rows[j].t !== "same" && blank(rows[j]); j++) rows[j].quiet = true;
     for (let j = a; j <= b; j++) rows[j].fold = a;
     i = b;
   }
@@ -65,7 +65,7 @@ export function foldImports(rows, left, right, lang) {
 }
 
 // Imports are managed by the editor, so a change of theirs is none for the reader.
-export const isChange = (row) => row.t !== "same" && row.fold === undefined;
+export const isChange = (row) => row.t !== "same" && row.fold === undefined && !row.quiet;
 
 // The first row of each run of changed rows.
 export function changes(rows) {
