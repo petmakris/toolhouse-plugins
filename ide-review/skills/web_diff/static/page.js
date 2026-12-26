@@ -65,14 +65,14 @@ const map = el("div", { id: "map" });
 const list = el("aside", { id: "files", hidden: true });
 const wide = el("div", { id: "wide", hidden: true }, document.createElement("i"));
 const looks = el("aside", { id: "look", hidden: true });
-const name = el("button", { type: "button", id: "name", title: "Files", onclick: () => toggleFiles() });
+const name = el("button", { type: "button", id: "name", title: "Files (⌘0)", onclick: () => toggleFiles() });
 const place = el("span", { className: "count" });
 const size = el("span", { className: "count" });
 const spot = el("span", { className: "count" });
 const seen = button("seen", "Seen, next file", markSeen);
 const full = button("full", "Full screen (F)", toggleFull);
 const bar = el("header", { id: "bar" },
-  button("files", "Files", () => toggleFiles()), button("left", "Previous file (←)", () => go(at - 1)), place,
+  button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (←)", () => go(at - 1)), place,
   button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }),
   button("up", "Previous change (⌥⌘↑)", () => step(-1)), spot, button("down", "Next change (⌥⌘↓)", () => step(1)),
   button("look", "Theme and size", () => toggleLook()), seen, full);
@@ -540,6 +540,7 @@ document.addEventListener("keydown", (e) => {
   if (e.altKey && e.metaKey && e.key === "ArrowDown") return run(() => step(1));
   if (e.altKey && e.metaKey && e.key === "ArrowUp") return run(() => step(-1));
   if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "=" || e.key === "+")) return run(() => resize(1));
+  if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && e.key === "0") return run(() => toggleFiles());
   if (e.metaKey && !e.altKey && !e.ctrlKey && e.key === "-") return run(() => resize(-1));
   if (e.key === "Escape" && !looks.hidden) return run(() => toggleLook(false));
   if (e.key === "Escape" && !list.hidden) return run(() => toggleFiles(false));
