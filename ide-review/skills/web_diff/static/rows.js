@@ -84,3 +84,14 @@ export function moved(lines, line, was) {
   lines.forEach((text, i) => { if (text === was && (!best || Math.abs(i + 1 - line) < Math.abs(best - line))) best = i + 1; });
   return best;
 }
+
+// Where a line of a file went when the file was saved again: the same start and the same end keep their lines.
+export function follows(was, now, line) {
+  const least = Math.min(was.length, now.length);
+  let a = 0, b = 0;
+  while (a < least && was[a] === now[a]) a++;
+  while (b < least - a && was[was.length - 1 - b] === now[now.length - 1 - b]) b++;
+  if (line <= a) return line;
+  if (line > was.length - b) return line + now.length - was.length;
+  return Math.max(1, Math.min(line, now.length - b, now.length));
+}

@@ -1,12 +1,13 @@
 """Builds one diff of a checkout as webcompanion items and opens it as a page.
 
 Each changed file is one item, `file:<n>`: both whole texts and git's own line ranges, so the page shows the file whole.
-`__files__` lists them, `__meta__` names the checkout and the two sides. Run again with `--sid` to
-bring an open page up to date: the page redraws by itself.
+`__files__` lists them, `__meta__` names the checkout and the two sides. A page of the files on disk is kept up to date by
+`live.py`; one of two commits or a pull request by running this again with `--sid`.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -91,14 +92,22 @@ def text_of(data: bytes) -> str | None:
     return None if b"\0" in data[:8000] or len(data) > MAX_TEXT else data.decode("utf-8", "replace")
 
 
-def collect(repo: str, base: str, head: str) -> list[dict]:
+def collect(repo: str, base: str, head: str, known: dict | None = None) -> list[dict]:
+    """Every changed file. `known` keeps what git said about contents already read, for a caller that asks again and again."""
+    known = {} if known is None else known
+
+    def once(key, read):
+        if key not in known:
+            known[key] = read()
+        return known[key]
+
     rng = [base] if head == WORKTREE else [base, head]
     files = name_status(git(repo, "diff", "-z", "-M", "--name-status", *rng, "--"))
     if head == WORKTREE:
         new = git(repo, "ls-files", "--others", "--exclude-standard", "-z").decode("utf-8", "replace")
         files += [{"status": "A", "old": p, "path": p, "untracked": True} for p in new.split("\0") if p]
     for f in files:
-        left = b"" if f["status"] == "A" else git(repo, "show", "%s:%s" % (base, f["old"]))
+        left = b"" if f["status"] == "A" else once(("left", f["old"]), lambda: git(repo, "show", "%s:%s" % (base, f["old"])))
         disk = Path(repo, f["path"])
         if f["status"] == "D":
             right = b""
@@ -116,8 +125,8 @@ def collect(repo: str, base: str, head: str) -> list[dict]:
             f["hunks"] = [[1, n, 1, 0]] if f["status"] == "D" else [[1, 0, 1, n]]
         else:
             names = [f["old"], f["path"]] if f["old"] != f["path"] else [f["path"]]
-            f["hunks"] = hunks(git(repo, "diff", "-U0", "-M", "--histogram", "--no-color", "--no-ext-diff",
-                                   *rng, "--", *names).decode("utf-8", "replace"))
+            f["hunks"] = once((*names, hashlib.sha256(right).digest()), lambda: hunks(
+                git(repo, "diff", "-U0", "-M", "--histogram", "--no-color", "--no-ext-diff", *rng, "--", *names).decode("utf-8", "replace")))
         f["gone"], f["add"] = sum(h[1] for h in f["hunks"]), sum(h[3] for h in f["hunks"])
     return sorted(files, key=lambda f: f["path"])
 
@@ -127,36 +136,70 @@ def split_lines(text: str) -> list[str]:
     return lines[:-1] if lines and lines[-1] == "" else lines
 
 
-def items(files: list[dict], meta: dict) -> dict:
-    keys = ("path", "old", "status", "kind", "add", "gone")
-    out = {"__meta__": meta,
-           "__files__": {"files": [dict({k: f[k] for k in keys}, id="file:%d" % i) for i, f in enumerate(files)]}}
-    for i, f in enumerate(files):
-        out["file:%d" % i] = {k: f[k] for k in ("path", "lang", "left", "right", "hunks")} | {"binary": f.get("binary", False)}
-    return out
+class Page:
+    """What an open page holds. A file keeps its item for as long as the page lives, and only a changed one is sent."""
+
+    def __init__(self, sid: str):
+        self.sid, self.known, self.sent = sid, {}, {}
+        now = wc.get_item(sid, "__files__", allow_missing=True)
+        self.ids = {f["path"]: f["id"] for f in now["body"]["files"]} if now else {}
+
+    def id_of(self, path: str) -> str:
+        if path not in self.ids:
+            self.ids[path] = "file:%d" % (1 + max((int(i[5:]) for i in self.ids.values()), default=-1))
+        return self.ids[path]
+
+    def show(self, files: list[dict], meta: dict | None = None) -> None:
+        listed = [dict({k: f[k] for k in ("path", "old", "status", "kind", "add", "gone")}, id=self.id_of(f["path"])) for f in files]
+        body = {self.id_of(f["path"]): {k: f[k] for k in ("path", "lang", "left", "right", "hunks")} | {"binary": f.get("binary", False)}
+                for f in files}
+        rest = {"__files__": {"files": listed}} | ({"__meta__": meta} if meta else {})
+        mark = {k: hashlib.sha256(json.dumps(v).encode()).digest() for k, v in (body | rest).items()}
+        new = [k for k in body if self.sent.get(k) != mark[k]]
+        if not new and self.sent.get("__files__") == mark["__files__"] and not meta:
+            return
+        # A few files at a time: one request with every text of a large branch would outlive the client's timeout.
+        for i in range(0, len(new), 20):
+            wc.put_items(self.sid, {k: body[k] for k in new[i:i + 20]}, kind=KIND)
+        wc.put_items(self.sid, rest, kind=KIND, replace=True, keep=[k for k in (*body, "__meta__", "__live__") if k not in rest])
+        self.sent = mark
 
 
-def push(cwd: str, base: str, head: str, *, title: str | None = None, sid: str | None = None) -> dict:
+def pull_request(repo: str, ref: str) -> dict:
+    """A pull request's two sides, fetched without touching the checkout: no branch, no file and no FETCH_HEAD changes."""
+    r = subprocess.run(["gh", "pr", "view", ref, "--json", "number,title,url,baseRefName,baseRefOid,headRefOid"],
+                       cwd=repo, capture_output=True, text=True)
+    if r.returncode:
+        raise ValueError("gh pr view %s: %s" % (ref, r.stderr.strip()))
+    pr = json.loads(r.stdout)
+    git(repo, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", "refs/heads/" + pr["baseRefName"], "refs/pull/%d/head" % pr["number"])
+    pr["base"] = git(repo, "merge-base", pr["baseRefOid"], pr["headRefOid"]).decode().strip()
+    return pr
+
+
+def push(cwd: str, base: str, head: str, *, pr: str | None = None, title: str | None = None, sid: str | None = None) -> dict:
     repo = git(cwd, "rev-parse", "--show-toplevel").decode().strip()
+    of = pull_request(repo, pr) if pr else None
+    if of:
+        base, head, title = of["base"], of["headRefOid"], title or "#%d %s" % (of["number"], of["title"])
     base_sha = git(repo, "rev-parse", "--verify", base + "^{commit}").decode().strip()
-    head_sha = WORKTREE if head == WORKTREE else git(repo, "rev-parse", "--verify", head + "^{commit}").decode().strip()
+    live = head == WORKTREE
+    head_sha = WORKTREE if live else git(repo, "rev-parse", "--verify", head + "^{commit}").decode().strip()
     files = collect(repo, base_sha, head_sha)
-    if not files:
+    if not files and not live:
         raise ValueError("nothing differs between %s and %s" % (base, head))
     name = title or "%s: %s..%s" % (Path(repo).name, base, head)
     res = wc.create_or_attach(KIND, repo, title=name, slug=sid)
     sid = res["sid"]
     wc.register_assets(sid, str(STATIC), "page.js", kind=KIND)
-    meta = {"checkout": repo, "base": base_sha, "head": head_sha, "title": res.get("title") or name,
-            "font": os.environ.get("WEB_DIFF_FONT", "")}
-    body = items(files, meta)
-    # A few files at a time: one request with every text of a large branch would outlive the client's timeout.
-    keys = [k for k in body if k.startswith("file:")]
-    for i in range(0, len(keys), 20):
-        wc.put_items(sid, {k: body[k] for k in keys[i:i + 20]}, kind=KIND)
-    wc.put_items(sid, {k: body[k] for k in ("__meta__", "__files__")}, kind=KIND, replace=True, keep=keys)
+    Page(sid).show(files, {"checkout": repo, "base": base_sha, "head": head_sha, "title": res.get("title") or name,
+                           "font": os.environ.get("WEB_DIFF_FONT", ""),
+                           "pr": {"number": of["number"], "url": of["url"]} if of else None})
+    if live:
+        from skills.web_diff import live as follower
+        follower.start(sid)
     wake = wc.wake_to(sid, kind=KIND)
-    out = {"sid": sid, "slug": res.get("slug"), "url": res["url"], "files": len(files)}
+    out = {"sid": sid, "slug": res.get("slug"), "url": res["url"], "files": len(files), "live": live}
     if wake.get("note"):
         out["note"] = wake["note"]
     return out
@@ -167,10 +210,11 @@ def main(argv=None) -> int:
     ap.add_argument("--cwd", default=".", help="the checkout")
     ap.add_argument("--base", default="HEAD", help="the left side, any revision")
     ap.add_argument("--head", default=WORKTREE, help="the right side: a revision, or 'worktree' for the files on disk")
+    ap.add_argument("--pr", help="a pull request's number or address, in place of --base and --head")
     ap.add_argument("--title")
     ap.add_argument("--sid", help="bring this open page up to date instead of making a new one")
     a = ap.parse_args(argv)
-    res, rc = wc.run_cli("web_diff push", push, a.cwd, a.base, a.head, title=a.title, sid=a.sid, also=(ValueError,))
+    res, rc = wc.run_cli("web_diff push", push, a.cwd, a.base, a.head, pr=a.pr, title=a.title, sid=a.sid, also=(ValueError,))
     if not rc:
         print(json.dumps(res, indent=2))
     return rc

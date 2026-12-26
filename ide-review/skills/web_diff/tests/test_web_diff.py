@@ -153,3 +153,46 @@ def test_the_icon_of_a_java_file_is_the_kind_of_its_type():
              "public @interface A {": "annotation", "public enum A {": "enum", "package x;": "class"}
     assert {t: push.kind("A.java", t) for t in kinds} == kinds
     assert push.kind("a.json", "") == "json"
+
+
+def test_a_saved_file_sends_only_itself_and_keeps_its_item(repo, monkeypatch):
+    calls, store = [], {}
+    monkeypatch.setattr(push.wc, "get_item", lambda sid, anchor, **_: {"body": store[anchor]} if anchor in store else None)
+    monkeypatch.setattr(push.wc, "put_items", lambda sid, items, **kw: (calls.append((sorted(items), kw.get("keep"))), store.update(items)))
+    change(repo)
+    page = push.Page("s")
+    page.show(push.collect(str(repo), "HEAD", push.WORKTREE, page.known), {"head": push.WORKTREE})
+    ids = {f["path"]: f["id"] for f in store["__files__"]["files"]}
+    calls.clear()
+    page.show(push.collect(str(repo), "HEAD", push.WORKTREE, page.known))
+    assert calls == [], "nothing changed, so nothing is sent"
+    (repo / "A first.txt").write_text("new\n")
+    (repo / "ShopTest.java").unlink()
+    text = (repo / "src/Shop.java").read_text()
+    (repo / "src/Shop.java").write_text("top\n" + text)
+    again = push.collect(str(repo), "HEAD", push.WORKTREE, page.known)
+    assert again == push.collect(str(repo), "HEAD", push.WORKTREE), "what is remembered must not change the answer"
+    page.show(again)
+    now = {f["path"]: f["id"] for f in store["__files__"]["files"]}
+    assert now["src/Shop.java"] == ids["src/Shop.java"] and now["A first.txt"] not in ids.values()
+    assert sorted(calls[0][0]) == sorted([now["src/Shop.java"], now["A first.txt"]])
+    assert calls[-1][0] == ["__files__"] and ids["ShopTest.java"] not in calls[-1][1] and "__live__" in calls[-1][1]
+
+
+def test_a_build_does_not_wake_the_page(repo):
+    from skills.web_diff import live
+    (repo / ".gitignore").write_text("build/\n")
+    (repo / "build").mkdir()
+    built = str(repo / "build/x.class")
+    assert not live.of_interest(str(repo), {built})
+    assert live.of_interest(str(repo), {built, str(repo / "src/Shop.java")})
+
+
+def test_a_line_is_followed_when_lines_come_and_go_above_it():
+    got = node("""
+      import { follows } from %s;
+      const was = ["a", "b", "c", "d", "e"];
+      process.stdout.write(JSON.stringify([[1, ["a", "X", "b", "c", "d", "e"]], [4, ["a", "X", "b", "c", "d", "e"]], [4, ["c", "d", "e"]],
+        [3, ["a", "b", "C", "d", "e"]], [3, ["a", "b", "d", "e"]], [5, []]].map(([n, now]) => follows(was, now, n))));
+    """ % json.dumps((HERE / "static/rows.js").as_uri()))
+    assert got == [1, 5, 2, 3, 2, 1]

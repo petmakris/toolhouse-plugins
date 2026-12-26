@@ -1,5 +1,5 @@
 // The page of one diff: one file at a time, both sides edge to edge, nothing between them.
-import { align, changes, moved, pieces, splitLines, wordDiff } from "./rows.js";
+import { align, changes, follows, moved, pieces, splitLines, wordDiff } from "./rows.js";
 import { inOrder, tree } from "./tree.js";
 import { THEMES, readable } from "./themes.js";
 import { move, copied } from "./caret.js";
@@ -70,11 +70,12 @@ const name = el("button", { type: "button", id: "name", title: "Files (⌘0)", o
 const place = el("span", { className: "count" });
 const size = el("span", { className: "count" });
 const spot = el("span", { className: "count" });
+const source = el("span", { id: "source" });
 const seen = button("seen", "Seen, next file", markSeen);
 const full = button("full", "Full screen (F)", toggleFull);
 const bar = el("header", { id: "bar" },
   button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (←)", () => go(at - 1)), place,
-  button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }),
+  button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }), source,
   button("up", "Previous change (⌥⌘↑)", () => step(-1)), spot, button("down", "Next change (⌥⌘↓)", () => step(1)),
   button("look", "Theme and size", () => toggleLook()), seen, full);
 
@@ -266,7 +267,8 @@ function drawThumb() {
 // A click puts it in the code; it moves and selects as in an editor, and changes nothing. While it is there the arrow keys are its own.
 let pos = null;
 const caret = el("i", { className: "caret" });
-const linesOf = (side) => (side === "l" ? doc.left : doc.right);
+const linesOfDoc = (d, side) => (side === "l" ? d.left : d.right);
+const linesOf = (side) => linesOfDoc(doc, side);
 const runAt = (side, line) => { const n = code.querySelector(`.n[data-side="${side}"][data-line="${line}"]`); return n && n.nextSibling.firstChild; };
 
 // A column of a line, as a place in its text nodes; and back.
@@ -290,6 +292,7 @@ function showSpot(follow = true) {
   if (!pos) return;
   const run = runAt(pos.side, pos.line);
   if (!run) { pos = null; return; }
+  pos.col = Math.min(pos.col, linesOf(pos.side)[pos.line - 1].length);
   code.dataset.pick = pos.side;
   const here = placeOf(run, pos.col), r = document.createRange();
   r.setStart(...here);
@@ -391,6 +394,7 @@ function readOn() {
 }
 
 function markSeen() {
+  if (!doc) return;
   const f = files[at];
   if (isSeen(f)) { delete saved.seen[f.path]; save(); return heads(); }
   saved.seen[f.path] = versions[f.id];
@@ -684,20 +688,70 @@ async function refresh() {
   versions = state.items;
 }
 let pending = null;
-function follow({ kind, initial }) {
+function follow({ kind, anchor, initial }) {
   if (initial) return;
   if (kind === "thread" || kind === "thread-deleted") return void loadThreads();
   if (kind !== "item") return;
+  if (anchor === "__live__") return void beat();
   clearTimeout(pending);  // one push writes many items; one redraw answers them all
-  pending = setTimeout(async () => {
-    const path = files[at] && files[at].path;
-    await refresh();
-    const i = Math.max(0, files.findIndex((f) => f.path === path));
-    const next = await load(i);
-    await colour(next);
-    at = i; doc = next; change = Math.min(change, doc.changes.length - 1);
-    redraw();
-  }, 300);
+  pending = setTimeout(() => void update().catch((e) => console.warn("the files changed again while they were read", e)), 150);
+}
+
+// The files changed. What is on screen keeps its place: the lines in view, the cursor, and a comment being written.
+async function update() {
+  const path = files[at] && files[at].path, was = at, mine = ++drawing;
+  await refresh();
+  if (!files.length) return nothing();
+  const same = files.findIndex((f) => f.path === path);
+  if (same < 0) return void go(Math.min(Math.max(was, 0), files.length - 1));  // the file on screen has no change left
+  const next = await load(same);
+  await colour(next);
+  if (mine !== drawing) return;
+  const old = doc, top = anchorRow(), row = top && old.rows[top.i];
+  const to = (side, line) => follows(side === "l" ? old.left : old.right, side === "l" ? next.left : next.right, line);
+  const box = document.activeElement && document.activeElement.closest(".talk"), typing = box && [box.dataset.anchor, document.activeElement.selectionStart];
+  if (pos) pos = linesOfDoc(next, pos.side).length ? { ...pos, line: to(pos.side, pos.line), from: pos.from && { ...pos.from, line: to(pos.side, pos.from.line) } } : null;
+  if (asking) {
+    const line = to(asking.side, asking.line), anchor = anchorOf(asking.side, line);
+    if (anchor !== asking.anchor) {
+      drafts[anchor] = drafts[asking.anchor];
+      delete drafts[asking.anchor];
+      if (typing && typing[0] === asking.anchor) typing[0] = anchor;
+      asking = { ...asking, line, anchor };
+    }
+  }
+  at = same; doc = next; change = Math.min(change, doc.changes.length - 1);
+  draw(false);
+  if (row) {
+    const side = row.r ? "r" : "l", line = to(side, row[side]);
+    const r = rowAt(doc.rows.findIndex((x) => x[side] === line));
+    if (r) code.scrollTop += r.getBoundingClientRect().top - top.y;
+  }
+  if (typing) focusBox(...typing);
+}
+
+function nothing() {
+  at = -1; doc = null; asking = null; pos = null; change = -1; drawing++;
+  code.className = "";
+  code.replaceChildren(el("div", { className: "blank", textContent: "No changes" }));
+  for (const x of [name, place, size, spot, map]) x.replaceChildren();
+  wide.hidden = true;
+  document.title = repo;
+}
+
+// What is on the right: the files on disk, a pull request or a commit. The dot is green while saved files arrive by themselves.
+let beats = null;
+async function beat() {
+  const got = await api.fetchJSON("items/__live__").catch(() => null);
+  const on = got && got.body.on && Date.now() / 1000 - got.body.at < 150;
+  source.classList.toggle("on", !!on);
+  source.title = on ? "Live: a saved file shows here by itself" : "Not live: ask Claude to refresh this page";
+  clearTimeout(beats);
+  beats = setTimeout(beat, 160000);  // no beat for that long means the follower died
+}
+function sourceOf(meta) {
+  if (meta.head === "worktree") { source.append(el("i", { className: "dot" }), "Live"); beat(); return; }
+  source.append(meta.pr ? el("a", { href: meta.pr.url, target: "_blank", rel: "noopener", textContent: "#" + meta.pr.number }) : meta.head.slice(0, 8));
 }
 
 document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, wide, list, looks);
@@ -708,7 +762,8 @@ try {
   await Promise.all([refresh(), styled]);
   if (meta.body.font) document.documentElement.style.setProperty("--code", `"${meta.body.font.replace(/["\\]/g, "")}", ui-monospace, Menlo, monospace`);
   threads = await api.fetchJSON("threads");
-  await go(Math.max(0, files.findIndex((f) => f.path === saved.file)));
+  sourceOf(meta.body);
+  if (files.length) await go(Math.max(0, files.findIndex((f) => f.path === saved.file))); else nothing();
   code.focus({ preventScroll: true });
 } catch (e) {
   console.error(e);

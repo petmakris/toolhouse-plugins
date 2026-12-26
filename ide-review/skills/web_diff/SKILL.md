@@ -21,6 +21,9 @@ ide-review-run web_diff.push --base <rev> --title "<short name>"
 - `--base` is `HEAD` unless given, which shows uncommitted work. For a branch, pass the commit it forked from
   (`git merge-base origin/<main> HEAD`), or a pinned base ref when the checkout has one: the main branch itself would show
   its own newer commits as deletions.
+- **A pull request:** `ide-review-run web_diff.push --pr <number or address>` from a checkout of its repository, instead of
+  `--base` and `--head`. It shows the pull request as it is on GitHub, against the commit it forked from, and touches no
+  file, branch or index. Comments still go to this session, never to GitHub.
 - `--cwd <checkout>` names another checkout. Nothing is checked out, staged or written there.
 
 It prints `sid`, `url` and the number of files. Give the user the url. Relay a `note` when there is one: it says that
@@ -28,9 +31,12 @@ comments do not wake this session. Do not summarise the diff.
 
 ## Keep it current
 
-After changing a file of the checkout, or when the user says they did, run the same command with `--sid <sid>`. The open
-page redraws by itself, stays at its line, and keeps its comments on their lines. A file whose content changed is no longer
-marked as seen.
+A page of the files on disk is live: `live.py` runs beside it and brings a saved file to the page about a second later,
+whoever saved it. Do nothing after an edit. The page keeps its line, its cursor and its comments; a file whose content
+changed is no longer marked as seen. The dot beside "Live" is hollow when the follower died (a restart of the computer) or
+stopped after a week with no change: run the same command with `--sid <sid>`, which starts it again.
+
+A pull request or two commits do not follow by themselves: after a push, run the same command with `--sid <sid>`.
 
 ## Answer a comment
 
@@ -60,5 +66,6 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 | Line number | Comment on that line; Enter sends. The number again, ✕ or Esc closes the box: an unsent text is kept, a sent comment stays behind its highlighted number |
 | Half-filled circle | Eight themes (Black unless another is picked), each shown on real code, and the text size; kept for every diff |
 | ⌘+ ⌘− | Bigger, smaller code; the bar and the panels keep their size |
+| Live, or the pull request's number | What the right side is; the green dot says that saved files arrive by themselves |
 | ✓ | Marks the file as seen and opens the next unseen one |
 | F, or the corner icon | Full screen; the bar comes back at the top edge |
