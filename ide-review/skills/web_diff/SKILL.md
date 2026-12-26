@@ -53,7 +53,7 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 
 | Control | Does |
 |---|---|
-| File name | The list of files, over the code; application code first, tests last |
+| File name | The files over the code, as a tree of modules and folders; a click on a folder closes it. Next file goes down the tree |
 | ← → | Previous, next file |
 | ⌥⌘↑ ⌥⌘↓ | Previous, next change; past the last one, the next file |
 | Line number | Comment on that line; Enter sends. The number again, ✕ or Esc closes the box: an unsent text is kept, a sent comment stays behind its highlighted number |

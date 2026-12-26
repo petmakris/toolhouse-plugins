@@ -9,7 +9,7 @@ button:focus-visible, textarea:focus-visible { outline: 1px solid var(--accent);
 /* the bar */
 #bar { position: fixed; inset: 0 0 auto 0; height: var(--bar); z-index: 5; display: flex; align-items: stretch; background: var(--lift); white-space: nowrap; }
 #bar button { min-width: 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
-#bar button:hover, .file:hover { background: var(--line); }
+#bar button:hover { background: var(--line); }
 #bar button[aria-pressed="true"] { color: var(--accent); }
 #bar svg, #files svg, .say svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 #bar #name { flex: 0 1 auto; min-width: 0; justify-content: flex-start; gap: 8px; padding: 0 8px; }
@@ -69,16 +69,23 @@ body.full #map { top: 0; }
 .say .drop { padding: 0; width: 32px; background: none; color: var(--ink); display: grid; place-items: center; } .say .drop:hover { background: var(--line); filter: none; } .say button:disabled { opacity: .5; }
 .say.failed textarea { border-color: var(--minus); }
 
-/* the files, over the code: they take no room of their own */
-#files { position: fixed; top: var(--bar); left: 0; bottom: 0; width: min(560px, 90vw); z-index: 6; background: var(--lift); overflow-y: auto; box-shadow: 8px 0 24px rgba(0, 0, 0, .5); padding-bottom: 12px; }
+/* the files, over the code: they take no room of their own. A tree of modules and folders, one guide for each level. */
+#files { position: fixed; top: var(--bar); left: 0; bottom: 0; width: min(640px, 95vw); z-index: 6; background: var(--lift); overflow-y: auto; box-shadow: 8px 0 24px rgba(0, 0, 0, .5); padding: 6px 0 12px; font-size: 13px; }
 #files[hidden] { display: none; }
-#files hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
-.file { display: grid; grid-template-columns: 16px 14px minmax(0, 1fr) 44px 44px 10px; gap: 6px; align-items: center; width: 100%; height: 24px; padding: 0 10px; text-align: left; }
-.file[aria-current="true"] { box-shadow: inset 3px 0 var(--accent); background: var(--bg); }
-.file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.file .plus, .file .minus { text-align: right; font-variant-numeric: tabular-nums; }
-.file.seen span:nth-child(3) { color: var(--dim); } .file svg { opacity: 0; } .file.seen svg { opacity: 1; color: var(--plus); }
-.A, .R { color: var(--plus); } .M, .T { color: var(--accent); } .D { color: var(--minus); }
+.line { --step: 18px; display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 12px 0 calc(8px + var(--depth) * var(--step)); text-align: left; white-space: nowrap;
+  background: repeating-linear-gradient(to right, transparent 0 7px, var(--line) 7px 8px, transparent 8px var(--step)) 8px 0 / calc(var(--depth) * var(--step)) 100% no-repeat; }
+.line:hover { background-color: var(--line); }
+.line span { overflow: hidden; text-overflow: ellipsis; }
+.line small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.dir small { color: var(--dim); } .dir svg:nth-child(2) { color: var(--dim); } .module > span { font-weight: 600; } .module svg:nth-child(2) { color: var(--accent); }
+.dir.seen > span { color: var(--dim); }
+.file[aria-current="true"] { background-color: var(--bg); box-shadow: inset 3px 0 var(--accent); }
+.file > svg { opacity: 0; } .file.seen > svg { opacity: 1; color: var(--plus); }
+.file .plus { margin-left: auto; width: 44px; text-align: right; } .file .minus { width: 44px; text-align: right; }
+.file.A > span, .file.R > span { color: var(--plus); } .file.M > span, .file.T > span { color: var(--accent); } .file.D > span { color: var(--dim); text-decoration: line-through; }
+.sign { flex: none; width: 18px; font: 600 10px/16px var(--code); font-variant-ligatures: none; text-align: center; color: var(--dim); }
+.sign.round { width: 16px; margin: 0 1px; border: 1px solid var(--accent); border-radius: 50%; line-height: 14px; color: var(--accent); }
+.sign.interface, .sign.annotation { color: var(--plus); border-color: var(--plus); } .sign.enum { color: var(--minus); border-color: var(--minus); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
 /* the look: each theme shows itself */

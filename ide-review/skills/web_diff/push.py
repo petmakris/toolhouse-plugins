@@ -1,7 +1,7 @@
 """Builds one diff of a checkout as webcompanion items and opens it as a page.
 
 Each changed file is one item, `file:<n>`: both whole texts and git's own line ranges, so the page shows the file whole.
-`__files__` lists them in reading order, `__meta__` names the checkout and the two sides. Run again with `--sid` to
+`__files__` lists them, `__meta__` names the checkout and the two sides. Run again with `--sid` to
 bring an open page up to date: the page redraws by itself.
 """
 from __future__ import annotations
@@ -29,7 +29,8 @@ LANGS = {
     "rs": "rust", "toml": "toml", "c": "c", "h": "c", "cpp": "cpp", "hpp": "cpp", "cs": "csharp", "swift": "swift",
     "rb": "ruby", "php": "php", "graphql": "graphql", "proto": "proto", "tf": "hcl", "hcl": "hcl",
 }
-TEST_RE = re.compile(r"(^|/)(tests?|__tests__|testFixtures|spec)/|(\.|_|-)(test|spec)\.[a-z]+$|(^|/)test_[^/]+$|Tests?\.[a-z]+$")
+TYPE_RE = re.compile(r"^(?:(?:public|protected|private|internal|abstract|final|sealed|non-sealed|static|strictfp|open|data)\s+)*"
+                     r"(class|interface|enum|record|@interface|object)\s+\w", re.M)
 HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
@@ -51,11 +52,13 @@ def language(path: str) -> str:
     return LANGS.get(name.rsplit(".", 1)[-1].lower(), "") if "." in name else ""
 
 
-def group(path: str) -> int:
-    """0 application code, 1 everything else, 2 tests: the order a reader needs them in."""
-    if TEST_RE.search(path):
-        return 2
-    return 0 if language(path) not in ("", "json", "yaml", "xml", "markdown", "properties", "toml", "sql") else 1
+def kind(path: str, text: str) -> str:
+    """What a file is, for its icon: a Java or Kotlin type's kind, else its language."""
+    lang = language(path)
+    if lang in ("java", "kotlin"):
+        m = TYPE_RE.search(text)
+        return {"@interface": "annotation", "object": "class"}.get(m[1], m[1]) if m else "class"
+    return lang
 
 
 def name_status(raw: bytes) -> list[dict]:
@@ -104,7 +107,7 @@ def collect(repo: str, base: str, head: str) -> list[dict]:
         else:
             right = git(repo, "show", "%s:%s" % (head, f["path"]))
         f["left"], f["right"] = text_of(left), text_of(right)
-        f["lang"], f["group"] = language(f["path"]), group(f["path"])
+        f["lang"], f["kind"] = language(f["path"]), kind(f["path"], f["right"] or f["left"] or "")
         if f["left"] is None or f["right"] is None:
             f.update(left="", right="", binary=True, hunks=[], add=0, gone=0)
             continue
@@ -116,7 +119,7 @@ def collect(repo: str, base: str, head: str) -> list[dict]:
             f["hunks"] = hunks(git(repo, "diff", "-U0", "-M", "--histogram", "--no-color", "--no-ext-diff",
                                    *rng, "--", *names).decode("utf-8", "replace"))
         f["gone"], f["add"] = sum(h[1] for h in f["hunks"]), sum(h[3] for h in f["hunks"])
-    return sorted(files, key=lambda f: f["group"])
+    return sorted(files, key=lambda f: f["path"])
 
 
 def split_lines(text: str) -> list[str]:
@@ -125,7 +128,7 @@ def split_lines(text: str) -> list[str]:
 
 
 def items(files: list[dict], meta: dict) -> dict:
-    keys = ("path", "old", "status", "group", "add", "gone")
+    keys = ("path", "old", "status", "kind", "add", "gone")
     out = {"__meta__": meta,
            "__files__": {"files": [dict({k: f[k] for k in keys}, id="file:%d" % i) for i, f in enumerate(files)]}}
     for i, f in enumerate(files):

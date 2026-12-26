@@ -1,5 +1,6 @@
 // The page of one diff: one file at a time, both sides edge to edge, nothing between them.
 import { align, changes, moved, pieces, splitLines, wordDiff } from "./rows.js";
+import { inOrder, tree } from "./tree.js";
 import { THEMES, readable } from "./themes.js";
 
 const css = document.createElement("link");
@@ -25,6 +26,7 @@ const icon = (d) => {
 };
 const ICON = {
   files: "M2 4h12M2 8h12M2 12h12", left: "M10 3L5 8l5 5", right: "M6 3l5 5-5 5", up: "M8 13V3M4 7l4-4 4 4", down: "M8 3v10M4 9l4 4 4-4",
+  open: "M3 6l5 5 5-5", dir: "M2 4.5V12.5h12V5.5H8L6.5 3.5H2z", module: "M2 4.5V12.5h12V5.5H8L6.5 3.5H2zM9 9h3v3H9z",
   seen: "M3 8.5l3.5 3.5L13 4.5",
   drop: "M4 4l8 8M12 4l-8 8", look: "M8 2a6 6 0 1 0 0 12zM8 2a6 6 0 0 1 0 12",
   full: "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4",
@@ -40,6 +42,7 @@ const KEY = "web-diff:" + api.BASE;
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {} };
 saved.seen ||= {};
+saved.closed ||= {};  // folders closed in the tree
 saved.shut ||= {};  // anchor: how many messages the conversation had when it was closed
 // The look belongs to the reader, so it holds for every diff.
 const LOOK = "web-diff:look";
@@ -52,7 +55,7 @@ const shade = (colour, t = theme(), marked = false) => {
   if (!shades.has(k)) shades.set(k, readable(colour, t, marked));
   return shades.get(k);
 };
-let files = [], versions = {}, threads = {};
+let files = [], nodes = [], versions = {}, threads = {};
 let at = -1, doc = null, change = -1, asking = null, drawing = 0;
 const drafts = {};
 const cache = new Map();
@@ -303,25 +306,61 @@ document.addEventListener("fullscreenchange", () => {
   if (doc) { drawMap(); drawWide(); }
 });
 
+// What stands before a file's name: a letter for a Java type as an IDE has it, a short sign for the rest.
+const SIGN = { class: "C", interface: "I", record: "R", enum: "E", annotation: "@", json: "{}", markdown: "M↓", xml: "<>", html: "<>", vue: "V", yaml: "Y", sql: "S",
+  typescript: "TS", tsx: "TS", javascript: "JS", jsx: "JS", python: "Py", css: "#", scss: "#", shellscript: "$", properties: "=" };
+const ROUND = new Set(["class", "interface", "record", "enum", "annotation"]);
+
 function toggleFiles(show = list.hidden) {
   list.hidden = !show;
   if (!show) return;
   looks.hidden = true;
-  const talked = new Set(Object.keys(threads).map((a) => (parse(a) || {}).path));
-  let last = null;
-  list.replaceChildren(...files.flatMap((f, i) => {
-    const cut = f.path.lastIndexOf("/") + 1;
-    const row = el("button", { type: "button", className: "file" + (isSeen(f) ? " seen" : ""), title: f.path, onclick: () => { toggleFiles(false); go(i); } },
-      icon(ICON.seen), el("b", { className: f.status, textContent: f.status }), el("span", { textContent: f.path.slice(cut) }),
-      el("span", { className: "plus", textContent: f.add ? "+" + f.add : "" }), el("span", { className: "minus", textContent: f.gone ? "−" + f.gone : "" }),
-      el("i", { className: talked.has(f.path) ? "dot" : "" }));
-    row.setAttribute("aria-current", i === at);
-    const split = last !== null && last !== f.group;
-    last = f.group;
-    return split ? [document.createElement("hr"), row] : [row];
-  }));
+  // The folders around the file on screen are open, whatever was closed before.
+  const open = (nodes) => nodes.some((n) => {
+    const here = n.files.some((f) => f.file === files[at]) || open(n.dirs);
+    if (here) delete saved.closed[n.key];
+    return here;
+  });
+  open(nodes);
+  drawFiles();
   const cur = list.querySelector('[aria-current="true"]');
   if (cur) { cur.scrollIntoView({ block: "center" }); cur.focus(); }
+}
+
+function drawFiles() {
+  const talked = new Set(Object.keys(threads).map((a) => (parse(a) || {}).path));
+  const line = (cls, depth, props) => {
+    const b = el("button", { type: "button", className: "line " + cls, ...props });
+    b.style.setProperty("--depth", depth);
+    return b;
+  };
+  const show = (n, depth) => {
+    const shut = !!saved.closed[n.key];
+    const b = line("dir" + (n.module ? " module" : "") + (inOrder([n]).every(isSeen) ? " seen" : ""), depth, { onclick: () => fold(n.key) });
+    b.dataset.key = n.key;
+    b.setAttribute("aria-expanded", !shut);
+    b.append(icon(shut ? ICON.right : ICON.open), icon(n.module ? ICON.module : ICON.dir), el("span", { textContent: n.name }), el("small", { textContent: n.count }));
+    return [b, ...(shut ? [] : [...n.dirs.flatMap((d) => show(d, depth + 1)), ...n.files.map((f) => leaf(f, depth + 1))])];
+  };
+  const leaf = ({ name, file: f }, depth) => {
+    const i = files.indexOf(f);
+    const b = line("file " + f.status + (isSeen(f) ? " seen" : ""), depth, { title: f.path, onclick: () => { toggleFiles(false); go(i); } });
+    b.setAttribute("aria-current", i === at);
+    b.append(icon(ICON.seen), el("i", { className: "sign " + (ROUND.has(f.kind) ? "round " : "") + f.kind, textContent: SIGN[f.kind] || "≡" }), el("span", { textContent: name }));
+    if (talked.has(f.path)) b.append(el("i", { className: "dot" }));
+    b.append(el("small", { className: "plus", textContent: f.add ? "+" + f.add : "" }), el("small", { className: "minus", textContent: f.gone ? "−" + f.gone : "" }));
+    return b;
+  };
+  list.replaceChildren(...nodes.flatMap((n) => show(n, 0)));
+}
+
+function fold(key, shut = !saved.closed[key]) {
+  if (shut) saved.closed[key] = 1; else delete saved.closed[key];
+  save();
+  const top = list.scrollTop;
+  drawFiles();
+  list.scrollTop = top;
+  list.querySelector(`[data-key="${CSS.escape(key)}"]`).focus({ preventScroll: true });
 }
 
 // ── the look ────────────────────────────────────────────────────────────
@@ -502,11 +541,17 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !looks.hidden) return run(() => toggleLook(false));
   if (e.key === "Escape" && !list.hidden) return run(() => toggleFiles(false));
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (!list.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+  if (!list.hidden && e.key.startsWith("Arrow")) {
     return run(() => {
-      const all = [...list.querySelectorAll(".file")];
-      const to = all[all.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1)];
-      if (to) to.focus();
+      const all = [...list.querySelectorAll(".line")], i = all.indexOf(document.activeElement), on = all[i];
+      const depth = (b) => +b.style.getPropertyValue("--depth");
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { const to = all[i + (e.key === "ArrowDown" ? 1 : -1)]; if (to) to.focus(); return; }
+      if (!on) return;
+      const key = on.dataset.key;
+      if (e.key === "ArrowRight") { if (key && saved.closed[key]) fold(key, false); return; }
+      if (key && !saved.closed[key]) return fold(key, true);
+      const up = all.slice(0, i).reverse().find((b) => depth(b) < depth(on));
+      if (up) up.focus();
     });
   }
   if (e.key === "ArrowRight") return run(() => go(at + 1));
@@ -515,9 +560,11 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ── start, and follow what is pushed later ──────────────────────────────
+let repo = "";
 async function refresh() {
   const [{ body }, state] = await Promise.all([api.fetchJSON("items/__files__"), api.fetchJSON("poll")]);
-  files = body.files;
+  nodes = tree(body.files, repo);
+  files = inOrder(nodes);  // "next file" goes down the tree
   versions = state.items;
 }
 let pending = null;
@@ -540,7 +587,9 @@ function follow({ kind, initial }) {
 document.body.replaceChildren(el("div", { id: "edge" }), bar, code, map, wide, list, looks);
 wear({});
 try {
-  const [meta] = await Promise.all([api.fetchJSON("items/__meta__"), refresh(), styled]);
+  const meta = await api.fetchJSON("items/__meta__");
+  repo = meta.body.checkout.split("/").pop();
+  await Promise.all([refresh(), styled]);
   if (meta.body.font) document.documentElement.style.setProperty("--code", `"${meta.body.font.replace(/["\\]/g, "")}", ui-monospace, Menlo, monospace`);
   threads = await api.fetchJSON("threads");
   await go(Math.max(0, files.findIndex((f) => f.path === saved.file)));

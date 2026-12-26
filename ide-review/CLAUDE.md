@@ -39,7 +39,7 @@ ACTIVE when a watcher beats or the listener is alive (`DaemonSessionClient.liste
 
 **Web diff.** `/web-diff` (`skills/web_diff`): `push.py` turns a git diff into items of the daemon's `web-diff` kind (each file whole, with
 git's own line ranges) and `static/` is the page, with no framework and no build. Only `static/shiki/` is built, by
-`build/build.mjs` (`npm ci && npm run build`); do not edit it. `static/rows.js` has no DOM and is tested under node.
+`build/build.mjs` (`npm ci && npm run build`); do not edit it. `static/rows.js`, `tree.js` and `themes.js` have no DOM and are tested under node.
 
 **App map.** `/app-map` (`skills/app_map`) builds a map of an application that the IntelliJ key Cmd+Shift+M shows
 (`AppMapPromoter` puts it ahead of the stock "Move to another changelist" on the same key) over the editor with the open

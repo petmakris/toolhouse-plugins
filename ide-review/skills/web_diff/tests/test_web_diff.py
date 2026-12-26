@@ -60,12 +60,6 @@ def test_every_kind_of_change_on_disk_and_between_commits(repo):
     assert both["src/Shop.java"]["hunks"] == disk["src/Shop.java"]["hunks"]
 
 
-def test_code_comes_first_and_tests_last(repo):
-    change(repo)
-    order = [f["group"] for f in push.collect(str(repo), "HEAD", push.WORKTREE)]
-    assert order == sorted(order) and order[0] == 0 and order[-1] == 2
-
-
 def node(script):
     if not shutil.which("node"):
         pytest.skip("node is not installed")
@@ -114,3 +108,26 @@ def test_every_theme_keeps_its_promised_contrast_on_every_line():
       process.stdout.write(JSON.stringify(low));
     """ % json.dumps((HERE / "static/themes.js").as_uri()))
     assert low == []
+
+
+def test_files_are_a_tree_of_modules_and_folders_in_the_order_it_shows():
+    paths = ["shop/src/main/java/com/acme/web/B.java", "shop/src/main/java/com/acme/web/deep/er/C.java", "shop/src/main/java/com/acme/a.java",
+             "shop/src/test/java/com/acme/T.java", "README.md", ".github/OWNERS", "ui/src/components/x.ts"]
+    got = node("""
+      import { inOrder, tree } from %s;
+      const t = tree(%s.map((path) => ({ path })), "acme");
+      const show = (n) => [n.name, n.count, n.dirs.map(show), n.files.map((f) => f.name)];
+      process.stdout.write(JSON.stringify([t.map(show), inOrder(t).map((f) => f.path)]));
+    """ % (json.dumps((HERE / "static/tree.js").as_uri()), json.dumps(paths)))
+    assert got[0] == [
+        ["acme", 3, [[".github", 1, [], ["OWNERS"]], ["ui/src/components", 1, [], ["x.ts"]]], ["README.md"]],
+        ["shop.main", 3, [["java/com/acme", 3, [["web", 2, [["deep/er", 1, [], ["C.java"]]], ["B.java"]]], ["a.java"]]], []],
+        ["shop.test", 1, [["java/com/acme", 1, [], ["T.java"]]], []]]
+    assert sorted(got[1]) == sorted(paths) and got[1][:3] == [".github/OWNERS", "ui/src/components/x.ts", "README.md"]
+
+
+def test_the_icon_of_a_java_file_is_the_kind_of_its_type():
+    kinds = {"@Data\npublic final class A {": "class", "// a class\npublic record A(": "record", "interface A {": "interface",
+             "public @interface A {": "annotation", "public enum A {": "enum", "package x;": "class"}
+    assert {t: push.kind("A.java", t) for t in kinds} == kinds
+    assert push.kind("a.json", "") == "json"
