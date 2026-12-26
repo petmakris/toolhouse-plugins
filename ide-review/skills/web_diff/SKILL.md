@@ -56,6 +56,7 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 | File name, or ⌘0 | The files over the code, as a tree of modules and folders; a click on a folder closes it. Next file goes down the tree |
 | ← → | Previous, next file |
 | ⌥⌘↑ ⌥⌘↓ | Previous, next change; past the last one, the next file |
+| A click in the code, or ↑ ↓ | A cursor, read-only: arrows, ⌥ by word, ⌘ to the ends, ⇧ selects, ⌘A the whole side, ⌘C copies (the line when nothing is selected). While it is there ← → are its own; Esc removes it |
 | Line number | Comment on that line; Enter sends. The number again, ✕ or Esc closes the box: an unsent text is kept, a sent comment stays behind its highlighted number |
 | Half-filled circle | Eight themes (Black unless another is picked), each shown on real code, and the text size; kept for every diff |
 | ⌘+ ⌘− | Bigger, smaller code; the bar and the panels keep their size |

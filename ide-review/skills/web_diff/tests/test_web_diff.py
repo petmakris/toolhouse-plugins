@@ -95,6 +95,28 @@ def test_marks_and_moved_comments():
     assert got["moved"] == [3, 0]
 
 
+def test_the_cursor_moves_selects_and_copies_as_in_an_editor():
+    got = node("""
+      import { move, copied } from %s;
+      const lines = ["  int a = 1;", "", "return total;"];
+      const at = (line, col, from = null) => ({ side: "r", line, col, want: null, from });
+      const short = (s) => [s.line, s.col, s.from && [s.from.line, s.from.col]];
+      const go = (s, ...keys) => short(keys.reduce((x, [k, o]) => move(lines, x, k, o), s));
+      const S = { shift: true };
+      process.stdout.write(JSON.stringify({
+        keeps: go(at(1, 8), ["ArrowDown"], ["ArrowDown"]), wraps: go(at(1, 12), ["ArrowRight"]), back: go(at(2, 0), ["ArrowLeft"]),
+        word: go(at(1, 0), ["ArrowRight", { word: true }]), indent: go(at(1, 5), ["ArrowLeft", { edge: true }]),
+        select: go(at(1, 6), ["ArrowDown", S], ["ArrowDown", S]), undone: go(at(1, 6), ["ArrowRight", S], ["ArrowLeft", S]),
+        shut: go(at(3, 6, { line: 1, col: 2 }), ["ArrowLeft"]), end: go(at(1, 0), ["ArrowDown", { edge: true }]),
+        two: copied(lines, at(3, 6, { line: 1, col: 2 })), up: copied(lines, at(1, 2, { line: 3, col: 6 })), line: copied(lines, at(3, 1)),
+      }));
+    """ % json.dumps((HERE / "static/caret.js").as_uri()))
+    assert got == {
+        "keeps": [3, 8, None], "wraps": [2, 0, None], "back": [1, 12, None], "word": [1, 5, None], "indent": [1, 2, None],
+        "select": [3, 6, [1, 6]], "undone": [1, 6, None], "shut": [1, 2, None], "end": [3, 13, None],
+        "two": "int a = 1;\n\nreturn", "up": "int a = 1;\n\nreturn", "line": "return total;\n"}
+
+
 def test_every_theme_keeps_its_promised_contrast_on_every_line():
     low = node("""
       import { THEMES, contrast, readable } from %s;

@@ -2,6 +2,7 @@
 import { align, changes, moved, pieces, splitLines, wordDiff } from "./rows.js";
 import { inOrder, tree } from "./tree.js";
 import { THEMES, readable } from "./themes.js";
+import { move, copied } from "./caret.js";
 
 const css = document.createElement("link");
 css.rel = "stylesheet";
@@ -119,7 +120,7 @@ async function go(i, landing = "first") {
   // Colours are ready in a moment for most files: wait that long so the text does not change colour under the eye.
   await Promise.race([colour(next), new Promise((done) => setTimeout(done, 250))]);
   if (mine !== drawing) return;
-  at = i; doc = next; asking = null; change = -1;
+  at = i; doc = next; asking = null; change = -1; pos = null;
   saved.file = files[i].path;
   save();
   draw(false);
@@ -189,6 +190,7 @@ function draw(keep) {
   heads();
   drawMap();
   drawWide();
+  showSpot(false);
 }
 
 const rowAt = (i) => code.querySelector(`.row[data-i="${i}"]`);
@@ -260,6 +262,104 @@ function drawThumb() {
   u.style.height = (code.clientHeight / code.scrollHeight) * 100 + "%";
 }
 
+// ── the cursor ──────────────────────────────────────────────────────────
+// A click puts it in the code; it moves and selects as in an editor, and changes nothing. While it is there the arrow keys are its own.
+let pos = null;
+const caret = el("i", { className: "caret" });
+const linesOf = (side) => (side === "l" ? doc.left : doc.right);
+const runAt = (side, line) => { const n = code.querySelector(`.n[data-side="${side}"][data-line="${line}"]`); return n && n.nextSibling.firstChild; };
+
+// A column of a line, as a place in its text nodes; and back.
+function placeOf(run, col) {
+  const walk = document.createTreeWalker(run, NodeFilter.SHOW_TEXT);
+  let node = null;
+  while (walk.nextNode()) { node = walk.currentNode; if (col <= node.length) return [node, col]; col -= node.length; }
+  return node ? [node, node.length] : [run, 0];
+}
+function spotOf(node, offset) {
+  const at = node && (node.nodeType === 1 ? node : node.parentElement), c = at && at.closest(".side code");
+  if (!c || !code.contains(c)) return null;
+  const n = c.previousSibling, r = document.createRange();
+  r.selectNodeContents(c);
+  r.setEnd(node, offset);
+  return { side: n.dataset.side, line: +n.dataset.line, col: r.toString().length };
+}
+
+function showSpot(follow = true) {
+  caret.remove();
+  if (!pos) return;
+  const run = runAt(pos.side, pos.line);
+  if (!run) { pos = null; return; }
+  code.dataset.pick = pos.side;
+  const here = placeOf(run, pos.col), r = document.createRange();
+  r.setStart(...here);
+  const box = here[0] === run ? null : r.getBoundingClientRect();
+  const x = box ? box.left - run.getBoundingClientRect().left : 0;
+  caret.style.left = x + "px";
+  run.append(caret);
+  for (const a of caret.getAnimations()) a.currentTime = 0;
+  const other = pos.from && runAt(pos.side, pos.from.line);
+  getSelection().setBaseAndExtent(...(other ? placeOf(other, pos.from.col) : here), ...here);
+  if (!follow) return;
+  const view = code.getBoundingClientRect(), row = run.closest(".row").getBoundingClientRect(), room = row.height * 2;
+  if (row.top < view.top + room) code.scrollTop -= view.top + room - row.top;
+  else if (row.bottom > view.bottom - room) code.scrollTop += row.bottom - view.bottom + room;
+  if (!wide.hidden) {
+    const width = run.parentElement.clientWidth;
+    if (x < wide.scrollLeft + 20) wide.scrollLeft = Math.max(0, x - 60);
+    else if (x > wide.scrollLeft + width - 20) wide.scrollLeft = x - width + 60;
+    slide();
+  }
+}
+// With no click yet it starts at the change on screen.
+function startSpot() {
+  const row = doc.rows[doc.changes[Math.max(change, 0)] ?? 0];
+  if (!row) return;
+  const side = row.r ? "r" : "l";
+  pos = { side, line: row[side], col: 0, want: null, from: null };
+  showSpot();
+}
+function dropSpot() { pos = null; caret.remove(); getSelection().removeAllRanges(); }
+
+// The browser makes the selection of a click or a drag; the cursor takes it over.
+function takeSelection(e) {
+  const c = e.target.closest && e.target.closest(".side code"), s = getSelection();
+  if (s.isCollapsed) {
+    if (!c) return;
+    const n = c.previousSibling, run = c.firstChild, side = n.dataset.side, line = +n.dataset.line;
+    const hit = document.caretRangeFromPoint(e.clientX, e.clientY), got = hit && c.contains(hit.startContainer) && spotOf(hit.startContainer, hit.startOffset);
+    const past = e.clientX >= run.getBoundingClientRect().right;
+    pos = { side, line, col: past ? linesOf(side)[line - 1].length : got ? got.col : 0, want: null, from: null };
+  } else {
+    const from = spotOf(s.anchorNode, s.anchorOffset), to = spotOf(s.focusNode, s.focusOffset);
+    if (!from || !to || from.side !== to.side) { pos = null; caret.remove(); return; }
+    pos = { ...to, want: null, from: { line: from.line, col: from.col } };
+  }
+  showSpot(false);
+}
+
+function spotKey(e) {
+  if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && e.key === "a") {
+    const side = pos ? pos.side : files[at].status === "D" ? "l" : "r", lines = linesOf(side);
+    if (!lines.length) return false;
+    pos = { side, line: lines.length, col: lines[lines.length - 1].length, want: null, from: { line: 1, col: 0 } };
+    showSpot(false);
+    return true;
+  }
+  if (!pos) {
+    if (e.metaKey || e.altKey || e.ctrlKey || e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return false;
+    startSpot();
+    return true;
+  }
+  if (e.key === "Escape") { dropSpot(); return true; }
+  const key = { Home: "ArrowLeft", End: "ArrowRight" }[e.key] || e.key;
+  if (e.ctrlKey || !/^(Arrow(Left|Right|Up|Down)|Page(Up|Down))$/.test(key)) return false;
+  const page = Math.max(1, Math.floor(code.clientHeight / code.querySelector(".row").offsetHeight) - 3);
+  pos = move(linesOf(pos.side), pos, key, { shift: e.shiftKey, word: e.altKey, edge: e.metaKey || key !== e.key, page });
+  showSpot();
+  return true;
+}
+
 // ── moving ──────────────────────────────────────────────────────────────
 // Past the last change of a file comes the first of the next one, so one key reads the whole branch.
 function step(by) {
@@ -273,6 +373,7 @@ function step(by) {
   const r = rowAt(from);
   if (r) code.scrollTop += r.getBoundingClientRect().top - code.getBoundingClientRect().top - code.clientHeight * 0.2;
   reach();
+  if (pos) { pos = null; startSpot(); }
   heads();
 }
 
@@ -522,6 +623,16 @@ code.addEventListener("click", (e) => {
   draw(true);
   focusBox(anchor);
 });
+let pressed = false;
+code.addEventListener("pointerdown", (e) => { pressed = e.button === 0 && !e.target.closest(".n, .talk"); if (pressed) caret.remove(); });
+document.addEventListener("pointerup", (e) => { if (pressed) setTimeout(() => takeSelection(e)); pressed = false; });
+document.addEventListener("copy", (e) => {
+  if (!pos || (document.activeElement && document.activeElement.closest("textarea"))) return;
+  const s = getSelection();
+  if (!s.isCollapsed && !spotOf(s.anchorNode, s.anchorOffset)) return;  // text of a conversation
+  e.clipboardData.setData("text/plain", copied(linesOf(pos.side), pos));
+  e.preventDefault();
+});
 // A selection stays on the side it starts on.
 code.addEventListener("pointerdown", (e) => { const s = e.target.closest(".side"); code.dataset.pick = !s ? "" : s.classList.contains("l") ? "l" : "r"; });
 code.addEventListener("scroll", drawThumb, { passive: true });
@@ -544,6 +655,7 @@ document.addEventListener("keydown", (e) => {
   if (e.metaKey && !e.altKey && !e.ctrlKey && e.key === "-") return run(() => resize(-1));
   if (e.key === "Escape" && !looks.hidden) return run(() => toggleLook(false));
   if (e.key === "Escape" && !list.hidden) return run(() => toggleFiles(false));
+  if (list.hidden && looks.hidden && doc && spotKey(e)) return e.preventDefault();
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (!list.hidden && e.key.startsWith("Arrow")) {
     return run(() => {

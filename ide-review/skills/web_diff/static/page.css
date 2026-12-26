@@ -34,13 +34,15 @@ button.n { display: flex; justify-content: flex-end; align-items: flex-start; }
 .n:hover, .n.said { background: var(--accent); color: var(--bg); }
 /* A line is never wrapped: one line of the file is one row, as in an editor. Both sides move sideways together. */
 .side code { flex: 1; min-width: 0; font: inherit; white-space: pre; overflow: hidden; }
-.side code > div { width: max-content; transform: translateX(var(--x, 0)); }
+.side code > div { position: relative; min-height: 1.5em; width: max-content; transform: translateX(var(--x, 0)); }
 [data-pick="l"] .side.r code, [data-pick="r"] .side.l code, [data-pick="l"] .talk, [data-pick="r"] .talk { user-select: none; }
 .del .l, .mod .l { background: var(--del); } .add .r, .mod .r { background: var(--add); }
 .one .add .r, .one .del .l { background: none; }
 .l mark { background: var(--delWord); color: inherit; } .r mark { background: var(--addWord); color: inherit; }
 .none { background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--ink) 11%, transparent) 4px 5px); }
 .now .n:not(:hover, .said) { color: var(--ink); font-weight: 700; } .now .side { box-shadow: inset 2px 0 var(--accent); }
+.caret { position: absolute; top: 0; width: 2px; height: 1.5em; margin-left: -1px; background: var(--ink); pointer-events: none; animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 55% { opacity: 0; } }
 .blank { padding: 40px; color: var(--dim); }
 
 /* where the changes are, over the right edge */
