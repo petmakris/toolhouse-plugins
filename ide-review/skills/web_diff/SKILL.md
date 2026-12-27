@@ -125,5 +125,6 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 | Typing, on the right side of a live page | Edits the file: undo ⌘Z ⇧⌘Z, comment ⌘/, delete line ⌘⌫, Tab and ⇧Tab, cut and paste. ⌘S or Save writes it to the disk, unstaged; until then it is kept in the browser and marked ● |
 | Keep mine, Take disk | Shown when the same lines changed on the disk meanwhile: the disk's version is on the left, the typed one on the right. Changes to other lines are joined without asking |
 | ✓ | Marks the file as seen and opens the next unseen one |
+| ⇧⌘L | Shows or hides the line numbers |
 | ⌘W | Chrome closes the tab and no page can take the key, so Chrome asks first; Esc stays |
 | F, or the corner icon | Full screen; the bar comes back at the top edge |

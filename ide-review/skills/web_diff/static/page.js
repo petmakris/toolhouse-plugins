@@ -866,7 +866,7 @@ function toggleLook(show = looks.hidden) {
     const more = el("button", { type: "button", textContent: "A", title: "Bigger (⌘+)", onclick: () => resize(1) });
     less.setAttribute("aria-label", "Smaller");
     more.setAttribute("aria-label", "Bigger");
-    const numbers = el("button", { type: "button", className: "numbers", onclick: () => wear({ numbers: !look.numbers }) }, "Line numbers", el("i"));
+    const numbers = el("button", { type: "button", className: "numbers", title: "Line numbers (⇧⌘L)", onclick: () => wear({ numbers: !look.numbers }) }, "Line numbers", el("i"));
     const edit = el("button", { type: "button", className: "numbers edit", onclick: () => {
       wear({ edit: !look.edit });
       if (!look.edit) { leave(); location.reload(); }  // back to what the disk holds
@@ -1113,6 +1113,7 @@ document.addEventListener("keydown", (e) => {
     return run(() => (e.shiftKey ? go(at + by) : step(by)));
   }
   if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "=" || e.key === "+")) return run(() => resize(1));
+  if (e.metaKey && e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === "l") return run(() => wear({ numbers: !look.numbers }));
   if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && e.key === "0") return run(() => toggleFiles());
   if (e.metaKey && !e.altKey && !e.ctrlKey && e.key === "-") return run(() => resize(-1));
   if (e.key === "Escape" && !looks.hidden) return run(() => toggleLook(false));
