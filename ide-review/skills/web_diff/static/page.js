@@ -2,6 +2,7 @@
 import { align, changes, foldImports, isChange, follows, moved, pieces, splitLines, wordDiff } from "./rows.js";
 import { inOrder, isTest, tree } from "./tree.js";
 import { THEMES, readable } from "./themes.js";
+import { codeTheme, named } from "./words.js";
 import { move, copied, ends } from "./caret.js";
 import { prose } from "./prose.js";
 import { carry, comment, editHunks, indentOf, lineDiff, merge } from "./edit.js";
@@ -128,11 +129,11 @@ function prepare(body) {
   return d;
 }
 
+const tokens = async (text, lang, t = theme()) => named(await (await import("./shiki/index.js")).tokens(text, lang, codeTheme(t)), t, lang);
 // Both sides in the current theme's colours; done once for each theme.
 function colour(d) {
   const t = theme().code;
-  return d.colours[t] ||= import("./shiki/index.js")
-    .then((s) => Promise.all([s.tokens(d.left_text, d.lang, t), s.tokens(d.right_text, d.lang, t)]))
+  return d.colours[t] ||= Promise.all([tokens(d.left_text, d.lang), tokens(d.right_text, d.lang)])
     .then(([l, r]) => { d.colours[t].done = { l, r }; }, (e) => console.warn("no colours for " + d.path, e));
 }
 
@@ -577,7 +578,7 @@ let colouring = null;
 function recolour() {
   clearTimeout(colouring);
   colouring = setTimeout(async () => {
-    const d = doc, text = d.right_text, t = theme().code, s = await import("./shiki/index.js"), r = await s.tokens(text, d.lang, t).catch(() => null);
+    const d = doc, text = d.right_text, t = theme().code, r = await tokens(text, d.lang).catch(() => null);
     const has = d.colours[t] && d.colours[t].done;
     if (!r || !has || d.right_text !== text) return;
     const old = has.r;
@@ -910,7 +911,7 @@ function toggleLook(show = looks.hidden) {
       b.style.background = t.bg;
       b.style.color = t.ink;
       themes.append(b);
-      import("./shiki/index.js").then((s) => s.tokens(SAMPLE.join("\n"), "java", t.code)).then((toks) => lines.forEach((c, i) =>
+      tokens(SAMPLE.join("\n"), "java", t).then((toks) => lines.forEach((c, i) =>
         c.replaceChildren(...toks[i].map((k) => { const x = el("span", { textContent: k.content }); x.style.color = shade(k.color, t, i ? "add" : "del"); return x; }))), () => {});
     }
     const less = el("button", { type: "button", textContent: "A", title: "Smaller (⌘−)", onclick: () => resize(-1) });
@@ -975,7 +976,7 @@ function block(text, lang, marks) {
     return row;
   }));
   paint(painted.get(key));
-  if (lang && !painted.has(key)) import("./shiki/index.js").then((s) => s.tokens(text, NICK[lang] || lang, t.code)).then((tokens) => {
+  if (lang && !painted.has(key)) tokens(text, NICK[lang] || lang, t).then((tokens) => {
     if (painted.size > 200) painted.clear();
     painted.set(key, tokens);
     paint(tokens);

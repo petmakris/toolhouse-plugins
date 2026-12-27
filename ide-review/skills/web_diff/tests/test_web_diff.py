@@ -132,6 +132,17 @@ def test_every_theme_keeps_its_promised_contrast_on_every_line():
     assert low == []
 
 
+def test_a_word_is_a_class_or_a_constant_by_its_case():
+    got = node("""
+      import { named } from %s;
+      const t = { ink: "#FFF", words: { variable: "#aaa", method: "#bbb", type: "#ccc", constant: "#ddd" } };
+      const run = (content, color, lang = "java") => named([[{ content, color }]], t, lang)[0].map((x) => x.content + x.color).join("|");
+      process.stdout.write(JSON.stringify([run("Config", "#AAA"), run("({ROLE_A, ROLE_B})", "#fff"), run("goals", "#aaa"), run("Error", "#bbb"),
+        run("\\"Config\\"", "#eee"), run("Config", "#aaa", "yaml"), run("T", "#fff")]));
+    """ % json.dumps((HERE / "static/words.js").as_uri()))
+    assert got == ["Config#ccc", "({#fff|ROLE_A#ddd|, #fff|ROLE_B#ddd|})#fff", "goals#aaa", "Error#ccc", '"Config"#eee', "Config#aaa", "T#fff"]
+
+
 def test_files_are_a_tree_of_modules_and_folders_in_the_order_it_shows():
     # The IntelliJ viewer's FileGroups runs the same cases (FileGroupsTest).
     cases = json.loads((HERE / "tests/tree_cases.json").read_text())["cases"]

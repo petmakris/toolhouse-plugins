@@ -9,7 +9,7 @@ import { THEMES } from "../static/themes.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "static", "shiki");
-const names = [...new Set(Object.values(THEMES).map((t) => t.code))];
+const names = [...new Set(Object.values(THEMES).filter((t) => !t.words).map((t) => t.code))];
 const LANGS = ["java", "kotlin", "groovy", "scala", "typescript", "tsx", "javascript", "jsx", "vue", "python", "yaml",
   "json", "sql", "shellscript", "xml", "html", "css", "scss", "properties", "docker", "markdown", "go", "rust", "toml",
   "make", "c", "cpp", "csharp", "swift", "ruby", "php", "graphql", "proto", "hcl"];
@@ -28,8 +28,9 @@ await build({
       export async function tokens(code, lang, theme) {
         if (!LANGS[lang]) return null;
         const h = await core;
-        await Promise.all([h.loadLanguage(LANGS[lang]()), h.loadTheme(THEMES[theme]())]);
-        return h.codeToTokensBase(code, { lang, theme, tokenizeMaxLineLength: 5000 });
+        const own = typeof theme === "object";  // a theme of the page itself, from words.js
+        await Promise.all([h.loadLanguage(LANGS[lang]()), h.loadTheme(own ? theme : THEMES[theme]())]);
+        return h.codeToTokensBase(code, { lang, theme: own ? theme.name : theme, tokenizeMaxLineLength: 5000 });
       }`,
   },
   bundle: true, format: "esm", splitting: true, minify: true, legalComments: "none",

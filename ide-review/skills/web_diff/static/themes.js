@@ -3,11 +3,17 @@
 const dark = { scheme: "dark", least: 4.5, accent: "#4daafc", plus: "#9ccc65", minus: "#f48771", send: "#0e639c" };
 const light = { scheme: "light", least: 4.5, accent: "#005fb8", plus: "#2e7d32", minus: "#c62828", send: "#005fb8" };
 
+const black = { ...dark, least: 7, bg: "#000000", ink: "#f0f0f0", dim: "#a8a8a8", lift: "#1a1a1a", line: "#4a4a4a", add: "#04260b", addWord: "#094718", del: "#3a0709", delWord: "#6e0f15" };
+// A black theme with colours of its own for each kind of word (words.js).
+const own = (name, words) => ({ ...black, name, code: name, words: { comment: "#8b949e", ...words } });
+
 export const THEMES = {
   "dark-plus": { ...dark, name: "Dark+", code: "dark-plus", bg: "#1e1e1e", ink: "#d4d4d4", dim: "#9a9a9a", lift: "#2a2a2b", line: "#454545",
     add: "#373d29", addWord: "#55662f", del: "#4b1818", delWord: "#7a2424" },
-  black: { ...dark, name: "Black", least: 7, code: "dark-plus", bg: "#000000", ink: "#f0f0f0", dim: "#a8a8a8", lift: "#1a1a1a", line: "#4a4a4a",
-    add: "#04260b", addWord: "#094718", del: "#3a0709", delWord: "#6e0f15" },
+  black: { ...black, name: "Black", code: "dark-plus" },
+  "black-violet": own("Black Violet", { keyword: "#569cd6", control: "#c586c0", type: "#4ec9b0", method: "#d2a8ff", variable: "#9cdcfe", constant: "#79c0ff", string: "#ce9178", note: "#7fa8a0" }),
+  "black-coral": own("Black Coral", { keyword: "#ff7b72", control: "#ff7b72", type: "#4ec9b0", method: "#d2a8ff", variable: "#9cdcfe", constant: "#79c0ff", string: "#a5d6a7", note: "#8b949e" }),
+  "black-calm": own("Black Calm", { keyword: "#569cd6", control: "#c586c0", type: "#4ec9b0", method: "#ffffff", variable: "#9cdcfe", constant: "#b39ddb", string: "#ce9178", note: "#8b949e" }),
   contrast: { ...dark, name: "High contrast", least: 7, code: "github-dark-high-contrast", bg: "#0a0c10", ink: "#f0f3f6", dim: "#b3bac4", lift: "#1f242c", line: "#7a828e",
     accent: "#71b7ff", plus: "#4ae168", minus: "#ffb1af", add: "#08391c", addWord: "#0a5a28", del: "#4d1016", delWord: "#8c1d26" },
   "github-dark": { ...dark, name: "GitHub Dark", code: "github-dark-default", bg: "#0d1117", ink: "#e6edf3", dim: "#9aa4ae", lift: "#1c2129", line: "#3d444d",
