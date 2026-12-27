@@ -371,7 +371,7 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
         }
 
         private void paintRow(Graphics2D g) {
-            UIUtil.applyRenderingHints(g);
+            com.intellij.util.ui.GraphicsUtil.setupAntialiasing(g);
             Palette p = palette.get();
             int w = getWidth(), h = getHeight();
             boolean isCurrent = row.leaf() != null && row.leaf().file() == current;

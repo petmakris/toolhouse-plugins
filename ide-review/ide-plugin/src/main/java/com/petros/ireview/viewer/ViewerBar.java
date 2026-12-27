@@ -306,7 +306,7 @@ public final class ViewerBar extends JPanel {
         @Override protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             try {
-                UIUtil.applyRenderingHints(g);
+                com.intellij.util.ui.GraphicsUtil.setupAntialiasing(g);
                 Palette p = palette.get();
                 fit(getWidth());
                 FontMetrics b = g.getFontMetrics(bold());
@@ -368,7 +368,7 @@ public final class ViewerBar extends JPanel {
             if (source == null) return;
             Graphics2D g = (Graphics2D) g0.create();
             try {
-                UIUtil.applyRenderingHints(g);
+                com.intellij.util.ui.GraphicsUtil.setupAntialiasing(g);
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 Palette p = palette.get();
                 Font font = JBUI.Fonts.smallFont();

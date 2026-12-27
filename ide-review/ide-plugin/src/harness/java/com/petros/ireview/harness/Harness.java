@@ -136,9 +136,39 @@ final class Harness {
                 write();
                 ApplicationManager.getApplication().invokeLater(() -> ApplicationManager.getApplication().exit(true, true, false));
             }
-            default -> note("! unknown command " + a[0]);
+            default -> {
+                if (!viewerCommand(a, line)) note("! unknown command " + a[0]);
+            }
         }
     }
+
+    // ── the viewer tab ──────────────────────────────────────────────────────
+
+    private com.petros.ireview.viewer.DiffViewer viewer;
+    private final ViewerHarness vh = new ViewerHarness(this);
+
+    /** The commands of the viewer tab: ViewerHarness has them; they share the panes with the commands above. */
+    private boolean viewerCommand(String[] a, String line) throws Exception {
+        return vh.command(a, line);
+    }
+
+    Project project() { return project; }
+
+    Path out() { return out; }
+
+    Map<String, Object> results() { return results; }
+
+    void useViewer(com.petros.ireview.viewer.DiffViewer v) {
+        viewer = v;
+        panes = v == null ? null : v.panes();
+        if (v != null && editorsBefore < 0) editorsBefore = vh.editorsBefore;
+    }
+
+    void say(String s) { note(s); }
+
+    void onEdt(Body body) throws Exception { edt(body); }
+
+    List<String> events() { return events; }
 
     // ── the window ──────────────────────────────────────────────────────────
 
@@ -297,8 +327,9 @@ final class Harness {
         Thread.sleep(400);
         Rectangle[] bounds = new Rectangle[1];
         edt(() -> {
-            Point p = frame.getLocationOnScreen();
-            bounds[0] = new Rectangle(p.x, p.y, frame.getWidth(), frame.getHeight());
+            java.awt.Window w = frame != null ? frame : com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project);
+            Point p = w.getLocationOnScreen();
+            bounds[0] = new Rectangle(p.x, p.y, w.getWidth(), w.getHeight());
         });
         BufferedImage img = new Robot().createScreenCapture(bounds[0]);
         ImageIO.write(img, "png", out.resolve(name + ".png").toFile());
@@ -434,7 +465,7 @@ final class Harness {
 
     // ── plumbing ────────────────────────────────────────────────────────────
 
-    private interface Body {
+    interface Body {
         void run() throws Exception;
     }
 

@@ -129,6 +129,12 @@ class PluginManifestTest {
         for (String[] s : declaredShortcuts()) {
             if (s[0].startsWith("Mac OS X")) bound.add(s[2]);
         }
+        // An action with use-shortcut-of has the key of the IDE's action it names, in every keymap.
+        var follows = java.util.regex.Pattern
+            .compile("<action id=\"(com\\.petros\\.ireview\\.[^\"]+)\"[^>]*use-shortcut-of=\"").matcher(manifest());
+        while (follows.find()) bound.add(follows.group(1));
+        // The diff viewer's ✓ is its bar button; a key for it is the user's to choose.
+        bound.add(com.petros.ireview.viewer.ViewerActions.SEEN_ID);
         var registered = new java.util.ArrayList<String>();
         var m = java.util.regex.Pattern
             .compile("<action id=\"(com\\.petros\\.ireview\\.[^\"]+)\"").matcher(manifest());

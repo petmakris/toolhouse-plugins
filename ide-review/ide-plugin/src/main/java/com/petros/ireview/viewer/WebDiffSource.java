@@ -35,6 +35,7 @@ public final class WebDiffSource implements DiffSource {
     private final WebDiffSessionClient.Listener follow;
     private volatile JsonObject meta;
     private volatile Map<String, String> pathOfId = Map.of();
+    private volatile Map<String, String> versions = Map.of();
 
     /** {@code client} is attached to session {@code sid}; the source does not stop it. */
     public WebDiffSource(WebDiffSessionClient client, String sid) {
@@ -104,6 +105,7 @@ public final class WebDiffSource implements DiffSource {
                 meta();
                 JsonObject body = client.item(sid, "__files__");
                 List<DiffFile> out = parseFiles(body);
+                versions = versions(client.poll(sid));
                 Map<String, String> ids = new HashMap<>();
                 for (DiffFile f : out) ids.put(f.id(), f.path());
                 pathOfId = ids;
@@ -112,6 +114,21 @@ public final class WebDiffSource implements DiffSource {
                 throw new IllegalStateException(e.getMessage(), e);
             }
         }, exec);
+    }
+
+    @Override public String version(DiffFile file) {
+        return versions.getOrDefault(file.id(), "");
+    }
+
+    /** The version of each item, from the session's {@code poll}: {@code {items: {anchor: version}}}. */
+    static Map<String, String> versions(JsonObject poll) {
+        Map<String, String> out = new HashMap<>();
+        JsonElement items = poll == null ? null : poll.get("items");
+        if (items == null || !items.isJsonObject()) return out;
+        for (Map.Entry<String, JsonElement> e : items.getAsJsonObject().entrySet()) {
+            if (e.getValue().isJsonPrimitive()) out.put(e.getKey(), e.getValue().getAsString());
+        }
+        return out;
     }
 
     static List<DiffFile> parseFiles(JsonObject body) {

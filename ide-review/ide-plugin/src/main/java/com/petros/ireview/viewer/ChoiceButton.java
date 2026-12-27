@@ -45,7 +45,7 @@ final class ChoiceButton extends JComponent {
     @Override protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();
         try {
-            UIUtil.applyRenderingHints(g);
+            com.intellij.util.ui.GraphicsUtil.setupAntialiasing(g);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int h = getHeight() - 1;
             if (hover) {

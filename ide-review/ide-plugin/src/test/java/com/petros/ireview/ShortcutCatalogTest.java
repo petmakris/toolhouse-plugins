@@ -155,6 +155,8 @@ class ShortcutCatalogTest {
         for (ShortcutCatalog.Row row : ShortcutCatalog.rows()) {
             if (!row.actionId().startsWith("com.petros.ireview.")) continue;
             if (row.actionId().equals(ShortcutCatalog.PANEL_ID)) continue;
+            // The diff viewer's own keys act on the viewer with the focus, which the card has taken.
+            if (row.actionId().startsWith("com.petros.ireview.viewer.") && !row.actionId().equals(com.petros.ireview.viewer.ViewerActions.OPEN_ID)) continue;
             assertTrue(row.clickable(),
                 "'" + row.label() + "' is ours and works on the current file, so the card should run it");
         }

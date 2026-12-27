@@ -36,6 +36,12 @@ public interface DiffSource extends Disposable {
     /** The changed files, in path order. */
     CompletableFuture<List<DiffFile>> files();
 
+    /**
+     * What the file's content is now, as the last {@link #files()} saw it: a file marked seen is unseen again once this
+     * changes. "" when not known, and then the file is never seen.
+     */
+    default String version(DiffFile file) { return ""; }
+
     /** Both sides of one file. */
     CompletableFuture<FileSides> load(DiffFile file);
 

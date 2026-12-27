@@ -35,6 +35,9 @@ public final class WebDiffSessionClient extends DaemonSessionClient<
         default void onThreadChanged(String anchor, ThreadInfo thread) {}
 
         default void onThreadDeleted(String anchor) {}
+
+        /** Every discovery poll: the sessions of the checkout, newest first. */
+        default void onSessions(java.util.List<SessionInfo> sessions) {}
     }
 
     public WebDiffSessionClient(Supplier<String> baseUrl, String checkout, Duration pollInterval) {
@@ -59,6 +62,77 @@ public final class WebDiffSessionClient extends DaemonSessionClient<
     /** Sends a comment, as the page's {@code send} does: the anchor is {@code <path>:old|new:<line>}. */
     public CompletableFuture<Void> send(String anchor, String text) {
         return submit(anchor, text);
+    }
+
+    /**
+     * A comment of the viewer, as the page's {@code send} makes it: the event to the session, then the reader's words
+     * into the conversation with the line's text, so it is shown at once and follows its line. Blocking.
+     */
+    public void say(String sid, String anchor, String event, String said, String lineText) throws IOException {
+        JsonObject submit = new JsonObject();
+        submit.addProperty("anchor", anchor);
+        submit.addProperty("text", event);
+        JsonObject answer = post(sid, "api/submit", submit);
+        String eventId = str(answer, "event_id");
+        JsonObject message = new JsonObject();
+        message.addProperty("text", said);
+        message.addProperty("role", "user");
+        message.addProperty("anchor_text", lineText);
+        if (!eventId.isEmpty()) message.addProperty("source_event_id", eventId + ":asked");
+        post(sid, "threads/" + URLEncoder.encode(anchor, StandardCharsets.UTF_8).replace("+", "%20"), message);
+    }
+
+    /** Every conversation of the session with all its messages: {@code {anchor: {messages, anchor_text, ...}}}. Blocking. */
+    public JsonObject threads(String sid) throws IOException {
+        return get(sid, "threads");
+    }
+
+    /** The session's state: {@code items} holds the version of each item. Blocking. */
+    public JsonObject poll(String sid) throws IOException {
+        return get(sid, "poll");
+    }
+
+    /** The web-diff sessions of this checkout, newest first. Blocking. */
+    public java.util.List<SessionInfo> sessions() throws IOException {
+        try {
+            java.util.List<SessionInfo> out = new java.util.ArrayList<>();
+            for (JsonObject row : sessionRows()) out.add(toSession(row));
+            out.sort((a, b) -> b.sid().compareTo(a.sid()));
+            return out;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted", e);
+        }
+    }
+
+    private JsonObject get(String sid, String route) throws IOException {
+        return answer(request(sid, route).GET().build(), route);
+    }
+
+    private JsonObject post(String sid, String route, JsonObject body) throws IOException {
+        return answer(request(sid, route).header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), route);
+    }
+
+    private JsonObject answer(HttpRequest req, String route) throws IOException {
+        try {
+            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() / 100 != 2) throw new IOException(route + ": HTTP " + resp.statusCode());
+            JsonElement body = resp.body() == null || resp.body().isBlank() ? null : JsonParser.parseString(resp.body());
+            return body != null && body.isJsonObject() ? body.getAsJsonObject() : new JsonObject();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted", e);
+        } catch (RuntimeException e) {
+            throw new IOException(route + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override protected void onSessionsListed(java.util.List<JsonObject> rows) {
+        java.util.List<SessionInfo> out = new java.util.ArrayList<>();
+        for (JsonObject row : rows) out.add(toSession(row));
+        out.sort((a, b) -> b.sid().compareTo(a.sid()));
+        fire("onSessions", l -> l.onSessions(out));
     }
 
     @Override protected SessionInfo toSession(JsonObject row) {

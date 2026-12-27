@@ -32,6 +32,7 @@ public final class ShortcutCatalog {
 
     private static final String MINE = "What this plugin adds";
     private static final String WALK = "Walkthrough";
+    private static final String VIEWER = "Diff viewer";
     private static final String STOCK = "IntelliJ's own git keys";
     private static final String GENERAL = "General";
 
@@ -63,6 +64,18 @@ public final class ShortcutCatalog {
         new Row(MINE, "App map", AppMapActions.SHOW_ID,
             "the map of the application, this file's part lit — tap to keep it open, hold to peek", true),
 
+        new Row(VIEWER, "Diff viewer", com.petros.ireview.viewer.ViewerActions.OPEN_ID,
+            "every changed file of the branch, side by side, with the tree and the conversations", true),
+        new Row(VIEWER, "Files", com.petros.ireview.viewer.ViewerActions.FILES_ID, "only while the viewer has the focus", false),
+        new Row(VIEWER, "Previous file", com.petros.ireview.viewer.ViewerActions.PREVIOUS_FILE_ID, "", false),
+        new Row(VIEWER, "Next file", com.petros.ireview.viewer.ViewerActions.NEXT_FILE_ID, "", false),
+        new Row(VIEWER, "Seen, next file", com.petros.ireview.viewer.ViewerActions.SEEN_ID, "", false),
+        new Row(VIEWER, "Next change", com.petros.ireview.viewer.ViewerActions.NEXT_CHANGE_ID, "past the last one, the next file", false),
+        new Row(VIEWER, "Previous change", com.petros.ireview.viewer.ViewerActions.PREVIOUS_CHANGE_ID, "", false),
+        new Row(VIEWER, "Bigger code", com.petros.ireview.viewer.ViewerActions.BIGGER_ID, "", false),
+        new Row(VIEWER, "Smaller code", com.petros.ireview.viewer.ViewerActions.SMALLER_ID, "", false),
+        new Row(VIEWER, "Full screen", com.petros.ireview.viewer.ViewerActions.FULL_ID, "", false),
+
         new Row(WALK, "Next step (Adopt: next change)", WalkthroughActions.NEXT_ID, "", true),
         new Row(WALK, "Previous step (Adopt: change before)", WalkthroughActions.PREV_ID, "", true),
         new Row(WALK, "Ask about this step", WalkthroughActions.ASK_ID, "", true),
@@ -90,7 +103,7 @@ public final class ShortcutCatalog {
     /** Groups stacked vertically, per column, left to right. */
     private static final List<List<String>> COLUMNS = List.of(
         List.of(MINE, STOCK),
-        List.of(WALK, GENERAL)
+        List.of(WALK, VIEWER, GENERAL)
     );
 
     public static List<Row> rows() {

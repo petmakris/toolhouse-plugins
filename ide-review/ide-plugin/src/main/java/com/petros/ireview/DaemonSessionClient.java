@@ -194,6 +194,7 @@ public abstract class DaemonSessionClient<
     private volatile int discoveryFailures = 0;
     /** The session the user dismissed. Discovery treats it as absent, so the
      *  daemon still listing it can never bring it back; a newer sid wins anyway. */
+    private volatile String pinnedSid;
     private volatile String dismissedSid = null;
     /** Serialises discovery with {@link #dismiss()}: a poll in flight must not
      *  re-attach the session a dismiss is clearing. */
@@ -252,6 +253,9 @@ public abstract class DaemonSessionClient<
 
     /** Sees each {@code /poll} body of a session that is not ended. */
     protected void onPolled(String sid, JsonObject poll) {}
+
+    /** Sees every discovery poll's sessions of this kind for the project. */
+    protected void onSessionsListed(List<JsonObject> rows) {}
 
     /** Sees each SSE frame the lifecycle itself does not handle. */
     protected void onStreamEvent(String sid, String name, JsonObject data, long gen) {}
@@ -557,22 +561,40 @@ public abstract class DaemonSessionClient<
      * chronological.
      */
     private S fetchNewestSession() throws IOException, InterruptedException {
+        JsonObject newest = null;
+        String pin = pinnedSid;
+        List<JsonObject> rows = sessionRows();
+        onSessionsListed(rows);
+        for (JsonObject o : rows) {
+            if (pin != null && pin.equals(str(o, "sid"))) return toSession(o);
+            if (newest == null || str(o, "sid").compareTo(str(newest, "sid")) > 0) newest = o;
+        }
+        if (newest == null || str(newest, "sid").equals(dismissedSid)) return null;
+        return toSession(newest);
+    }
+
+    /** The rows of this client's kind for the project, as {@code /api/sessions} has them. Blocking. */
+    protected final List<JsonObject> sessionRows() throws IOException, InterruptedException {
         HttpRequest req = WebCompanionHttp.withContract(HttpRequest.newBuilder(
                 WebCompanionHttp.sessionsUri(baseUrl, kind, projectCwd))
             .timeout(REQUEST_TIMEOUT).GET()).build();
         HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() != 200) throw new IOException("HTTP " + resp.statusCode());
         JsonElement root = JsonParser.parseString(resp.body());
-        if (!root.isJsonArray()) return null;
-        JsonObject newest = null;
+        List<JsonObject> out = new ArrayList<>();
+        if (!root.isJsonArray()) return out;
         for (JsonElement el : root.getAsJsonArray()) {
-            if (!el.isJsonObject()) continue;
-            JsonObject o = el.getAsJsonObject();
-            if (!kind.equals(str(o, "kind"))) continue;
-            if (newest == null || str(o, "sid").compareTo(str(newest, "sid")) > 0) newest = o;
+            if (el.isJsonObject() && kind.equals(str(el.getAsJsonObject(), "kind"))) out.add(el.getAsJsonObject());
         }
-        if (newest == null || str(newest, "sid").equals(dismissedSid)) return null;
-        return toSession(newest);
+        return out;
+    }
+
+    /**
+     * Follow this session rather than the newest one, while the daemon lists it; null follows the newest again. The
+     * next discovery poll switches.
+     */
+    public void pin(String sid) {
+        pinnedSid = sid;
     }
 
     /** Re-resolve the daemon URL after a failed discovery poll: it may have

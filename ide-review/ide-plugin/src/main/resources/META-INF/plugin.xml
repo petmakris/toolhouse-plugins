@@ -43,6 +43,9 @@
         <!-- The stock Mac keymap also puts Cmd+Shift+M on "Move to another changelist"; this puts the app map first. -->
         <actionPromoter implementation="com.petros.ireview.AppMapPromoter"/>
         <actionPromoter implementation="com.petros.ireview.SteppingPromoter"/>
+        <!-- The diff viewer: its tab, and its keys ahead of the IDE's while it has the focus. The last promoter decides. -->
+        <fileEditorProvider implementation="com.petros.ireview.viewer.ViewerEditorProvider"/>
+        <actionPromoter implementation="com.petros.ireview.viewer.ViewerPromoter" order="last"/>
         <editorFactoryListener implementation="com.petros.ireview.WorkingCopyAskGutter"/>
         <editorFactoryListener implementation="com.petros.ireview.WalkthroughGutter"/>
         <editorFactoryListener implementation="com.petros.ireview.AppMapEditorPill"/>
@@ -170,6 +173,35 @@
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="alt 0"/>
             <keyboard-shortcut keymap="Mac OS X"       first-keystroke="alt 0"/>
         </action>
+        <!-- The diff viewer. Open has its own key; the others act on the viewer with the focus only, on the keys of
+             the IDE's own actions (use-shortcut-of), and ViewerPromoter puts them first there. -->
+        <action id="com.petros.ireview.viewer.Open" class="com.petros.ireview.viewer.ViewerActions$Open"
+                text="Diff Viewer" description="Every changed file of the branch, side by side in two editors, with the file tree and the conversations of a /web-diff session.">
+            <add-to-group group-id="Git.MainMenu" anchor="last"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta I"/>
+            <keyboard-shortcut keymap="Mac OS X"       first-keystroke="meta I"/>
+        </action>
+        <action id="com.petros.ireview.viewer.Files" class="com.petros.ireview.viewer.ViewerActions$Files"
+                text="Diff Viewer: Files" description="Open or close the file tree over the code.">
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta 0"/>
+            <keyboard-shortcut keymap="Mac OS X"       first-keystroke="meta 0"/>
+        </action>
+        <action id="com.petros.ireview.viewer.PreviousFile" class="com.petros.ireview.viewer.ViewerActions$PreviousFile"
+                text="Diff Viewer: Previous File" description="Show the file before this one." use-shortcut-of="Diff.PrevChange"></action>
+        <action id="com.petros.ireview.viewer.NextFile" class="com.petros.ireview.viewer.ViewerActions$NextFile"
+                text="Diff Viewer: Next File" description="Show the file after this one." use-shortcut-of="Diff.NextChange"></action>
+        <action id="com.petros.ireview.viewer.Seen" class="com.petros.ireview.viewer.ViewerActions$Seen"
+                text="Diff Viewer: Seen, Next File" description="Mark the file as seen and show the next unseen one."></action>
+        <action id="com.petros.ireview.viewer.NextChange" class="com.petros.ireview.viewer.ViewerActions$NextChange"
+                text="Diff Viewer: Next Change" description="The next change; past the last one, the next file." use-shortcut-of="NextDiff"></action>
+        <action id="com.petros.ireview.viewer.PreviousChange" class="com.petros.ireview.viewer.ViewerActions$PreviousChange"
+                text="Diff Viewer: Previous Change" description="The change before; before the first one, the file before." use-shortcut-of="PreviousDiff"></action>
+        <action id="com.petros.ireview.viewer.Bigger" class="com.petros.ireview.viewer.ViewerActions$Bigger"
+                text="Diff Viewer: Bigger Code" description="Make the viewer's code bigger." use-shortcut-of="EditorIncreaseFontSize"></action>
+        <action id="com.petros.ireview.viewer.Smaller" class="com.petros.ireview.viewer.ViewerActions$Smaller"
+                text="Diff Viewer: Smaller Code" description="Make the viewer's code smaller." use-shortcut-of="EditorDecreaseFontSize"></action>
+        <action id="com.petros.ireview.viewer.FullScreen" class="com.petros.ireview.viewer.ViewerActions$FullScreen"
+                text="Diff Viewer: Full Screen" description="Show the viewer over the whole screen, or leave full screen." use-shortcut-of="HideAllWindows"></action>
         <!-- Moved in from env/apps/ide-toolbelt on 2026-09-24, when that plugin was retired. -->
         <action id="com.petros.ireview.PrettifyJsonStringAction"
                 class="com.petros.ireview.PrettifyJsonStringAction"

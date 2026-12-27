@@ -136,7 +136,7 @@ final class CodeBlockView extends JPanel {
         @Override protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             try {
-                UIUtil.applyRenderingHints(g);
+                com.intellij.util.ui.GraphicsUtil.setupAntialiasing(g);
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
                 int lh = lineHeight(), top = JBUI.scale(10);
                 for (int i = 0; i < lines.length; i++) {

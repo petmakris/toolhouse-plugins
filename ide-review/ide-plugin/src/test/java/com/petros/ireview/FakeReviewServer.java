@@ -121,6 +121,8 @@ public final class FakeReviewServer implements AutoCloseable {
         new java.util.concurrent.atomic.AtomicInteger();
     /** Raw body of the last POST that reached /api/submit. */
     public volatile String lastSubmitBody = null;
+    /** Raw body of the last POST of a message into one conversation, {@code /threads/<anchor>}. */
+    public volatile String lastThreadPostBody = null;
     /** Count of POSTs that reached /api/cancel. */
     public final java.util.concurrent.atomic.AtomicInteger cancelCount =
         new java.util.concurrent.atomic.AtomicInteger();
@@ -245,9 +247,20 @@ public final class FakeReviewServer implements AutoCloseable {
         }
         if (path.endsWith("/api/submit")) {
             lastSubmitBody = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            submitCount.incrementAndGet();
-            ex.sendResponseHeaders(202, -1);
-            ex.close();
+            byte[] body = ("{\"event_id\":\"ev" + submitCount.incrementAndGet() + "\"}").getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(202, body.length);
+            try (OutputStream os = ex.getResponseBody()) { os.write(body); }
+            return;
+        }
+        // A message into one conversation, as the /web-diff page and the viewer post the reader's words: it joins
+        // the bulk threads, so the next read of them has it.
+        if (path.contains("/threads/") && !path.contains("/api/") && "POST".equals(ex.getRequestMethod())) {
+            String anchor = java.net.URLDecoder.decode(path.substring(path.indexOf("/threads/") + "/threads/".length()), StandardCharsets.UTF_8);
+            lastThreadPostBody = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            addMessage(anchor, com.google.gson.JsonParser.parseString(lastThreadPostBody).getAsJsonObject());
+            byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(200, body.length);
+            try (OutputStream os = ex.getResponseBody()) { os.write(body); }
             return;
         }
         if (path.endsWith("/api/cancel")) {
@@ -319,6 +332,25 @@ public final class FakeReviewServer implements AutoCloseable {
 
     private static String frame(String name, String data) {
         return "event: " + name + "\ndata: " + data + "\n\n";
+    }
+
+    /** Adds a message to a conversation of {@link #bulkThreadsJson}, as the daemon keeps it, and raises its version. */
+    public synchronized int addMessage(String anchor, com.google.gson.JsonObject message) {
+        var all = com.google.gson.JsonParser.parseString(bulkThreadsJson).getAsJsonObject();
+        var t = all.has(anchor) ? all.getAsJsonObject(anchor) : new com.google.gson.JsonObject();
+        if (!t.has("messages")) t.add("messages", new com.google.gson.JsonArray());
+        com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+        m.addProperty("role", message.has("role") ? message.get("role").getAsString() : "user");
+        m.addProperty("text", message.get("text").getAsString());
+        m.addProperty("ts", 1767000000);
+        t.getAsJsonArray("messages").add(m);
+        if (message.has("anchor_text")) t.addProperty("anchor_text", message.get("anchor_text").getAsString());
+        int version = (t.has("version") ? t.get("version").getAsInt() : 0) + 1;
+        t.addProperty("version", version);
+        t.addProperty("anchor", anchor);
+        all.add(anchor, t);
+        bulkThreadsJson = all.toString();
+        return version;
     }
 
     public void pushSseEvent(String name, String data) {

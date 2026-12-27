@@ -881,7 +881,7 @@ const NICK = { js: "javascript", ts: "typescript", py: "python", yml: "yaml", sh
 
 // The address may name a place, as #Name.java:42, #Name.java:42-50 or #src/Name.java:42.
 function linked() {
-  const [, name, line, last] = decodeURIComponent(location.hash).match(/^#(.+?)(?::(\d+)(?:-(\d+))?)?$/) || [];
+  const [, name, line, last] = decodeURIComponent(location.hash).match(/^#(.+?)(?::(\d+)(?:-(\d+))?)?~?$/) || [];
   const i = name ? files.findIndex((f) => f.path === name || f.path.endsWith("/" + name)) : -1;
   return i < 0 ? null : [i, Number(line) || 1, Number(last) || 0];
 }

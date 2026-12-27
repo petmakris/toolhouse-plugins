@@ -162,6 +162,40 @@ logic, the shared cases decide.
   - APIs that are not plain public platform API: `DiffDrawUtil` (the diff colours; used by IntelliJ's own diff, no
     stable alternative) and `EditorEmbeddedComponentManager` (impl package, for components under a line).
 
+### The viewer (`DiffViewer`, in its editor tab)
+
+- **Tab:** `ViewerFile` (a light virtual file, one per project, held by `ViewerService`), opened by
+  `ViewerEditorProvider` as a `ViewerTab` that holds the `DiffViewer`. Closing the tab disposes everything: editors,
+  inlays, the session client, the source. The harness counts 0 editors left after `vclose`.
+- **Ways in:** the action `com.petros.ireview.viewer.Open` ("Diff Viewer": Find Action, the Git main menu, ⌘I on the Mac
+  keymaps). ⌘I was the closest to free: on the Mac it is bound only to the Database view's Properties action. It is in
+  the owner's shared keymap (`review.diff-viewer`). A session that starts while
+  the viewer is open shows in the source button's list (`Sources`, fed by every discovery poll of
+  `WebDiffSessionClient`); nothing opens by itself.
+- **Keys inside the viewer:** `ViewerActions.InViewer` actions use the keys of the IDE's own actions
+  (`use-shortcut-of` NextDiff, PreviousDiff, EditorIncreaseFontSize, EditorDecreaseFontSize, HideAllWindows) or their own
+  (⌘0 for Files), are off outside the viewer, and `ViewerPromoter` (registered `order="last"`, so it decides) puts them
+  first while `DiffViewer.KEY` is in the data context. The body (`DiffViewer.Body`, a `UiDataProvider`) gives that key
+  and gives the focused side's editor as `FILE_EDITOR` (through `TextEditorProvider`), without which undo and redo find
+  no editor in the viewer.
+- **Conversations:** `Talks` places `Conversation` cards with `DiffPanes.addUnder`; `TalkPlaces` (no IntelliJ import)
+  decides where each stands and whether it is open, as the page's `placeThreads` and `isShut`. A comment is sent as the
+  page sends it (`WebDiffSessionClient.say`: `api/submit`, then the reader's words into `threads/<anchor>`). A card's
+  box takes the focus only once the card is on screen (`Talks.focus` retries), or typing would go into the code.
+- **Kept across restarts:** `ViewerMemory` (no IntelliJ import, JSON) in `ViewerStore` (`ide-review-diff-viewer.xml`):
+  text size, line numbers, and per checkout the last file, the source, closed folders, seen marks per source, drafts,
+  closed conversations. A git file's version hashes its texts and its status *name*: an enum's own hash changes with
+  every run.
+- **Full screen** (`FullScreen`): the viewer's body moves into the IDE frame's `JLayeredPane` at
+  `PALETTE_LAYER + 50`, over the tabs, tool windows, toolbar and status bar and under every popup (completion, go to
+  definition's list); the frame enters the platform's own full screen with `IdeFrameEx.toggleFullScreen(true)` (on a
+  Mac, the native full screen), only when it was not in it already. Nothing of the IDE is hidden or closed, so leaving
+  shows exactly what was open. The bar shows when the mouse reaches the top edge (an `AWTEventListener` while it is on).
+  Choosing another tab or opening a tool window leaves full screen. The macOS part cannot be tried on Linux: the calls
+  are `WindowManager.getFrame`, `JRootPane.getLayeredPane`, `IdeFrameEx.isInFullScreen` and `toggleFullScreen`.
+- **2026.3:** `UIUtil.applyRenderingHints(Graphics)` is gone in build 263; the parts use
+  `GraphicsUtil.setupAntialiasing`. Compile against 263 too with `-PlocalIdePath=<an unpacked IU 2026.3>` before landing.
+
 ### The viewer harness
 
 A second plugin, never shipped, in `src/harness` (its descriptor is `src/harness/resources/viewer-harness.xml`). It runs
@@ -196,5 +230,20 @@ use a throwaway checkout. One command a line, `#` starts a comment:
 | `timing <name> <n>` | The UI-thread time of `n` typed lines |
 | `close`, `leaks` | Disposes the panes, then counts editors left behind |
 | `exit` | Writes `results.json` and closes the IDE |
+
+The viewer's editor tab has its own commands (`ViewerHarness`). Linux has no Mac keymaps, so `bind` gives a keymap of
+the harness's own the keys the owner's keymap has: NextDiff and PreviousDiff on meta alt DOWN and UP, HideAllWindows on shift meta F12, the font keys on meta EQUALS and MINUS, the viewer's Open on meta I and Files on meta 0.
+
+| Command | Does |
+|---|---|
+| `ideframe <w> <h>` | Sizes the IDE window |
+| `bind <action> <stroke>`, `keycheck <stroke>` | Adds a key to the harness keymap; lists the actions on a key |
+| `key <stroke>` | A key with modifiers to the focus owner through the IDE's queue (`meta 0`, `shift meta F12`) |
+| `viewer`, `attach`, `editors`, `vclose` | Opens the tab; takes the tab a key opened; counts editors now; closes the tab |
+| `vsource <key>`, `vfile <path>`, `walk <n>` | Picks a source (`session:<sid>`, `git:fork`, `git:head`, `git:rev:<rev>`); shows a file; next change n times |
+| `vclick left\|right <line>`, `type <text>`, `choose <n>`, `filebutton`, `boxtext <name>` | A line number's click; real keystrokes (`\|` Enter, `^` Shift+Enter, `~` Esc); an answer button; a file button; the focused box's text |
+| `vbar <control>`, `vnumbers on\|off`, `caret <side> <line> <col>`, `action <id>`, `toolwindow <id> show\|hide` | What the bar and the IDE do |
+| `append <path> <text>`, `sh <name> <command>`, `doc <name> <line>` | Another program saves a file; a shell command; the right document's state |
+| `vstate`, `vmeasure`, `sources`, `tooltips`, `memory` | What the viewer shows, its surface, the source list, the bar's tooltips, what is kept |
 
 Jobs that build on the panes add their own commands to `Harness.command`.

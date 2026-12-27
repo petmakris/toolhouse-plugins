@@ -62,6 +62,7 @@ public final class GitDiffSource implements DiffSource {
     private final Map<String, String> lefts = new HashMap<>();
     private volatile String baseSha = "";
     private volatile List<DiffFile> last = List.of();
+    private volatile Map<String, String> versions = Map.of();
     private volatile boolean disposed;
 
     public GitDiffSource(@NotNull Project project, @NotNull Path root, @NotNull Base base) {
@@ -90,6 +91,10 @@ public final class GitDiffSource implements DiffSource {
 
     @Override public CompletableFuture<List<DiffFile>> files() {
         return CompletableFuture.supplyAsync(this::list, exec);
+    }
+
+    @Override public String version(DiffFile file) {
+        return versions.getOrDefault(file.path(), "");
     }
 
     @Override public CompletableFuture<FileSides> load(DiffFile file) {
@@ -137,6 +142,7 @@ public final class GitDiffSource implements DiffSource {
             Map<String, byte[]> shown = git.show(baseSha, olds);
             List<DiffFile> out = new ArrayList<>();
             Map<String, String> nextLefts = new HashMap<>();
+            Map<String, String> nextVersions = new HashMap<>();
             for (String[] r : rows) {
                 DiffFile.Status status = DiffFile.Status.of(r[0]);
                 String left = status == DiffFile.Status.ADDED ? "" : textOrNull(shown.get(r[1]));
@@ -144,6 +150,7 @@ public final class GitDiffSource implements DiffSource {
                 String right = status == DiffFile.Status.DELETED ? "" : vf != null ? ReadAction.compute(() -> textOf(vf)) : diskText(r[2]);
                 boolean binary = left == null || right == null;
                 if (!binary) nextLefts.put(r[1], left);
+                nextVersions.put(r[2], Integer.toHexString(Objects.hash(baseSha, status.name(), left, right)));
                 out.add(describe(r[2], r[1], status, binary ? "" : left, binary ? "" : right, binary));
             }
             synchronized (lefts) {
@@ -151,6 +158,7 @@ public final class GitDiffSource implements DiffSource {
                 lefts.putAll(nextLefts);
             }
             out.sort(Comparator.comparing(DiffFile::path));
+            versions = nextVersions;
             last = out;
             return out;
         } catch (IOException e) {
