@@ -241,12 +241,28 @@ public final class GitDiffSource implements DiffSource {
     // ── following the disk ──────────────────────────────────────────────────
 
     /** Staging in a terminal is seen at once, not when the IDE window next gets the focus. Started by the first listing. */
-    private synchronized void watchIndex() {
-        if (indexWatch != null || disposed) return;
+    private void watchIndex() {
+        synchronized (this) {
+            if (indexWatch != null || disposed) return;
+        }
+        // git runs outside the lock: dispose takes it on the UI thread.
+        IndexWatch w;
         try {
-            indexWatch = new IndexWatch(Path.of(git.text("rev-parse", "--absolute-git-dir")), settle::poke);
-        } catch (IOException e) {
+            w = new IndexWatch(Path.of(git.text("rev-parse", "--absolute-git-dir")), settle::poke);
+        } catch (Exception e) {
             LOG.info("diff viewer: the index is not watched: " + e.getMessage());
+            return;
+        }
+        synchronized (this) {
+            if (indexWatch == null && !disposed) {
+                indexWatch = w;
+                return;
+            }
+        }
+        try {
+            w.close();
+        } catch (IOException e) {
+            // closed already
         }
     }
 

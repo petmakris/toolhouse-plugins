@@ -45,7 +45,9 @@ saved file and writes an edit made on the page (`static/edit.js`) only over the 
 
 **Diff viewer.** The IntelliJ plugin has the same feature as `/web-diff` in an editor tab (`ide-plugin`, package
 `com.petros.ireview.viewer`; its `CLAUDE.md` has the details). It reads a `/web-diff` session's items as the page does, sends
-comments with the page's anchor and event text, and with no session diffs the files on disk with git. The page and the
+comments with the page's anchor and event text, and with no session diffs the files on disk with git. It has the page's
+review features: Hide tests, Hide viewed, All and Unstaged, the settings at the right, and it follows `web_diff.point` and
+answers `web_diff.here`. The page and the
 viewer share their logic through case files: `skills/web_diff/tests/rows_cases.json`, `tree_cases.json`, `prose_cases.json`, `test_paths_cases.json` (which paths are
 test code), and `static/imports.json`. Change one only together with both sides.
 

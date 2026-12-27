@@ -95,13 +95,7 @@ final class SettingsPanel extends JPanel {
         numbers.setSelected(host.numbers());
         size.setText(String.valueOf(host.size()));
         keys.removeAll();
-        for (String[] k : host.keys()) {
-            JLabel what = new JLabel(k[0]);
-            JLabel key = new JLabel(k[1]);
-            what.setForeground(palette.get().ink());
-            key.setForeground(palette.get().dim());
-            keys.add(row(what, key));
-        }
+        for (String[] k : host.keys()) keys.add(row(new JLabel(k[0]), new JLabel(k[1])));
         restyle();
         revalidate();
         repaint();
@@ -115,18 +109,19 @@ final class SettingsPanel extends JPanel {
         for (JLabel l : List.of(testCount, viewedCount)) l.setForeground(p.dim());
         size.setForeground(p.ink());
         for (JBCheckBox b : List.of(tests, viewed, numbers)) b.setForeground(p.ink());
+        // Each key row: what it does, then its key, dimmer.
+        for (Component r : keys.getComponents()) {
+            if (!(r instanceof Container c)) continue;
+            for (Component part : c.getComponents()) {
+                if (part instanceof JLabel l) l.setForeground(((BorderLayout) c.getLayout()).getConstraints(l) == BorderLayout.WEST ? p.ink() : p.dim());
+            }
+        }
     }
 
     /** The first control takes the focus, so Esc reaches the panel. */
     void focusFirst() {
         tests.requestFocusInWindow();
     }
-
-    JBCheckBox testsBox() { return tests; }
-
-    JBCheckBox viewedBox() { return viewed; }
-
-    JButton unmarkButton() { return unmark; }
 
     private JPanel section(JComponent... rows) {
         JPanel s = new JPanel();

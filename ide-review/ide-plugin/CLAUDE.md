@@ -175,13 +175,24 @@ logic, the shared cases decide.
   (`ViewerMemory.Checkout.newest`), else the remembered source, else the newest session, else git against the fork point
   (`Sources.first`). A `/web-diff` run since the viewer was last used is what the reader wants to see.
 - **Surface, measured at 2560×1440 with the tool windows closed** (viewer 2480×1324): gap 0 px, bar 28 px, code 95.7 %
-  of the viewer with numbers on; full screen 97.8 %. Each gutter is only as wide as its numbers (28 px for three digits at
-  13 pt): `ViewerEditor.fitGutter` cuts the gutter's viewport after the numbers, because the New UI keeps a gap and a
-  separator after them that no setting removes (`EditorGutterLayout`); the free-painter areas are off
-  (`EditorGutterFreePainterAreaState.HIDE`). A line is at most 1.5 times the text size high, as the page's rows
-  (`ViewerEditor.fitLines` lowers the scheme's line spacing for the viewer's editors only). Against the page at 12 px in a
-  2560×1440 window, both in full screen: 80 rows each, and 179 columns a side against the page's 175. The right scroll bar
-  stands over the code and takes no width.
+  of the viewer with numbers on; full screen 97.8 %. Each gutter is only as wide as its numbers and 5 px more (30 px for
+  three digits at 13 pt; 2 px glues a number to a line that starts at the first column): `ViewerEditor.fitGutter` cuts the gutter's viewport after the numbers, because
+  the New UI keeps a gap and a separator after them that no setting removes (`EditorGutterLayout`); the free-painter areas
+  are off (`EditorGutterFreePainterAreaState.HIDE`). A line is at most 1.5 times the text size high, as the page's rows
+  (`ViewerEditor.fitLines` lowers the scheme's line spacing for the viewer's editors only). The right scroll bar stands
+  over the code and takes no width.
+- **Against the page** (Chromium, the page's own measure of `#code`; the viewer's from the harness's `vlisted`), rows and
+  columns a side:
+
+  | Text size | Page, full screen | Viewer, full screen | Page, window | Viewer, tab |
+  |---|---|---|---|---|
+  | 12 | 78 × 175 | 80 × 178 | 73 × 175 | 72 × 172 |
+  | 13 | 72 × 162 | 75 × 156 | 67 × 162 | 68 × 151 |
+
+  The window is 2560×1440; the browser's viewport is 2560×1353 and the tab 2480×1324 (the IDE's tool window bars take 80
+  px of width). On Linux the editor rounds a character's advance to whole pixels: 7.2 px becomes 7 at 12 and 7.8 becomes
+  8 at 13, so 13 loses columns. With the registry key `editor.text.fractional.metrics` on, 13 gives 160 columns in full
+  screen. It is a setting of the whole IDE, so the viewer leaves it alone.
 - **Ways in:** the action `com.petros.ireview.viewer.Open` ("Diff Viewer": Find Action, the Git main menu, ⌘I on the Mac
   keymaps). ⌘I was the closest to free: on the Mac it is bound only to the Database view's Properties action. It is in
   the owner's shared keymap (`review.diff-viewer`). A session that starts while
@@ -209,6 +220,8 @@ logic, the shared cases decide.
     against the base and against the index. The left side of Unstaged is what is staged, and its conversations have the
     page's `staged` anchors. `IndexWatch` (Java's `WatchService` on the git folder) relists when git writes the index or
     HEAD, so staging in a terminal moves a file out of Unstaged at once; the IDE's own watcher waits for the window's focus.
+    On a Mac the IDE runs on the JetBrains Runtime, whose `WatchService` uses FSEvents; the JDK's own polls. Tried on
+    Linux only.
   - **Settings** (`SettingsPanel`): at the right over the code, beside the tree, opened by the bar's gear, closed by Esc
     or a click outside. It lists the keys as the keymap has them now.
   - **Claude points at code:** the viewer follows the shown session's `__point__` (`DiffViewer.point`): the file opens,
@@ -277,16 +290,17 @@ the harness's own the keys the owner's keymap has: NextDiff and PreviousDiff on 
 | `vbar <control>`, `vnumbers on\|off`, `caret <side> <line> <col>`, `action <id>`, `toolwindow <id> show\|hide` | What the bar and the IDE do |
 | `append <path> <text>`, `sh <name> <command>`, `doc <name> <line>` | Another program saves a file; a shell command; the right document's state |
 | `vstate`, `vmeasure`, `sources`, `tooltips`, `memory` | What the viewer shows, its surface, the source list, the bar's tooltips, what is kept |
-
 | `dump <name>` | The viewer's components with bounds, visibility and label text |
 | `vview all\|unstaged`, `vhide tests\|viewed`, `vtick <path>`, `vunmark <name>`, `vfont <n>` | The bar's view, a chip of the open tree, a tick in the tree, the settings' Unmark all viewed or Undo, the code's size |
 | `vlisted <name>`, `vclickcode left\|right` | What the tree lists, the views, the frame, rows and columns visible; a press in the code |
 | `doctiming <path> <n>` | `n` typed lines into a project file's document, with no viewer: the IDE's own cost |
+| `registry <key> <value>` | Sets a registry value (an option's name for a multi-value key) and lays the editors out again |
 
 `timing` also samples the UI thread and every thread in a read action while it types, into `profile <name>`.
 `-Pireview.harness.internal=true` runs the IDE in internal mode with `idea.disposer.debug`, so slow operations on the UI
 thread and disposables left behind are reported in `idea.log` (`.intellijPlatform/sandbox/*/log_runViewerHarness/`).
-`vfile ms` and `vnext ms` are lists of every timing; they include the harness's own polling and queue hops, 50 to 70 ms more than the viewer's own time.
+`vlisted` counts columns by a character's advance as the editor lays out the file's longest line, so fractional
+advances count as they are drawn. `vfile ms` and `vnext ms` are lists of every timing; they include the harness's own polling and queue hops, 50 to 70 ms more than the viewer's own time.
 
 Jobs that build on the panes add their own commands to `Harness.command`.
 

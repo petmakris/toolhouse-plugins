@@ -27,8 +27,23 @@ right of the bar switches between them.
 | ⌘0 | The file tree over the code; typing filters it |
 | ⇧⌘F12 | Full screen; the bar shows when the mouse reaches the top edge |
 | ⌘+ / ⌘− | Text size of the viewer only |
-| ✓ on the bar | Seen, and the next unseen file |
+| ✓ on the bar | Viewed, and the next file to read |
 | A click on a line number | A comment under that line; Enter sends it, Shift+Enter is a new line, Esc closes it |
+
+The viewer has the review features of the `/web-diff` page:
+
+- **Hide tests** and **Hide viewed**, at the top of the file tree and in the settings. A hidden file leaves the tree, the
+  counts and next and previous. A file with unsaved text stays. Hide viewed is on from the start, Hide tests off; both are
+  kept per checkout.
+- **Viewed.** The tick before a file in the tree marks it as viewed or takes the mark off. A viewed file whose content
+  changes comes back by itself. Unmark all viewed, in the settings, takes every mark off and is Undo until the settings close.
+- **All** and **Unstaged** on the bar, each with its number of files: everything since the base, or only what is not
+  staged, against what is staged. Staging a file, also in a terminal, takes it out of Unstaged at once.
+- **Settings**, the gear on the bar: the two switches with their counts, Unmark all viewed, line numbers, text size and
+  the keys as the keymap has them. Esc or a click outside closes them.
+- **Claude points at code.** `web_diff.point` opens the file in the viewer while it shows that session, frames the lines
+  until a click in the code and brings the viewer's tab to the front. `web_diff.here` reads where the reader is in the
+  viewer, as on the page.
 
 ### Adopt mode in IntelliJ
 

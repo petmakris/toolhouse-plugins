@@ -28,7 +28,6 @@ import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener;
 import com.intellij.ui.components.JBLabel;
@@ -95,6 +94,8 @@ public final class DiffViewer extends JPanel implements Disposable {
     private List<Listed> unstagedFiles;
     private int at = -1;
     private int loading;
+    /** The newest listing asked for: an older one that arrives after it is dropped. */
+    private int listings;
     private boolean treeOpen;
     private boolean settingsOpen;
     private AWTEventListener outside;
@@ -231,8 +232,9 @@ public final class DiffViewer extends JPanel implements Disposable {
         lit = null;
         unmarked = null;
         say("");
+        int asked = ++listings;
         s.listing().whenComplete((listing, err) -> ui(() -> {
-            if (s != source) return;
+            if (s != source || asked != listings) return;
             if (err != null) {
                 say("The diff did not load: " + root(err).getMessage());
                 return;
@@ -320,6 +322,13 @@ public final class DiffViewer extends JPanel implements Disposable {
         bar.setSeen(seen(on));
     }
 
+    /** The view has no file: a file still loading is not shown any more. */
+    private void nothing() {
+        at = -1;
+        loading++;
+        say("No changes");
+    }
+
     private boolean inRange(int i) {
         return i >= 0 && i < order.size();
     }
@@ -327,15 +336,15 @@ public final class DiffViewer extends JPanel implements Disposable {
     /** The source says some files changed: the lists again, and the file on screen when it is one of them. */
     private void relist(List<String> paths) {
         DiffSource s = source;
+        int asked = ++listings;
         s.listing().whenComplete((listing, err) -> ui(() -> {
-            if (s != source || err != null) return;
+            if (s != source || asked != listings || err != null) return;
             String path = at >= 0 && at < order.size() ? order.get(at).path() : null;
             int was = at;
             setFiles(listing);
             int same = indexOf(order, path);
             if (order.isEmpty()) {
-                at = -1;
-                say("No changes");
+                nothing();
                 return;
             }
             if (same < 0) {
@@ -474,8 +483,14 @@ public final class DiffViewer extends JPanel implements Disposable {
     private boolean unsaved(Listed f) {
         if (source == null || source.kind() != DiffSource.Kind.LIVE) return false;
         String root = source.checkout().isEmpty() ? checkout : source.checkout();
-        VirtualFile vf = LocalFileSystem.getInstance().findFileByNioFile(Path.of(root).resolve(f.path()));
-        return vf != null && FileDocumentManager.getInstance().isFileModified(vf);
+        Path want = Path.of(root).resolve(f.path()).normalize();
+        // The few unsaved documents, not a look-up of every file: that reads the IDE's file records on the UI thread.
+        FileDocumentManager fdm = FileDocumentManager.getInstance();
+        for (var d : fdm.getUnsavedDocuments()) {
+            VirtualFile vf = fdm.getFile(d);
+            if (vf != null && vf.isInLocalFileSystem() && vf.toNioPath().equals(want)) return true;
+        }
+        return false;
     }
 
     /** ✓: marks the file viewed and opens the next one to read; on a viewed file it takes the mark away. */
@@ -561,8 +576,7 @@ public final class DiffViewer extends JPanel implements Disposable {
         arrange();
         int same = indexOf(order, path);
         if (order.isEmpty()) {
-            at = -1;
-            say("No changes");
+            nothing();
             return;
         }
         if (same < 0) {
@@ -599,7 +613,7 @@ public final class DiffViewer extends JPanel implements Disposable {
      * all changes. A hidden file opens too.
      */
     public void point(String path, Side side, int line, int last) {
-        if (source == null || line < 1) return;
+        if (source == null || line < 1 || indexOf(allFiles, path) < 0) return;
         if (unstaged() && (side == Side.LEFT || indexOf(unstagedFiles, path) < 0)) {
             mine().view = "all";
             talks.dropAsking();
@@ -640,7 +654,7 @@ public final class DiffViewer extends JPanel implements Disposable {
         JsonObject here = new JsonObject();
         here.addProperty("view", unstaged() ? "unstaged" : "all");
         here.addProperty("path", path);
-        EditorEx ed = caretEditor();
+        EditorEx ed = focusedEditor();
         Side side = ed == null ? null : ed == panes.editor(Side.LEFT) ? Side.LEFT : Side.RIGHT;
         SelectionModel sel = ed == null ? null : ed.getSelectionModel();
         boolean picked = sel != null && sel.hasSelection();
@@ -681,15 +695,6 @@ public final class DiffViewer extends JPanel implements Disposable {
                 LOG.info("diff viewer: the session does not know the place: " + e.getMessage());
             }
         }, AppExecutorUtil.getAppExecutorService());
-    }
-
-    /** The side the reader is on: the one with the focus, else the one whose caret moved last, else the right. */
-    private EditorEx caretEditor() {
-        for (Side side : Side.values()) {
-            EditorEx ed = panes.editor(side);
-            if (ed != null && ed.getContentComponent().isFocusOwner()) return ed;
-        }
-        return panes.editor(Side.RIGHT) != null ? panes.editor(Side.RIGHT) : panes.editor(Side.LEFT);
     }
 
     // ── the tree, the settings, full screen, size ───────────────────────────
@@ -798,7 +803,8 @@ public final class DiffViewer extends JPanel implements Disposable {
         if (s == null) return;
         ViewerBar.Source b = switch (s.kind()) {
             case LIVE -> ViewerBar.Source.live(true);
-            case PULL_REQUEST -> ViewerBar.Source.pullRequest(Integer.parseInt(s.label().substring(1)), s.link());
+            // The label is "#123", or "Pull request" when the session gave no number.
+            case PULL_REQUEST -> new ViewerBar.Source(s.label(), s.link(), false, true);
             case REVISIONS -> new ViewerBar.Source(s.label(), null, false, true);
         };
         shownSource = b;
@@ -1192,11 +1198,9 @@ public final class DiffViewer extends JPanel implements Disposable {
 
         @Override public void modelChanged(DiffModel model) {
             if (at < 0 || at >= order.size()) return;
-            DiffFile f = order.get(at).file();
-            List<Listed> listed = tree.order();
-            bar.setFile(f.name(), f.folder(), listed.indexOf(order.get(at)), listed.size(), model.counts.added(), model.counts.removed());
+            heads();
             // Typed text that is not saved keeps a hidden file in the tree.
-            if (out(order.get(at)) != !listed.contains(order.get(at))) arrange();
+            if (out(order.get(at)) != !tree.order().contains(order.get(at))) arrange();
         }
 
         @Override public void codeClicked(Side side) {

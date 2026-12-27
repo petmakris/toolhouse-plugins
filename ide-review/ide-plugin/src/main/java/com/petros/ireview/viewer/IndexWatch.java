@@ -20,7 +20,12 @@ final class IndexWatch implements AutoCloseable {
     /** {@code gitDir} is the checkout's own git folder ({@code git rev-parse --absolute-git-dir}). */
     IndexWatch(Path gitDir, Runnable onChange) throws IOException {
         service = FileSystems.getDefault().newWatchService();
-        gitDir.register(service, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY);
+        try {
+            gitDir.register(service, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY);
+        } catch (IOException | RuntimeException e) {
+            service.close();
+            throw e;
+        }
         Thread t = new Thread(() -> run(onChange), "ide-review diff viewer index watch");
         t.setDaemon(true);
         t.start();
@@ -33,8 +38,9 @@ final class IndexWatch implements AutoCloseable {
                 boolean ours = false;
                 for (WatchEvent<?> e : key.pollEvents()) {
                     // git writes index.lock and renames it to index: the rename is the event that counts.
+                    // Events lost to an overflow may have held one.
                     String name = String.valueOf(e.context());
-                    if (name.equals("index") || name.equals("HEAD")) ours = true;
+                    if (e.kind() == StandardWatchEventKinds.OVERFLOW || name.equals("index") || name.equals("HEAD")) ours = true;
                 }
                 key.reset();
                 if (ours) onChange.run();

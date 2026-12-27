@@ -54,7 +54,6 @@ public final class ViewerBar extends JPanel {
     /** Where the right side comes from: a live checkout, a pull request (with its address) or a revision. */
     public record Source(String label, String url, boolean live, boolean alive) {
         public static Source live(boolean alive) { return new Source("Live", null, true, alive); }
-        public static Source pullRequest(int number, String url) { return new Source("#" + number, url, false, true); }
     }
 
     /** What the bar asks of the viewer. */
@@ -414,22 +413,24 @@ public final class ViewerBar extends JPanel {
 
         @Override public Dimension preferredLayoutSize(Container parent) {
             int w = 0;
-            for (Component c : parent.getComponents()) w += c.getPreferredSize().width;
+            for (Component c : parent.getComponents()) if (c.isVisible()) w += c.getPreferredSize().width;
             return new Dimension(w, JBUI.scale(HEIGHT));
         }
 
         @Override public Dimension minimumLayoutSize(Container parent) {
             int w = 0;
-            for (Component c : parent.getComponents()) if (c != name) w += c.getPreferredSize().width;
+            for (Component c : parent.getComponents()) if (c != name && c.isVisible()) w += c.getPreferredSize().width;
             return new Dimension(w, JBUI.scale(HEIGHT));
         }
 
         @Override public void layoutContainer(Container parent) {
             int h = parent.getHeight(), fixed = 0;
-            for (Component c : parent.getComponents()) if (c != name) fixed += c.getPreferredSize().width;
+            // A hidden part, such as the views of a source that has one, takes no room.
+            for (Component c : parent.getComponents()) if (c != name && c.isVisible()) fixed += c.getPreferredSize().width;
             int nameWidth = Math.max(0, Math.min(name.getPreferredSize().width, parent.getWidth() - fixed));
             int x = 0;
             for (Component c : left) {
+                if (!c.isVisible()) continue;
                 int w = c == name ? nameWidth : c.getPreferredSize().width;
                 c.setBounds(x, 0, w, h);
                 x += w;
@@ -437,6 +438,7 @@ public final class ViewerBar extends JPanel {
             int r = parent.getWidth();
             for (int i = right.size() - 1; i >= 0; i--) {
                 Component c = right.get(i);
+                if (!c.isVisible()) continue;
                 int w = c.getPreferredSize().width;
                 r -= w;
                 c.setBounds(r, 0, w, h);

@@ -90,6 +90,7 @@ ide-review-run web_diff.here --sid <sid>
 ```
 
 It prints the file, the lines they selected or have framed, else the line of their cursor, and how long ago they moved there.
+It reads the place in the page or in the IntelliJ Diff Viewer, whichever the reader moved in last.
 
 ## Answer a comment
 

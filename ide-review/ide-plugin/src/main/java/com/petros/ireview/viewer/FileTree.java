@@ -169,7 +169,20 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
         nodes = FileGroups.tree(files, Item::path, root);
         order = FileGroups.inOrder(nodes);
         if (current != null && !order.contains(current)) current = order.stream().filter(f -> f.path().equals(current.path())).findFirst().orElse(null);
+        // The selected row stays selected, or the row that now stands in its place: a switch or a tick never loses it.
+        int was = list.getSelectedIndex();
+        Row<T> at = was >= 0 && was < model.size() ? model.get(was) : null;
         rebuild();
+        if (at == null) return;
+        int i = -1;
+        for (int k = 0; k < model.size() && i < 0; k++) {
+            Row<T> r = model.get(k);
+            if (at.dir() != null ? r.dir() != null && r.dir().key().equals(at.dir().key())
+                : r.leaf() != null && r.leaf().file().path().equals(at.leaf().file().path())) i = k;
+        }
+        if (i < 0) i = indexOfFile(current);
+        if (i < 0) i = Math.min(was, model.size() - 1);
+        if (i >= 0) list.setSelectedIndex(i);
     }
 
     /** What stands above the tree, such as the switches that hide files. */
@@ -227,7 +240,12 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
 
     /** Seen marks, conversations or the file on screen changed: draw again. */
     public void refresh(T file) {
+        // The selection that stood on the file on screen moves with it to the next one.
+        int sel = list.getSelectedIndex();
+        boolean follows = sel < 0 || sel >= model.size() || (model.get(sel).leaf() != null && model.get(sel).leaf().file() == current);
         current = file;
+        int i = indexOfFile(file);
+        if (follows && i >= 0 && i != sel) list.setSelectedIndex(i);
         list.repaint();
     }
 

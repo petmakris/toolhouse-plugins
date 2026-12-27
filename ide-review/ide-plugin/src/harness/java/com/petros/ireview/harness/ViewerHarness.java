@@ -287,9 +287,17 @@ final class ViewerHarness {
                 EditorEx any = viewer.panes().editor(Side.RIGHT) != null ? viewer.panes().editor(Side.RIGHT) : viewer.panes().editor(Side.LEFT);
                 if (any != null) {
                     var vp = any.getScrollPane().getViewport();
-                    int cw = any.getComponent().getFontMetrics(any.getColorsScheme().getFont(com.intellij.openapi.editor.colors.EditorFontType.PLAIN)).charWidth('m');
+                    // The advance of a character as the editor lays it out: the longest line's width over its length, so
+                    // fractional glyph advances count as they are drawn.
+                    var d = any.getDocument();
+                    int longest = 0;
+                    for (int ln = 1; ln < d.getLineCount(); ln++) if (d.getLineEndOffset(ln) - d.getLineStartOffset(ln) > d.getLineEndOffset(longest) - d.getLineStartOffset(longest)) longest = ln;
+                    int s0 = d.getLineStartOffset(longest), s1 = d.getLineEndOffset(longest);
+                    double cw = s1 > s0 ? (any.offsetToXY(s1).x - any.offsetToXY(s0).x) / (double) (s1 - s0) : 8;
+                    m.put("char px", Math.round(cw * 100) / 100.0);
+                    m.put("line px", any.getLineHeight());
                     m.put("rows visible", vp.getHeight() / any.getLineHeight());
-                    m.put("columns visible per side", vp.getWidth() / cw);
+                    m.put("columns visible per side", (int) (vp.getWidth() / cw));
                     m.put("gutter px", any.getScrollPane().getRowHeader() == null ? 0 : any.getScrollPane().getRowHeader().getWidth());
                 }
                 m.put("change", viewer.panes().change() + 1 + "/" + (viewer.panes().model() == null ? 0 : viewer.panes().model().changes.size()));
@@ -303,6 +311,14 @@ final class ViewerHarness {
                 JComponent c = ed.getContentComponent();
                 c.dispatchEvent(new java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, 200, ed.getScrollingModel().getVisibleArea().y + 40, 1, false, java.awt.event.MouseEvent.BUTTON1));
                 c.dispatchEvent(new java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, 200, ed.getScrollingModel().getVisibleArea().y + 40, 1, false, java.awt.event.MouseEvent.BUTTON1));
+            });
+            case "registry" -> h.onEdt(() -> {
+                // A registry value, such as editor.text.fractional.metrics; the editors are laid out again.
+                var v = com.intellij.openapi.util.registry.Registry.get(a[1]);
+                if (v.isMultiValue()) v.setSelectedOption(a[2]);
+                else v.setValue(a[2]);
+                com.intellij.openapi.editor.ex.util.EditorUtil.reinitSettings();
+                h.say("registry " + a[1] + " = " + v.asString());
             });
             case "memory" -> h.onEdt(() -> h.results().put("memory " + a[1], ViewerStore.get().memory().json()));
             default -> {

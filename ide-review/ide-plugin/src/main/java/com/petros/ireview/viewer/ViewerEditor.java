@@ -85,6 +85,8 @@ final class ViewerEditor {
         JViewport header = editor.getScrollPane().getRowHeader();
         if (header == null) return;
         var gutter = editor.getGutterComponentEx();
+        // 5 px from the code: closer, a number touches a line that starts at the first column ("1package"), for less
+        // than one more column.
         int want = gutter.getLineNumberAreaOffset() + gutter.getLineNumberAreaWidth() + JBUI.scale(5);
         int width = Math.min(want, gutter.getPreferredSize().width);
         java.awt.Dimension now = header.isPreferredSizeSet() ? header.getPreferredSize() : null;
