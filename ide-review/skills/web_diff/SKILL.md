@@ -36,10 +36,10 @@ comments do not wake this session. Do not summarise the diff.
 
 A page of the files on disk is live: `live.py` runs beside it and brings a saved file to the page about a second later,
 whoever saved it. Do nothing after an edit. The page keeps its line, its cursor and its comments; a file whose content
-changed is no longer marked as seen. The dot beside "Live" is hollow when the follower died (a restart of the computer) or
+changed is no longer marked as viewed, so it is back in the tree. The dot beside "Live" is hollow when the follower died (a restart of the computer) or
 stopped after a week with no change: run the same command with `--sid <sid>`, which starts it again.
 
-The page is read-only and shows the disk. With the switch "Editing" in its look panel (the half-filled circle) the user can also
+The page is read-only and shows the disk. With the switch "Editing" in its settings (⌘,) the user can also
 edit the right side of a live page. So read a file again before changing it, and never write back an
 older copy. The left side, a pull request, a deleted file and a file with CRLF line ends or no UTF-8 are read-only.
 
@@ -61,11 +61,9 @@ The page opens the file and frames those lines until the user clicks in the code
 the old side. The command prints the lines it framed: check that they are the ones meant. Show one place at a time, say in
 one or two sentences what it does, and go to the next when the user says so. 
 Every place in code that a reply names is a link to the page's public address, never a bare line number:
-`[ProposalGoal 69-75](https://<host>/s/<sid>/#ProposalGoal.java:69-75)`. Claude Code opens only web links: it drops a click on
-any other scheme, so never write a `webdiff://` link in a reply. A click opens a browser tab that takes over from the one
-showing this diff. On a Mac with the link app (`links/install.sh` beside this file makes it) and an `open` command that turns
-such an address into `webdiff://<sid>/ProposalGoal.java:69-75`, a click moves the open page and touches no window; when no page
-is in sight the app opens it in the browser.
+`[ProposalGoal 69-75](https://<host>/s/<sid>/#ProposalGoal.java:69-75)`. Claude Code opens only web links: it drops a
+click on any other scheme. A click opens a browser tab; with the Chrome extension of webcompanion (its `chrome` folder) the
+tab that already shows this diff moves to the place in its stead.
 
 **Walking someone through a change** is a numbered list in the order the code runs, grouped under a few short headings.
 Every step is one short sentence, and that sentence is the link; the address itself is never written out, because a list
@@ -113,18 +111,21 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 
 | Control | Does |
 |---|---|
-| File name, or ⌘0 | The files over the code, as a tree of modules and folders; a click on a folder closes it. Next file goes down the tree |
-| ⇧⌘← ⇧⌘→ | Previous, next file; a file marked as seen is passed over, also by the keys for changes |
-| ⌘← ⌘→ | Previous, next change; past the last one, the next file |
-| A click in the code, or ↑ ↓ | A cursor: arrows, ⌥ by word, Home and End (fn← fn→) to the ends of the line, ⌘↑ ⌘↓ to the ends of the file, ⇧ selects, ⌘A the whole side, ⌘C copies (the line when nothing is selected). Any arrow brings it, and the arrows alone never change the file or the change; Esc removes it |
+| File name, or ⌘0 | The files over the code, as a tree of modules and folders; a click on a folder closes it. Next file goes down the tree. On top, Hide tests and Hide viewed; the tick before a name marks that one file as viewed or takes the mark off |
+| Sliders icon, or ⌘, | The settings, over the right side, beside the file tree when both are open: every switch with its key, the text size, the themes, the other keys. Esc closes it |
+| Hide tests, ⇧⌘U | Test code leaves the tree, the counts and the keys: source sets such as `src/test`, and the usual names of other languages. A link still opens it |
+| Hide viewed, ⇧⌘E | On from the start: a viewed file leaves the tree. Off shows them all with their tick. Unmark all viewed takes every mark off, and Undo puts them back until the settings close |
+| ⇧⌘, ⇧⌘. | Previous, next file; a hidden or viewed file is passed over, also by the keys for changes |
+| ⌘[ ⌘] | Previous, next change; past the last one, the next file |
+| A click in the code, or ↑ ↓ | A cursor: arrows, ⌥ by word, ⌘← ⌘→ (or fn← fn→) to the ends of the line, ⌘↑ ⌘↓ to the ends of the file, ⇧ selects, ⌘A the whole side, ⌘C copies (the line when nothing is selected). Any arrow brings it, and the arrows alone never change the file or the change; Esc removes it |
 | Line number | Comment on that line; Enter sends. The number again, ✕ or Esc closes the box: an unsent text is kept, a sent comment stays behind its highlighted number |
-| Half-filled circle | Eight themes (Black unless another is picked), each shown on real code, the text size, and a switch for the line numbers; kept for every diff. Without numbers a narrow strip stays beside each line, to comment on it |
+| Themes, line numbers | Eight themes (Black unless another is picked), each shown on real code; kept for every diff. Without line numbers a narrow strip stays beside each line, to comment on it |
 | ⌘+ ⌘− | Bigger, smaller code; the bar and the panels keep their size |
 | Live, or the pull request's number | What the right side is; the green dot says that saved files arrive by themselves |
-| All, Unstaged | Every change, or only what is not staged, each with its number of files; the lines in view stay. Seen marks are kept for each |
+| All, Unstaged | Every change, or only what is not staged, each with its number of files; without the hidden ones; the lines in view stay. Viewed marks are kept for each |
 | Typing, on the right side of a live page | Edits the file: undo ⌘Z ⇧⌘Z, comment ⌘/, delete line ⌘⌫, Tab and ⇧Tab, cut and paste. ⌘S or Save writes it to the disk, unstaged; until then it is kept in the browser and marked ● |
 | Keep mine, Take disk | Shown when the same lines changed on the disk meanwhile: the disk's version is on the left, the typed one on the right. Changes to other lines are joined without asking |
-| ✓ | Marks the file as seen and opens the next unseen one. A seen file opens from the file tree only |
+| ✓ | Marks the file as viewed and opens the next one to read |
 | ⇧⌘L | Shows or hides the line numbers |
 | ⌘W | Chrome closes the tab and no page can take the key, so Chrome asks first; Esc stays |
 | F, or the corner icon | Full screen; the bar comes back at the top edge |

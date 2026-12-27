@@ -146,6 +146,15 @@ def test_files_are_a_tree_of_modules_and_folders_in_the_order_it_shows():
     assert len(got) == len(cases) >= 8
 
 
+def test_test_code_is_told_from_production_code():
+    tests = ["shop/src/test/java/com/acme/ATest.java", "src/integrationTest/java/A.java", "src/testFixtures/java/A.java", "src/test/resources/a.json",
+             "ui/src/cart.test.ts", "ui/src/__tests__/cart.ts", "tests/test_cart.py", "lib/test_cart.py", "cart_test.go", "e2e/cart.ts"]
+    code = ["shop/src/main/java/com/acme/A.java", "src/main/java/com/acme/test/Probe.java", "src/latest/java/A.java", "ui/src/contest.ts",
+            "docs/testing.md", "src/main/resources/test/a.json", "ui/src/attest/key.ts"]
+    got = node("import { isTest } from %s; process.stdout.write(JSON.stringify(%s.map(isTest)));" % (json.dumps((HERE / "static/tree.js").as_uri()), json.dumps(tests + code)))
+    assert got == [True] * len(tests) + [False] * len(code)
+
+
 def test_an_answer_names_files_of_the_diff_and_marks_diff_fences_as_the_cases_say():
     # The IntelliJ viewer's MessageParts runs the same cases (MessagePartsTest).
     cases = json.loads((HERE / "tests/prose_cases.json").read_text())
@@ -446,14 +455,3 @@ def test_the_place_of_the_reader_is_printed_with_its_lines(monkeypatch):
     assert here.here("s").endswith("2  two\nselected: wo")
     store["__here__"] = at | {"line": 0, "last": 0, "side": "", "text": ""}
     assert here.here("s").endswith("no line chosen")
-
-
-def test_a_link_names_a_page_and_a_place_and_nothing_else():
-    from skills.web_diff.links import go
-    sid = "261226-115042-a6384068fd3a2dd1"
-    assert go.parse("webdiff://%s/Shop.java:4-6" % sid) == (sid, "Shop.java", 4, 6)
-    assert go.parse("webdiff://%s/src/Shop.java:4" % sid) == (sid, "src/Shop.java", 4, 4)
-    for wrong in ("webdiff://x/Shop.java:4", "webdiff://%s/a?b:4" % sid, "webdiff://%s/" % sid, "https://%s/Shop.java:4" % sid, "webdiff://%s/%%27;ls:4" % sid):
-        assert go.parse(wrong) is None
-    assert go.page({"allowed_hosts": ["pages.home.example", "pages.home"]}, "s", "A.java", 1, 2) == "https://pages.home.example/s/s/#A.java:1-2"
-    assert go.page({"port": 81}, "s", "A.java", 1, 1) == "http://127.0.0.1:81/s/s/#A.java:1-1"

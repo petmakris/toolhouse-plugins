@@ -1,6 +1,6 @@
 // The page of one diff: one file at a time, both sides edge to edge, nothing between them.
 import { align, changes, foldImports, isChange, follows, moved, pieces, splitLines, wordDiff } from "./rows.js";
-import { inOrder, tree } from "./tree.js";
+import { inOrder, isTest, tree } from "./tree.js";
 import { THEMES, readable } from "./themes.js";
 import { move, copied, ends } from "./caret.js";
 import { prose } from "./prose.js";
@@ -31,7 +31,7 @@ const ICON = {
   files: "M2 4h12M2 8h12M2 12h12", left: "M10 3L5 8l5 5", right: "M6 3l5 5-5 5", up: "M8 13V3M4 7l4-4 4 4", down: "M8 3v10M4 9l4 4 4-4",
   open: "M3 6l5 5 5-5", dir: "M2 4.5V12.5h12V5.5H8L6.5 3.5H2z", module: "M2 4.5V12.5h12V5.5H8L6.5 3.5H2zM9 9h3v3H9z",
   seen: "M3 8.5l3.5 3.5L13 4.5", copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3",
-  drop: "M4 4l8 8M12 4l-8 8", look: "M8 2a6 6 0 1 0 0 12zM8 2a6 6 0 0 1 0 12",
+  drop: "M4 4l8 8M12 4l-8 8", look: "M2 5h6M11 5h3M2 11h3M8 11h6M9.5 3.5v3M6.5 9.5v3",
   full: "M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4",
 };
 const button = (name, title, run) => {
@@ -45,6 +45,7 @@ const KEY = "web-diff:" + api.BASE;
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {} };
 saved.seen ||= {};
+saved.hide = { tests: false, seen: true, ...saved.hide };  // what the tree and the keys leave out
 saved.closed ||= {};  // folders closed in the tree
 saved.shut ||= {};  // anchor: how many messages the conversation had when it was closed
 // The look belongs to the reader, so it holds for every diff.
@@ -80,16 +81,18 @@ const views = el("span", { id: "views", hidden: true }, ...[["all", "All", "All 
   b.dataset.view = view;
   return b;
 }));
-const seen = button("seen", "Seen, next file", markSeen);
+const seen = button("seen", "Viewed, next file", markSeen);
 const full = button("full", "Full screen (F)", toggleFull);
 const bar = el("header", { id: "bar" },
-  button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (⇧⌘←)", () => go(beyond(-1))), place,
-  button("right", "Next file (⇧⌘→)", () => go(beyond(1))), name, size, el("span", { className: "gap" }), views, source,
-  button("up", "Previous change (⌘←)", () => step(-1)), spot, button("down", "Next change (⌘→)", () => step(1)),
-  button("look", "Theme and size", () => toggleLook()), seen, full);
+  button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (⇧⌘,)", () => go(beyond(-1))), place,
+  button("right", "Next file (⇧⌘.)", () => go(beyond(1))), name, size, el("span", { className: "gap" }), views, source,
+  button("up", "Previous change (⌘[)", () => step(-1)), spot, button("down", "Next change (⌘])", () => step(1)),
+  button("look", "Settings (⌘,)", () => toggleLook()), seen, full);
 
-const seenKey = (f) => (unstaged() ? "unstaged:" : "") + f.path;
-const isSeen = (f) => saved.seen[seenKey(f)] !== undefined && saved.seen[seenKey(f)] === versions[f.id];
+const seenKey = (f, part = unstaged()) => (part ? "unstaged:" : "") + f.path;
+const isSeen = (f, part) => saved.seen[seenKey(f, part)] !== undefined && saved.seen[seenKey(f, part)] === versions[f.id];
+// Out of the tree, its counts and the keys; a link still opens it. A file with unsaved text is never out of sight.
+const isOut = (f, part) => !isDirty(f.path) && ((saved.hide.tests && isTest(f.path)) || (saved.hide.seen && isSeen(f, part)));
 const anchorOf = (side, line) => `${files[at].path}:${side === "r" ? "new" : unstaged() ? "staged" : "old"}:${line}`;
 const parse = (anchor) => { const m = /^(.*):(old|staged|new):(\d+)$/.exec(anchor); return m && { path: m[1], name: m[2], side: m[2] === "new" ? "r" : "l", line: +m[3] }; };
 
@@ -249,7 +252,8 @@ function heads() {
   keepButton.className = u && u.failed ? "failed" : "";
   takeButton.hidden = !(dirty && u.conflict);
   name.replaceChildren(el("b", { textContent: f.path.slice(cut) }), el("span", { textContent: f.path.slice(0, Math.max(0, cut - 1)) }));
-  place.textContent = `${at + 1}/${files.length}`;
+  const listed = inOrder(nodes), nth = listed.indexOf(f);
+  place.textContent = `${nth < 0 ? "–" : nth + 1}/${listed.length}`;
   size.replaceChildren(el("span", { className: "plus", textContent: "+" + f.add }), " ", el("span", { className: "minus", textContent: "−" + f.gone }));
   spot.textContent = `${change + 1}/${doc.changes.length}`;
   seen.setAttribute("aria-pressed", isSeen(f));
@@ -709,11 +713,17 @@ function takeDisk() {
 
 // ── moving ──────────────────────────────────────────────────────────────
 // Past the last change of a file comes the first of the next one, so one key reads the whole branch.
-// The next file with something to read: one marked as seen, or whose imports alone changed, is passed over.
+// The next file with something to read: one that is hidden or viewed, or whose imports alone changed, is passed over.
 function beyond(by) {
   let i = at + by;
-  while (files[i] && (files[i].quiet || isSeen(files[i]))) i += by;
+  while (files[i] && !toRead(files[i])) i += by;
   return i;
+}
+const toRead = (f) => !f.quiet && !isSeen(f) && !isOut(f);
+// The first file to read from this place on, else from the top, else the place itself.
+function nearest(i) {
+  const next = files.findIndex((f, k) => k >= i && toRead(f)), first = files.findIndex(toRead);
+  return next >= 0 ? next : first >= 0 ? first : i;
 }
 function step(by) {
   if (!doc || (by > 0 && readOn())) return;
@@ -746,11 +756,37 @@ function readOn() {
 function markSeen() {
   if (!doc) return;
   const f = files[at];
-  if (isSeen(f)) { delete saved.seen[seenKey(f)]; save(); return heads(); }
-  saved.seen[seenKey(f)] = versions[f.id];
+  const was = isSeen(f), next = nearest(at + 1);
+  setSeen(f, !was);
+  if (!was && files[next] && files[next] !== f) go(next);
+}
+function setSeen(f, on) {
+  if (on) saved.seen[seenKey(f)] = versions[f.id]; else delete saved.seen[seenKey(f)];
+  arrange();
+}
+// The marks taken off all at once, until the settings close: one click puts them back.
+let unmarked = null;
+function unmarkAll() {
+  [saved.seen, unmarked] = unmarked ? [{ ...unmarked, ...saved.seen }, null] : [{}, saved.seen];
+  arrange();
+}
+function hide(change) {
+  Object.assign(saved.hide, change);
+  arrange();
+  if (files[at] && isOut(files[at])) { const next = nearest(at); if (next !== at && files[next]) go(next); }
+}
+// The tree, its counts and the switches, after a mark or a switch changed.
+function arrange() {
   save();
-  const next = files.findIndex((x, i) => i > at && !isSeen(x) && !x.quiet);
-  if (next > 0) go(next); else heads();
+  nodes = tree(files.filter((f) => !isOut(f)), repo);
+  for (const b of views.children) {
+    const part = b.dataset.view === "unstaged";
+    b.lastChild.textContent = ((part ? lists.unstaged : lists.files) || []).filter((f) => !isOut(f, part)).length;
+    b.setAttribute("aria-pressed", part === unstaged());
+  }
+  if (!list.hidden) { const top = list.scrollTop; drawFiles(); list.scrollTop = top; }
+  if (!looks.hidden) markLook();
+  if (doc && files[at]) heads();
 }
 
 function toggleFull() {
@@ -769,7 +805,6 @@ const ROUND = new Set(["class", "interface", "record", "enum", "annotation"]);
 function toggleFiles(show = list.hidden) {
   list.hidden = !show;
   if (!show) return;
-  looks.hidden = true;
   // The folders around the file on screen are open, whatever was closed before.
   const open = (nodes) => nodes.some((n) => {
     const here = n.files.some((f) => f.file === files[at]) || open(n.dirs);
@@ -779,7 +814,7 @@ function toggleFiles(show = list.hidden) {
   open(nodes);
   drawFiles();
   const cur = list.querySelector('[aria-current="true"]');
-  if (cur) { cur.scrollIntoView({ block: "center" }); cur.focus(); }
+  if (cur) { cur.scrollIntoView({ block: "center" }); cur.focus(); } else (list.querySelector(".line") || list.querySelector("button")).focus();
 }
 
 function drawFiles() {
@@ -801,14 +836,24 @@ function drawFiles() {
     const i = files.indexOf(f);
     const b = line("file " + f.status + (isSeen(f) ? " seen" : "") + (f.quiet ? " quiet" : ""), depth, { title: f.path, onclick: () => { toggleFiles(false); go(i); } });
     b.setAttribute("aria-current", i === at);
-    b.append(icon(ICON.seen), el("i", { className: "sign " + (ROUND.has(f.kind) ? "round " : "") + f.kind, textContent: SIGN[f.kind] || "≡" }), el("span", { textContent: name }));
+    const tick = el("span", { className: "tickbox", title: isSeen(f) ? "Not viewed" : "Viewed", onclick: (e) => { e.stopPropagation(); setSeen(f, !isSeen(f)); } }, icon(ICON.seen));
+    b.append(tick, el("i", { className: "sign " + (ROUND.has(f.kind) ? "round " : "") + f.kind, textContent: SIGN[f.kind] || "≡" }), el("span", { textContent: name }));
     if (isDirty(f.path)) b.classList.add("unsaved");
     if (talked.has(f.path)) b.append(el("i", { className: "dot" }));
     b.append(el("small", { className: "plus", textContent: f.add ? "+" + f.add : "" }), el("small", { className: "minus", textContent: f.gone ? "−" + f.gone : "" }));
     return b;
   };
-  list.replaceChildren(...nodes.flatMap((n) => show(n, 0)));
+  const chip = (key, text) => {
+    const b = el("button", { type: "button", onclick: () => { hide({ [key]: !saved.hide[key] }); list.querySelector(`[data-hide="${key}"]`).focus(); } }, text, el("small", { textContent: left(key) }));
+    b.dataset.hide = key;
+    b.setAttribute("aria-pressed", saved.hide[key]);
+    return b;
+  };
+  list.replaceChildren(el("div", { className: "chips" }, chip("tests", "Hide tests"), chip("seen", "Hide viewed")), ...nodes.flatMap((n) => show(n, 0)));
 }
+
+// How many files a switch is about.
+const left = (key) => files.filter((f) => (key === "tests" ? isTest(f.path) : isSeen(f))).length;
 
 function fold(key, shut = !saved.closed[key]) {
   if (shut) saved.closed[key] = 1; else delete saved.closed[key];
@@ -819,7 +864,7 @@ function fold(key, shut = !saved.closed[key]) {
   list.querySelector(`[data-key="${CSS.escape(key)}"]`).focus({ preventScroll: true });
 }
 
-// ── the look ────────────────────────────────────────────────────────────
+// ── the settings ────────────────────────────────────────────────────────────
 function dress(t, to) {
   for (const k of ["bg", "ink", "dim", "lift", "line", "accent", "plus", "minus", "send", "add", "addWord", "del", "delWord"]) to.style.setProperty("--" + k, t[k]);
   to.style.colorScheme = t.scheme;
@@ -837,16 +882,22 @@ function wear(change) {
 function resize(by) { wear({ size: Math.min(28, Math.max(8, look.size + by)) }); }
 function markLook() {
   for (const b of looks.querySelectorAll(".theme")) b.setAttribute("aria-pressed", b.dataset.theme === look.theme);
-  looks.querySelector(".sizes span").textContent = look.size;
-  looks.querySelector(".numbers").setAttribute("aria-checked", look.numbers);
-  looks.querySelector(".edit").setAttribute("aria-checked", look.edit);
+  looks.querySelector(".sizes b").textContent = look.size;
+  const on = { tests: saved.hide.tests, seen: saved.hide.seen, numbers: look.numbers, edit: look.edit };
+  for (const b of looks.querySelectorAll("[role=switch]")) b.setAttribute("aria-checked", on[b.dataset.set]);
+  for (const key of ["tests", "seen"]) looks.querySelector(`[data-set="${key}"] small`).textContent = left(key);
+  const back = looks.querySelector(".unmark");
+  back.textContent = unmarked ? "Undo" : "Unmark all viewed";
+  back.disabled = !unmarked && !Object.keys(saved.seen).length;
 }
+const KEYS = [["File tree", "⌘0"], ["Settings", "⌘,"], ["Previous, next change", "⌘[ ⌘]"], ["Previous, next file", "⇧⌘, ⇧⌘."], ["Save", "⌘S"], ["Full screen", "F"]];
 const SAMPLE = ['return goal.text("en"); // old', "return live.get(key, 42);"];
 function toggleLook(show = looks.hidden) {
   looks.hidden = !show;
-  if (!show) return;
-  toggleFiles(false);
+  unmarked = null;
+  if (!show) return void code.focus({ preventScroll: true });
   if (!looks.children.length) {
+    const themes = el("div", { className: "themes" });
     for (const [id, t] of Object.entries(THEMES)) {
       const lines = SAMPLE.map((text, i) => {
         const c = el("code", { textContent: text });
@@ -858,7 +909,7 @@ function toggleLook(show = looks.hidden) {
       b.dataset.theme = id;
       b.style.background = t.bg;
       b.style.color = t.ink;
-      looks.append(b);
+      themes.append(b);
       import("./shiki/index.js").then((s) => s.tokens(SAMPLE.join("\n"), "java", t.code)).then((toks) => lines.forEach((c, i) =>
         c.replaceChildren(...toks[i].map((k) => { const x = el("span", { textContent: k.content }); x.style.color = shade(k.color, t, i ? "add" : "del"); return x; }))), () => {});
     }
@@ -866,15 +917,29 @@ function toggleLook(show = looks.hidden) {
     const more = el("button", { type: "button", textContent: "A", title: "Bigger (⌘+)", onclick: () => resize(1) });
     less.setAttribute("aria-label", "Smaller");
     more.setAttribute("aria-label", "Bigger");
-    const numbers = el("button", { type: "button", className: "numbers", title: "Line numbers (⇧⌘L)", onclick: () => wear({ numbers: !look.numbers }) }, "Line numbers", el("i"));
-    const edit = el("button", { type: "button", className: "numbers edit", onclick: () => {
-      wear({ edit: !look.edit });
-      if (!look.edit) { leave(); location.reload(); }  // back to what the disk holds
-    } }, "Editing", el("i"));
-    for (const b of [numbers, edit]) b.setAttribute("role", "switch");
-    looks.append(el("div", { className: "sizes" }, less, el("span"), more, numbers), el("div", { className: "sizes" }, edit));
+    const turn = (key, text, keys, run, count) => {
+      const b = el("button", { type: "button", className: "set", onclick: run }, el("span", { textContent: text }), ...(count ? [el("small")] : []), el("kbd", { textContent: keys }), el("i"));
+      b.dataset.set = key;
+      b.setAttribute("role", "switch");
+      return b;
+    };
+    looks.append(
+      el("section", {},
+        turn("tests", "Hide tests", "⇧⌘U", () => hide({ tests: !saved.hide.tests }), true),
+        turn("seen", "Hide viewed", "⇧⌘E", () => hide({ seen: !saved.hide.seen }), true),
+        el("button", { type: "button", className: "unmark", onclick: unmarkAll })),
+      el("section", {},
+        turn("numbers", "Line numbers", "⇧⌘L", () => wear({ numbers: !look.numbers })),
+        turn("edit", "Editing", "", () => {
+          wear({ edit: !look.edit });
+          if (!look.edit) { leave(); location.reload(); }  // back to what the disk holds
+        }),
+        el("div", { className: "set sizes" }, el("span", { textContent: "Text size" }), el("kbd", { textContent: "⌘− ⌘+" }), less, el("b"), more)),
+      themes,
+      el("section", {}, ...KEYS.map(([text, keys]) => el("div", { className: "set" }, el("span", { textContent: text }), el("kbd", { textContent: keys })))));
   }
   markLook();
+  looks.querySelector("button").focus({ preventScroll: true });
 }
 
 // ── talking about a line ────────────────────────────────────────────────
@@ -1102,16 +1167,20 @@ code.addEventListener("wheel", (e) => {
   e.preventDefault();
   wide.scrollLeft += e.deltaX;
 }, { passive: false });
-document.addEventListener("pointerdown", (e) => { for (const [p, shut] of [[list, toggleFiles], [looks, toggleLook]]) if (!p.hidden && !p.contains(e.target) && !bar.contains(e.target)) shut(false); });
+document.addEventListener("pointerdown", (e) => { if ([list, looks, bar].some((p) => p.contains(e.target))) return; if (!list.hidden) toggleFiles(false); if (!looks.hidden) toggleLook(false); });
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest && e.target.closest("textarea:not(#typed)")) return;
   const run = (f) => { e.preventDefault(); f(); };
+  // By place on the keyboard, so they hold in every layout. ⌘ and Shift with the brackets is Chrome's own change of tab.
+  if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && /^Bracket(Left|Right)$/.test(e.code)) return run(() => step(e.code === "BracketRight" ? 1 : -1));
+  if (e.metaKey && !e.altKey && !e.ctrlKey && e.shiftKey && /^(Comma|Period)$/.test(e.code)) return run(() => go(beyond(e.code === "Period" ? 1 : -1)));
+  if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && e.code === "Comma") return run(() => toggleLook());
+  if (e.metaKey && !e.altKey && !e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "u") return run(() => hide({ tests: !saved.hide.tests }));
+  if (e.metaKey && !e.altKey && !e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "e") return run(() => hide({ seen: !saved.hide.seen }));
+  if (e.target.closest && e.target.closest("textarea:not(#typed)")) return;
   if (e.metaKey && (e.key === "r" || e.key === "R")) return leave();
-  if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-    const by = e.key === "ArrowRight" ? 1 : -1;
-    return run(() => (e.shiftKey ? go(beyond(by)) : step(by)));
-  }
+  // With no cursor Chrome takes ⌘← as Back and leaves the page.
+  if (e.metaKey && !e.altKey && !e.ctrlKey && /^Arrow(Left|Right)$/.test(e.key) && (!pos || !list.hidden || !looks.hidden)) return e.preventDefault();
   if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "=" || e.key === "+")) return run(() => resize(1));
   if (e.metaKey && e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === "l") return run(() => wear({ numbers: !look.numbers }));
   if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && e.key === "0") return run(() => toggleFiles());
@@ -1150,13 +1219,11 @@ async function refresh() {
   // A file with text that is not saved stays, also when the disk has no change of it any more.
   for (const [path, u] of Object.entries(unsaved)) if (isDirty(path) && u.file && u.doc && !shownFiles.some((f) => f.path === path)) shownFiles.push(u.file);
   views.hidden = !body.unstaged;
-  for (const b of views.children) {
-    b.lastChild.textContent = (b.dataset.view === "all" ? body.files : body.unstaged || []).length;
-    b.setAttribute("aria-pressed", (b.dataset.view === "unstaged") === unstaged());
-  }
-  nodes = tree(shownFiles, repo);
-  files = inOrder(nodes);  // "next file" goes down the tree
   versions = state.items;
+  const on = files[at];
+  files = inOrder(tree(shownFiles, repo));  // "next file" goes down the tree
+  at = on ? files.findIndex((f) => f.path === on.path) : -1;
+  arrange();
 }
 let pending = null;
 function follow({ kind, anchor, initial }) {
@@ -1177,7 +1244,7 @@ async function update() {
   await refresh();
   if (!files.length) return nothing();
   const same = files.findIndex((f) => f.path === path);
-  if (same < 0) return void go(Math.min(Math.max(was, 0), files.length - 1));  // the file on screen has no change left
+  if (same < 0) return void go(nearest(Math.min(Math.max(was, 0), files.length - 1)));  // the file on screen has no change left
   const next = await open(same);
   if (next === doc) { at = same; return heads(); }
   await colour(next);
@@ -1220,7 +1287,6 @@ async function setView(view) {
   // The next change is the first one from the top of the screen on.
   const top = anchorRow();
   change = top ? doc.changes.filter((i) => i < +top.i).length - 1 : -1;
-  if (!list.hidden) drawFiles();
   heads();
 }
 
@@ -1265,7 +1331,10 @@ try {
   threads = await api.fetchJSON("threads");
   sourceOf(meta.body);
   if (await toLink()) tabs.postMessage("here");
-  else if (files.length) await go(Math.max(0, files.findIndex((f) => f.path === saved.file))); else nothing();
+  else if (files.length) {
+    const last = Math.max(0, files.findIndex((f) => f.path === saved.file));
+    await go(isOut(files[last]) ? nearest(last) : last);
+  } else nothing();
   addEventListener("hashchange", () => void toLink().catch((e) => console.warn(e)));
   code.focus({ preventScroll: true });
 } catch (e) {

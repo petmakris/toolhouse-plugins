@@ -3,6 +3,12 @@
 // "shop/src/main/java/com/acme/A.java" is in module "shop.main", at "java/com/acme". Any other file is in the root module.
 const MODULE = /^(?:(.+)\/)?src\/([^/]+)\/(?=(?:java|kotlin|groovy|scala|resources)\/)/;
 
+// Test code: a source set such as src/test or src/integrationTest, else the names other languages use. A package called
+// "test" inside src/main is production code.
+const TEST_SET = /(?:^|\/)src\/(?:\w*T|(?:[\w-]*-)?t)est(?:s|[A-Z]\w*)?\//;
+const TEST_NAME = /(?:^|\/)(?:tests?|__tests__|e2e)\/|[._-](?:test|spec)\.\w+$|(?:^|\/)(?:test_[^/]*|conftest)\.py$/;
+export const isTest = (path) => TEST_SET.test(path) || (!/(?:^|\/)src\/main\//.test(path) && TEST_NAME.test(path));
+
 const byName = (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true });
 
 // [{key, name, module, dirs, files, count}]; a folder that holds only one folder is joined with it.
