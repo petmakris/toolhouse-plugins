@@ -49,7 +49,7 @@ saved.closed ||= {};  // folders closed in the tree
 saved.shut ||= {};  // anchor: how many messages the conversation had when it was closed
 // The look belongs to the reader, so it holds for every diff.
 const LOOK = "web-diff:look";
-const look = { theme: "black", size: 12, numbers: true, ...(() => { try { return JSON.parse(localStorage.getItem(LOOK)); } catch (_) { return null; } })() };
+const look = { theme: "black", size: 12, numbers: true, edit: false, ...(() => { try { return JSON.parse(localStorage.getItem(LOOK)); } catch (_) { return null; } })() };
 if (!THEMES[look.theme]) look.theme = "black";
 const theme = () => THEMES[look.theme];
 const shades = new Map();
@@ -446,7 +446,15 @@ function spotKey(e) {
 // On a live page the right side takes what is typed. It reaches the disk with ⌘S, through live.py, and only over the content
 // this page was shown; until then it is kept here, in the browser too, whatever file is on screen.
 const DRAFTS = KEY + ":unsaved";
-const unsaved = (() => { try { return JSON.parse(localStorage.getItem(DRAFTS)) || {}; } catch (_) { return {}; } })();
+// With editing off, which is how it starts, the page shows the disk and nothing else. Text typed before is put aside, not lost.
+const unsaved = (() => {
+  try {
+    const kept = JSON.parse(localStorage.getItem(DRAFTS)) || {};
+    if (look.edit) return kept;
+    if (Object.keys(kept).length) { localStorage.setItem(KEY + ":aside", JSON.stringify(kept)); localStorage.removeItem(DRAFTS); }
+  } catch (_) {}
+  return {};
+})();
 const history = {};  // path: what can be undone and done again
 let alive = false;
 const typed = el("textarea", { id: "typed", rows: 1, spellcheck: false, autocapitalize: "off", autocomplete: "off" });
@@ -455,7 +463,7 @@ const keepButton = el("button", { type: "button", id: "keep", hidden: true, oncl
 const takeButton = el("button", { type: "button", id: "take", hidden: true, textContent: "Take disk", onclick: () => takeDisk() });
 source.before(keepButton, takeButton);
 const isDirty = (path) => !!unsaved[path] && unsaved[path].text !== unsaved[path].was;
-const editing = () => !!pos && pos.side === "r" && !!doc && !!doc.mark && (doc.conflict || files[at].status !== "D") && (alive || !!unsaved[doc.path]) && api.writable;
+const editing = () => look.edit && !!pos && pos.side === "r" && !!doc && !!doc.mark && (doc.conflict || files[at].status !== "D") && (alive || !!unsaved[doc.path]) && api.writable;
 const textOf = (d) => d.right.join("\n") + (d.trail ? "\n" : "");
 
 let storing = null;
@@ -823,6 +831,7 @@ function markLook() {
   for (const b of looks.querySelectorAll(".theme")) b.setAttribute("aria-pressed", b.dataset.theme === look.theme);
   looks.querySelector(".sizes span").textContent = look.size;
   looks.querySelector(".numbers").setAttribute("aria-checked", look.numbers);
+  looks.querySelector(".edit").setAttribute("aria-checked", look.edit);
 }
 const SAMPLE = ['return goal.text("en"); // old', "return live.get(key, 42);"];
 function toggleLook(show = looks.hidden) {
@@ -850,8 +859,12 @@ function toggleLook(show = looks.hidden) {
     less.setAttribute("aria-label", "Smaller");
     more.setAttribute("aria-label", "Bigger");
     const numbers = el("button", { type: "button", className: "numbers", onclick: () => wear({ numbers: !look.numbers }) }, "Line numbers", el("i"));
-    numbers.setAttribute("role", "switch");
-    looks.append(el("div", { className: "sizes" }, less, el("span"), more, numbers));
+    const edit = el("button", { type: "button", className: "numbers edit", onclick: () => {
+      wear({ edit: !look.edit });
+      if (!look.edit) location.reload();  // back to what the disk holds
+    } }, "Editing", el("i"));
+    for (const b of [numbers, edit]) b.setAttribute("role", "switch");
+    looks.append(el("div", { className: "sizes" }, less, el("span"), more, numbers), el("div", { className: "sizes" }, edit));
   }
   markLook();
 }

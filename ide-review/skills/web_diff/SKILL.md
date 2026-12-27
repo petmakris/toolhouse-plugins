@@ -37,7 +37,8 @@ whoever saved it. Do nothing after an edit. The page keeps its line, its cursor 
 changed is no longer marked as seen. The dot beside "Live" is hollow when the follower died (a restart of the computer) or
 stopped after a week with no change: run the same command with `--sid <sid>`, which starts it again.
 
-The user can also edit the right side of a live page. So read a file again before changing it, and never write back an
+The page is read-only and shows the disk. With the switch "Editing" in its look panel (the half-filled circle) the user can also
+edit the right side of a live page. So read a file again before changing it, and never write back an
 older copy. The left side, a pull request, a deleted file and a file with CRLF line ends or no UTF-8 are read-only.
 
 A pull request or two commits do not follow by themselves: after a push, run the same command with `--sid <sid>`.
