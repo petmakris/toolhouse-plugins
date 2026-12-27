@@ -20,7 +20,10 @@ public final class Texts {
     public static String of(byte[] data) {
         if (data.length > MAX_TEXT) return null;
         for (int i = 0; i < Math.min(8000, data.length); i++) if (data[i] == 0) return null;
-        return new String(data, StandardCharsets.UTF_8).replace("\r\n", "\n").replace('\r', '\n');
+        String text = new String(data, StandardCharsets.UTF_8);
+        // The IDE's document drops a byte order mark; so does the old side, or its first line would differ.
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
+        return text.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     /** A Java or Kotlin type's kind (class, interface, enum, record, annotation), else the language. */

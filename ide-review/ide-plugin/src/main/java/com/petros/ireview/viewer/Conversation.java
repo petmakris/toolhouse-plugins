@@ -130,11 +130,12 @@ public final class Conversation extends JPanel implements Disposable {
         if (hadFocus) focusBox();
     }
 
+    /** The answer's event usually rebuilds the cards before the send returns: the box then told is the one on screen. */
     private void send(String said) {
-        SayBox box = say;
         host.send(said).whenComplete((ok, error) -> SwingUtilities.invokeLater(() -> {
-            if (error != null) box.failed();
-            else box.sent();
+            if (say == null) return;
+            if (error != null) say.failed();
+            else say.sent();
         }));
     }
 
@@ -169,8 +170,10 @@ public final class Conversation extends JPanel implements Disposable {
 
     private void follow(String href) {
         if (href.startsWith(MessageParts.FILE_LINK)) {
-            String[] parts = href.substring(MessageParts.FILE_LINK.length()).split(":");
-            host.open(Integer.parseInt(parts[0]), parts.length > 1 ? Integer.parseInt(parts[1]) : 0);
+            // "file:<index of the file>:<line>", a link MessageParts makes; not an anchor.
+            String rest = href.substring(MessageParts.FILE_LINK.length());
+            int colon = rest.indexOf(':');
+            host.open(Integer.parseInt(colon < 0 ? rest : rest.substring(0, colon)), colon < 0 ? 0 : Integer.parseInt(rest.substring(colon + 1)));
         } else if (href.matches("(?i)^(https?|mailto):.*")) {
             host.browse(href);
         }

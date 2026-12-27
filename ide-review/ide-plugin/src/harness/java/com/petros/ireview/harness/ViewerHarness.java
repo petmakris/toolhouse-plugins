@@ -113,7 +113,7 @@ final class ViewerHarness {
                     if (!viewer.open(rest)) h.say("! not in the diff: " + rest);
                 });
                 waitShown(rest, 30_000);
-                h.results().put("vfile ms " + rest, (System.nanoTime() - t0) / 1_000_000);
+                timing("vfile ms", rest, (System.nanoTime() - t0) / 1_000_000);
             }
             case "vnext" -> {
                 long t0 = System.nanoTime();
@@ -122,7 +122,7 @@ final class ViewerHarness {
                 h.onEdt(() -> viewer.bar());
                 h.onEdt(() -> runViewer("next file"));
                 waitChanged(before[0], 30_000);
-                h.results().put("vnext ms " + before[0], (System.nanoTime() - t0) / 1_000_000);
+                timing("vnext ms", before[0], (System.nanoTime() - t0) / 1_000_000);
             }
             case "vbar" -> h.onEdt(() -> viewer.press(com.petros.ireview.viewer.ViewerBar.Control.valueOf(a[1].toUpperCase())));
             case "vnumbers" -> h.onEdt(() -> viewer.numbers(a[1].equals("on")));
@@ -233,12 +233,53 @@ final class ViewerHarness {
                 h.useViewer(null);
                 viewer = null;
             });
+            case "dump" -> h.onEdt(() -> {
+                // The viewer's components with their bounds, visibility and text, for a defect a picture cannot explain.
+                List<String> out = new ArrayList<>();
+                dump(viewer.body(), 0, out);
+                h.results().put("dump " + a[1], out);
+            });
             case "memory" -> h.onEdt(() -> h.results().put("memory " + a[1], ViewerStore.get().memory().json()));
             default -> {
                 return false;
             }
         }
         return true;
+    }
+
+    /** The gutter's areas, read by reflection from the platform's gutter (impl API: the harness only). */
+    private static String gutterParts(EditorEx ed) {
+        Object g = ed.getGutterComponentEx();
+        StringBuilder b = new StringBuilder("[");
+        for (String m : List.of("getLineNumberAreaOffset", "getLineNumberAreaWidth", "getAnnotationsAreaOffset", "getAnnotationsAreaWidth",
+                "getLineMarkerAreaOffset", "getIconAreaOffset", "getLineMarkerFreePaintersAreaOffset", "getFoldingAreaOffset",
+                "getFoldingAreaWidth", "getWhitespaceSeparatorOffset", "getWidth")) {
+            try {
+                var meth = g.getClass().getMethod(m);
+                meth.setAccessible(true);
+                b.append(m.replace("get", "").replace("Area", "")).append('=').append(meth.invoke(g)).append(' ');
+            } catch (Exception e) {
+                b.append(m).append("=? ");
+            }
+        }
+        return b.append(']').toString();
+    }
+
+    /** Every timing of a kind in one list, so a repeated command keeps all its numbers. */
+    @SuppressWarnings("unchecked")
+    private void timing(String kind, String what, long ms) {
+        ((List<String>) h.results().computeIfAbsent(kind, k -> new ArrayList<String>())).add(ms + " " + what);
+    }
+
+    private static void dump(Component c, int depth, List<String> out) {
+        if (depth > 7 || out.size() > 400) return;
+        String text = c instanceof javax.swing.JLabel l ? " '" + l.getText() + "'" : "";
+        out.add("  ".repeat(depth) + c.getClass().getSimpleName() + " " + c.getBounds().x + "," + c.getBounds().y + " "
+            + c.getWidth() + "x" + c.getHeight() + (c.isVisible() ? "" : " hidden") + text);
+        if (c instanceof java.awt.Container k && !(c instanceof com.intellij.openapi.editor.ex.EditorEx)) {
+            if (c.getClass().getName().contains("Editor")) return;
+            for (Component x : k.getComponents()) dump(x, depth + 1, out);
+        }
     }
 
     private static void collect(Component c, String simpleName, List<Component> out) {
@@ -260,8 +301,8 @@ final class ViewerHarness {
         while (System.currentTimeMillis() < end) {
             boolean[] ok = {false};
             h.onEdt(() -> {
-                if (viewer == null || viewer.panes().sides() == null || viewer.panes().model() == null) return;
-                String shown = viewer.panes().sides().file().path();
+                if (viewer == null || viewer.panes().shownPath() == null) return;
+                String shown = viewer.panes().shownPath();
                 ok[0] = path == null ? shown.equals(viewer.filePath()) : shown.equals(path) && path.equals(viewer.filePath());
             });
             if (ok[0]) return;
@@ -275,8 +316,8 @@ final class ViewerHarness {
         while (System.currentTimeMillis() < end) {
             boolean[] ok = {false};
             h.onEdt(() -> {
-                var s = viewer.panes().sides();
-                ok[0] = s != null && !s.file().path().equals(from) && s.file().path().equals(viewer.filePath());
+                String s = viewer.panes().shownPath();
+                ok[0] = s != null && !s.equals(from) && s.equals(viewer.filePath());
             });
             if (ok[0]) return;
             Thread.sleep(5);
@@ -393,6 +434,16 @@ final class ViewerHarness {
             code += (long) v.width * v.height;
         }
         m.put("code share %", Math.round(1000.0 * code / ((long) body.getWidth() * body.getHeight())) / 10.0);
+        for (Side side : Side.values()) {
+            EditorEx ed = viewer.panes().editor(side);
+            if (ed == null) continue;
+            var sp = ed.getScrollPane();
+            m.put("parts " + side, "pane " + sp.getWidth() + "x" + sp.getHeight() + ", viewport " + sp.getViewport().getBounds()
+                + ", gutter " + (sp.getRowHeader() == null ? 0 : sp.getRowHeader().getWidth())
+                + ", hbar " + (sp.getHorizontalScrollBar().isVisible() ? sp.getHorizontalScrollBar().getBounds() + (sp.getHorizontalScrollBar().isOpaque() ? " opaque" : " over") : "none")
+                + ", gutter parts " + gutterParts(ed)
+                + ", vbar " + (sp.getVerticalScrollBar().isVisible() ? sp.getVerticalScrollBar().getBounds() + (sp.getVerticalScrollBar().isOpaque() ? " opaque" : " over") : "none"));
+        }
         JFrame f = WindowManager.getInstance().getFrame(h.project());
         Rectangle onScreen = new Rectangle(body.getLocationOnScreen(), body.getSize());
         Rectangle frameContent = new Rectangle(f.getRootPane().getLocationOnScreen(), f.getRootPane().getSize());

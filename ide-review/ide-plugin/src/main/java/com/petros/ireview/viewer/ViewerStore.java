@@ -29,8 +29,15 @@ public final class ViewerStore implements PersistentStateComponent<ViewerStore.S
 
     @Override public Saved getState() {
         Saved s = new Saved();
-        s.json = memory.json();
-        return s;
+        // The IDE may save from another thread while the viewer changes the memory: read again until it holds still.
+        for (int i = 0; ; i++) {
+            try {
+                s.json = memory.json();
+                return s;
+            } catch (java.util.ConcurrentModificationException e) {
+                if (i == 4) throw e;
+            }
+        }
     }
 
     @Override public void loadState(@NotNull Saved state) {

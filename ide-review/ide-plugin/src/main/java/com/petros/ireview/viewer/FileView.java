@@ -70,9 +70,12 @@ final class FileView implements Disposable {
     private final Map<Side, List<RangeHighlighter>> highlighters = new EnumMap<>(Side.class);
     private final Map<Side, Map<Integer, Inlay<PadRenderer>>> pads = new EnumMap<>(Side.class);
     private final Map<Side, List<FoldRegion>> folds = new EnumMap<>(Side.class);
-    private final Map<String, WordDiff.Marks> words = new HashMap<>();
+    /** Word marks by line pair; the UI thread and the background diff both fill it. */
+    private final Map<String, WordDiff.Marks> words = java.util.Collections.synchronizedMap(new HashMap<>());
+    /** Above this many lines the rows follow typing only once the background diff settles: a keystroke never waits. */
+    static final int FOLLOW_AT_ONCE = 3000;
     private final Settle rediff;
-    private DiffModel model;
+    private volatile DiffModel model;
     private boolean importsOpen;
     private boolean folding;
     private boolean syncing;
@@ -384,6 +387,10 @@ final class FileView implements Disposable {
     /** The right side changed: the changed ranges follow at once, and the IDE's diff of the two texts settles them. */
     private void typed() {
         if (disposed) return;
+        if (model.right.size() > FOLLOW_AT_ONCE) {
+            rediff.poke();
+            return;
+        }
         if (!follow()) return;
         change = Math.min(change, model.changes.size() - 1);
         refresh();
@@ -404,21 +411,23 @@ final class FileView implements Disposable {
         return true;
     }
 
+    private record Rediffed(long stamp, DiffModel model) {}
+
     private void rediff() {
         if (disposed) return;
         Document doc = editors.get(Side.RIGHT).getDocument();
+        DiffModel before = model;
         ReadAction.nonBlocking(() -> {
                 long stamp = doc.getModificationStamp();
                 List<String> right = Rows.splitLines(doc.getImmutableCharSequence());
-                return new Object[]{stamp, right, Comparisons.hunks(model.left, right)};
+                List<Hunk> hunks = Comparisons.hunks(before.left, right);
+                if (hunks.equals(before.hunks) && right.equals(before.right)) return new Rediffed(stamp, null);
+                return new Rediffed(stamp, DiffModel.of(before.left, right, hunks, before.language, words));
             })
             .expireWith(this)
             .finishOnUiThread(ModalityState.any(), r -> {
-                if (disposed || (long) r[0] != doc.getModificationStamp()) return;
-                @SuppressWarnings("unchecked") List<String> right = (List<String>) r[1];
-                @SuppressWarnings("unchecked") List<Hunk> hunks = (List<Hunk>) r[2];
-                if (hunks.equals(model.hunks)) return;
-                model = DiffModel.of(model.left, right, hunks, model.language, words);
+                if (disposed || r.model() == null || r.stamp() != doc.getModificationStamp()) return;
+                model = r.model();
                 change = Math.min(change, model.changes.size() - 1);
                 refresh();
                 host.modelChanged(this);

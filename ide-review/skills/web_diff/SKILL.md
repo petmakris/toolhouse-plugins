@@ -10,6 +10,8 @@ deleted file takes the whole width. Every file is shown whole and no line is wra
 sides sideways. Only the imports are folded, into one line that a click opens; their changes are not counted and not
 stopped at, and a file where nothing else changed is dimmed and passed over. The page needs the webcompanion daemon (`/doctor` checks it).
 
+The same diff opens in IntelliJ with the action Diff Viewer (⌘I), which shows the newest session of the checkout and its conversations.
+
 ## Open
 
 From the checkout:

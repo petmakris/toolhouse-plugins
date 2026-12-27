@@ -43,6 +43,12 @@ git's own line ranges) and `static/` is the page, with no framework and no build
 A page of the files on disk has a follower, `live.py` (watchdog, one per page, held by a lock in the temp folder), which sends each
 saved file and writes an edit made on the page (`static/edit.js`) only over the content the page was shown, by its hash; it ends with the session. `--pr` shows a pull request from GitHub without touching the checkout.
 
+**Diff viewer.** The IntelliJ plugin has the same feature as `/web-diff` in an editor tab (`ide-plugin`, package
+`com.petros.ireview.viewer`; its `CLAUDE.md` has the details). It reads a `/web-diff` session's items as the page does, sends
+comments with the page's anchor and event text, and with no session diffs the files on disk with git. The page and the
+viewer share their logic through case files: `skills/web_diff/tests/rows_cases.json`, `tree_cases.json`, `prose_cases.json`, and
+`static/imports.json`. Change one only together with both sides.
+
 **App map.** `/app-map` (`skills/app_map`) builds a map of an application that the IntelliJ key Cmd+Shift+M shows
 (`AppMapPromoter` puts it ahead of the stock "Move to another changelist" on the same key) over the editor with the open
 file's part lit. Its files live outside every repo, in `~/.config/ide-review/app-map/<name>/` (`APP_MAP_HOME` moves

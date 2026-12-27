@@ -64,6 +64,9 @@ final class GitCli {
         } else {
             p.getOutputStream().close();
         }
+        // A git that hangs (a stalled disk, a lock) is ended after a minute, also while its output is read.
+        // Ending a process that already ended does nothing.
+        java.util.concurrent.CompletableFuture.delayedExecutor(60, TimeUnit.SECONDS).execute(p::destroyForcibly);
         byte[] out = p.getInputStream().readAllBytes();
         try {
             if (!p.waitFor(60, TimeUnit.SECONDS)) {

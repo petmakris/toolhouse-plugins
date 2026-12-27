@@ -88,7 +88,8 @@ final class Harness {
     void run() {
         try {
             Files.createDirectories(out);
-            note("ide " + ApplicationInfo.getInstance().getFullVersion() + " build " + ApplicationInfo.getInstance().getBuild());
+            note("ide " + ApplicationInfo.getInstance().getFullVersion() + " build " + ApplicationInfo.getInstance().getBuild()
+                + (ApplicationManager.getApplication().isInternal() ? ", internal mode" : ""));
             for (String raw : Files.readAllLines(script)) {
                 String line = raw.replaceAll("#.*", "").trim();
                 if (line.isEmpty()) continue;
@@ -128,6 +129,7 @@ final class Harness {
             case "aligned" -> edt(() -> results.put("aligned " + a[1], aligned()));
             case "folds" -> edt(() -> results.put("folds " + a[1], folds()));
             case "timing" -> timing(a[1], Integer.parseInt(a[2]));
+            case "doctiming" -> docTiming(a[1], Integer.parseInt(a[2]));
             case "tab" -> edt(() -> results.put("tab " + a[1] + (a.length > 2 ? " " + a[2] : ""), tab(a[1], a.length > 2 && a[2].equals("keep"))));
             case "save" -> edt(() -> com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().saveAllDocuments());
             case "close" -> edt(this::close);
@@ -449,6 +451,50 @@ final class Harness {
     /** How long a keystroke's update of the rows takes on the UI thread, over {@code n} insertions of a line. */
     private void timing(String name, int n) throws Exception {
         long[] worst = {0}, total = {0};
+        // A sampler of the UI thread while typing: which methods hold it, for a slow keystroke.
+        Thread[] ui = {null};
+        ApplicationManager.getApplication().invokeAndWait(() -> ui[0] = Thread.currentThread());
+        Map<String, Integer> seen = new java.util.concurrent.ConcurrentHashMap<>();
+        boolean[] on = {true};
+        Thread sampler = new Thread(() -> {
+            while (on[0]) {
+                java.util.Set<String> once = new java.util.HashSet<>();
+                for (StackTraceElement f : ui[0].getStackTrace()) once.add(f.getClassName() + "." + f.getMethodName());
+                for (String k : once) seen.merge(k, 1, Integer::sum);
+                // Other threads in the viewer's code or in a read action at the same moment: what the UI thread waits for.
+                for (Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet()) {
+                    if (t.getKey() == ui[0]) continue;
+                    String mine = null, read = null;
+                    for (StackTraceElement f : t.getValue()) {
+                        if (mine == null && f.getClassName().startsWith("com.petros.ireview.viewer")) mine = f.getClassName() + "." + f.getMethodName();
+                        if (read == null && f.getMethodName().contains("ReadAction")) read = f.getClassName() + "." + f.getMethodName();
+                    }
+                    if (mine != null) seen.merge("other thread in " + mine, 1, Integer::sum);
+                    if (read != null && !seen.containsKey("stack") && java.util.Arrays.stream(t.getValue()).anyMatch(f -> f.getMethodName().equals("copyChildrenToClone"))) {
+                        StringBuilder b = new StringBuilder();
+                        for (StackTraceElement f : t.getValue()) b.append(f.getClassName()).append('.').append(f.getMethodName()).append(" | ");
+                        results.put("clone stack", b.toString());
+                        seen.put("stack", 1);
+                    }
+                    if (read != null && t.getValue().length > 0) seen.merge("other thread reading at " + t.getValue()[0].getClassName() + "." + t.getValue()[0].getMethodName() + " via " + read, 1, Integer::sum);
+                }
+                try { Thread.sleep(2); } catch (InterruptedException e) { return; }
+            }
+        });
+        sampler.start();
+        try {
+            timingLoop(name, n, worst, total);
+        } finally {
+            on[0] = false;
+            sampler.join();
+        }
+        int all = seen.getOrDefault("com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction", 1);
+        List<String> top = seen.entrySet().stream().filter(e -> (e.getKey().startsWith("com.") || e.getKey().startsWith("other")) && !e.getKey().startsWith("com.petros.ireview.harness"))
+            .sorted((x, y) -> y.getValue() - x.getValue()).limit(60).map(e -> e.getValue() + " " + e.getKey()).toList();
+        results.put("profile " + name, top);
+    }
+
+    private void timingLoop(String name, int n, long[] worst, long[] total) throws Exception {
         for (int i = 0; i < n; i++) {
             edt(() -> {
                 EditorEx ed = panes.editor(Side.RIGHT);
@@ -461,6 +507,23 @@ final class Harness {
             });
         }
         results.put("typing " + name, Map.of("mean ms", total[0] / n / 1e6, "worst ms", worst[0] / 1e6, "n", n));
+    }
+
+    /** The same typing as {@code timing}, into a project file's document with no viewer: what the IDE itself costs. */
+    private void docTiming(String path, int n) throws Exception {
+        long[] worst = {0}, total = {0};
+        for (int i = 0; i < n; i++) {
+            edt(() -> {
+                var vf = com.intellij.openapi.vfs.LocalFileSystem.getInstance().findFileByPath(project.getBasePath() + "/" + path);
+                Document d = com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().getDocument(vf);
+                long t0 = System.nanoTime();
+                WriteCommandAction.runWriteCommandAction(project, "harness typing", null, () -> d.insertString(d.getLineStartOffset(5), "x\n"));
+                long t = System.nanoTime() - t0;
+                worst[0] = Math.max(worst[0], t);
+                total[0] += t;
+            });
+        }
+        results.put("doc typing " + path + " #" + results.size(), Map.of("mean ms", total[0] / n / 1e6, "worst ms", worst[0] / 1e6, "n", n));
     }
 
     // ── plumbing ────────────────────────────────────────────────────────────

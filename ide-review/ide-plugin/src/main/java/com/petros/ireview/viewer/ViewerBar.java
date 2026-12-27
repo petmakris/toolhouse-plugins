@@ -65,7 +65,6 @@ public final class ViewerBar extends JPanel {
         /** The sources the viewer can show; with more than one, the source opens a list of them. */
         default List<Source> sources() { return List.of(); }
         default void pick(Source source) {}
-        default void openLink(String url) { com.intellij.ide.BrowserUtil.browse(url); }
         /** The key of a control, as the keymap has it; "" when it has none. */
         default String key(Control c) { return keyOf(c); }
     }
@@ -124,8 +123,6 @@ public final class ViewerBar extends JPanel {
     public void setChange(int index, int total) {
         spot.setText(total > 0 ? (index + 1) + "/" + total : "0/0");
         steady(spot, total);
-        buttons.get(Control.PREVIOUS_CHANGE).setEnabled(total > 0);
-        buttons.get(Control.NEXT_CHANGE).setEnabled(total > 0);
         revalidate();
     }
 
@@ -343,7 +340,7 @@ public final class ViewerBar extends JPanel {
                             })
                             .setItemChosenCallback(handler::pick).createPopup().showUnderneathOf(SourceLabel.this);
                     } else if (source.url() != null) {
-                        handler.openLink(source.url());
+                        com.intellij.ide.BrowserUtil.browse(source.url());
                     }
                 }
             });

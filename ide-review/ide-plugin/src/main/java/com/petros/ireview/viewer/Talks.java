@@ -53,11 +53,12 @@ final class Talks implements Disposable {
     private final Map<String, Card> cards = new HashMap<>();
     private final List<RangeHighlighter> marks = new ArrayList<>();
     private final WebDiffSessionClient.Listener follow = new WebDiffSessionClient.Listener() {
-        @Override public void onThreadChanged(String anchor, WebDiffSessionClient.ThreadInfo thread) { reload(); }
+        // The client calls on its own thread; the cards' state is the UI thread's.
+        @Override public void onThreadChanged(String anchor, WebDiffSessionClient.ThreadInfo thread) { reloadLater(); }
 
-        @Override public void onThreadDeleted(String anchor) { reload(); }
+        @Override public void onThreadDeleted(String anchor) { reloadLater(); }
 
-        @Override public void onAttached(WebDiffSessionClient.SessionInfo info) { reload(); }
+        @Override public void onAttached(WebDiffSessionClient.SessionInfo info) { reloadLater(); }
     };
     private WebDiffSessionClient client;
     private String sid;
@@ -98,6 +99,12 @@ final class Talks implements Disposable {
             if (p != null) out.add(p.path());
         }
         return out;
+    }
+
+    private void reloadLater() {
+        ApplicationManager.getApplication().invokeLater(() -> {
+            if (!disposed) reload();
+        }, ModalityState.any());
     }
 
     /** Reads every conversation of the session again. */

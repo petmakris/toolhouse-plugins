@@ -156,7 +156,11 @@ logic, the shared cases decide.
   - Rows line up by block inlays (`PadRenderer`) that `Alignment` computes. Any other block inlay counts in it, so a
     component under a line (`DiffPanes.addUnder`) keeps both sides lined up.
   - Typing on the right updates the rows in the document listener at once (`HunkEdit`). 300 ms after the last change,
-    `ComparisonManager` settles them off the UI thread.
+    `ComparisonManager` settles them off the UI thread, and the new model is built there too. Above
+    `FileView.FOLLOW_AT_ONCE` (3000) lines only the settled diff moves the rows, so a keystroke never waits for a whole-file pass.
+  - Typing into a large Java file can take about 100 ms per keystroke in the IDE itself: Suggested Refactoring copies the
+    whole PSI file in a read action the write waits for. The harness measured it in the IDE's own tab with no viewer open
+    (`doctiming`); it is not the viewer's.
   - The left editor keeps a vertical scroll bar of 0 px. With none at all its gutter stops following the scroll. Both
     viewports use `SIMPLE_SCROLL_MODE`, as `DiffUtil.disableBlitting` does.
   - APIs that are not plain public platform API: `DiffDrawUtil` (the diff colours; used by IntelliJ's own diff, no
@@ -167,6 +171,14 @@ logic, the shared cases decide.
 - **Tab:** `ViewerFile` (a light virtual file, one per project, held by `ViewerService`), opened by
   `ViewerEditorProvider` as a `ViewerTab` that holds the `DiffViewer`. Closing the tab disposes everything: editors,
   inlays, the session client, the source. The harness counts 0 editors left after `vclose`.
+- **Which source first:** a session newer than the one that was newest when the remembered source was chosen
+  (`ViewerMemory.Checkout.newest`), else the remembered source, else the newest session, else git against the fork point
+  (`Sources.first`). A `/web-diff` run since the viewer was last used is what the reader wants to see.
+- **Surface, measured at 2560×1440 with the tool windows closed** (viewer 2478×1327): gap 0 px, bar 28 px, code 95.5 %
+  of the viewer with numbers on; full screen 97.7 % (98.8 % for a file in one editor). The design's 97 % cannot be reached
+  with the 28 px bar and the IDE's gutter: the bar takes 2.1 %, and each gutter is 30 px (4 px, the numbers, the New UI's
+  gap and free-painter area after them, which `EditorGutterLayout` fixes and no public API removes). The numbers switch
+  keeps the 30 px strip.
 - **Ways in:** the action `com.petros.ireview.viewer.Open` ("Diff Viewer": Find Action, the Git main menu, ⌘I on the Mac
   keymaps). ⌘I was the closest to free: on the Mac it is bound only to the Database view's Properties action. It is in
   the owner's shared keymap (`review.diff-viewer`). A session that starts while
@@ -245,5 +257,13 @@ the harness's own the keys the owner's keymap has: NextDiff and PreviousDiff on 
 | `vbar <control>`, `vnumbers on\|off`, `caret <side> <line> <col>`, `action <id>`, `toolwindow <id> show\|hide` | What the bar and the IDE do |
 | `append <path> <text>`, `sh <name> <command>`, `doc <name> <line>` | Another program saves a file; a shell command; the right document's state |
 | `vstate`, `vmeasure`, `sources`, `tooltips`, `memory` | What the viewer shows, its surface, the source list, the bar's tooltips, what is kept |
+
+| `dump <name>` | The viewer's components with bounds, visibility and label text |
+| `doctiming <path> <n>` | `n` typed lines into a project file's document, with no viewer: the IDE's own cost |
+
+`timing` also samples the UI thread and every thread in a read action while it types, into `profile <name>`.
+`-Pireview.harness.internal=true` runs the IDE in internal mode with `idea.disposer.debug`, so slow operations on the UI
+thread and disposables left behind are reported in `idea.log` (`.intellijPlatform/sandbox/*/log_runViewerHarness/`).
+`vfile ms` and `vnext ms` are lists of every timing; they include the harness's own polling and queue hops, 50 to 70 ms more than the viewer's own time.
 
 Jobs that build on the panes add their own commands to `Harness.command`.

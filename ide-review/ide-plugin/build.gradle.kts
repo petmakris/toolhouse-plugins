@@ -125,6 +125,8 @@ dependencies {
             bundledPlugin("com.intellij.modules.jcef")
         }
         // Java code instrumentation is enabled by default in plugin 2.2+.
+        // `./gradlew verifyPlugin` checks the built plugin against the IDEs under pluginVerification below.
+        pluginVerifier()
     }
 }
 
@@ -133,6 +135,13 @@ intellijPlatform {
         ideaVersion {
             sinceBuild = providers.gradleProperty("pluginSinceBuild")
             untilBuild = providers.gradleProperty("pluginUntilBuild")
+        }
+    }
+    // The floor it compiles against and the version the owner runs.
+    pluginVerification {
+        ides {
+            create(org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.IntellijIdeaUltimate, "2026.1.4")
+            create(org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.IntellijIdeaUltimate, "2026.3.2")
         }
     }
 }
@@ -219,6 +228,11 @@ intellijPlatformTesting {
                     "-Dllm.show.ai.promotion.window.on.start=false", "-Dide.no.platform.update=true",
                     "-Djb.vmOptionsFile.check=false", "-Dfus.internal.test.mode=true",
                 )
+                // -Pireview.harness.internal=true: the IDE's internal mode, which reports slow operations on the UI thread
+                // and disposables left behind, for the leak run.
+                if (providers.gradleProperty("ireview.harness.internal").orNull == "true") {
+                    jvmArgs("-Didea.is.internal=true", "-Didea.disposer.debug=on")
+                }
                 for (key in listOf("ireview.harness.project", "ireview.harness.out", "ireview.harness.script", "ireview.harness.exit")) {
                     providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
                 }

@@ -79,7 +79,7 @@ public final class WebDiffSource implements DiffSource {
         if (m == null) return "";
         return switch (kind()) {
             case LIVE -> "Live";
-            case PULL_REQUEST -> "#" + m.getAsJsonObject("pr").get("number").getAsString();
+            case PULL_REQUEST -> m.getAsJsonObject("pr").has("number") ? "#" + m.getAsJsonObject("pr").get("number").getAsString() : "Pull request";
             case REVISIONS -> {
                 String head = WebDiffSessionClient.str(m, "head");
                 yield head.substring(0, Math.min(8, head.length()));

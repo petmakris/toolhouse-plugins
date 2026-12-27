@@ -26,8 +26,10 @@ public final class ViewerMemory {
 
     public static final class Checkout {
         public String lastFile = "";
-        /** "fork", "head", "rev:<revision>" or "session". */
+        /** The source shown last: "git:fork", "git:head", "git:rev:<revision>" or "session:<sid>". */
         public String base = "";
+        /** The sid of the newest session when {@code base} was chosen: a newer one is shown first. */
+        public String newest = "";
         public List<String> closed = new ArrayList<>();
         /** Source key → path → the version the file had when it was marked seen. */
         public LinkedHashMap<String, Map<String, String>> seen = new LinkedHashMap<>();
@@ -44,6 +46,7 @@ public final class ViewerMemory {
         if (c.shut == null) c.shut = new HashMap<>();
         if (c.lastFile == null) c.lastFile = "";
         if (c.base == null) c.base = "";
+        if (c.newest == null) c.newest = "";
         return c;
     }
 

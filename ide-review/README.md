@@ -10,8 +10,25 @@ step of a code walkthrough in IntelliJ, and on any diff in VS Code. The answer a
 | `/pr-diff` | Open a PR's diff in the IntelliJ window whose checkout has the PR's branch |
 | `/show-diff` | Every changed file of a branch, or any two revisions, as one scrollable diff in VS Code; ask on a line |
 | `/web-diff` | Any diff as a full-window web page: both sides edge to edge, full screen, comments on a line; no IDE needed |
+| Diff Viewer (IntelliJ, ⌘I) | The same diff inside IntelliJ: two of the IDE's own editors edge to edge, the file tree over the code, comments of a `/web-diff` session, full screen; with no session, the files on disk against the fork point, HEAD or a revision |
 | `/app-map` | A map of the whole application; IntelliJ's Cmd+Shift+M shows it over the editor with the open file's part lit |
 | `/doctor` | Check this machine can run the plugin, and install the daemon |
+
+### The diff viewer in IntelliJ
+
+The action **Diff Viewer** (Find Action, the Git menu, ⌘I on the Mac keymaps) opens one editor tab per project. The
+right side is the real file: typing, completion, go to definition, undo and saving are the IDE's. It shows the newest
+`/web-diff` session of the checkout, with its conversations, or git with no Claude session; the source button at the
+right of the bar switches between them.
+
+| Key | Does |
+|---|---|
+| ⌥⌘↓ / ⌥⌘↑ | Next or previous change; past the last one, the next file |
+| ⌘0 | The file tree over the code; typing filters it |
+| ⇧⌘F12 | Full screen; the bar shows when the mouse reaches the top edge |
+| ⌘+ / ⌘− | Text size of the viewer only |
+| ✓ on the bar | Seen, and the next unseen file |
+| A click on a line number | A comment under that line; Enter sends it, Shift+Enter is a new line, Esc closes it |
 
 ### Adopt mode in IntelliJ
 

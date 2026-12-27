@@ -22,7 +22,7 @@ public final class ViewerService {
 
     /** Opens the tab, or brings it to the front, and gives it the focus. */
     public DiffViewer open() {
-        FileEditor[] editors = FileEditorManager.getInstance(project).openFile(file, true);
+        var editors = FileEditorManager.getInstance(project).openFileEditor(new com.intellij.openapi.fileEditor.OpenFileDescriptor(project, file), true);
         for (FileEditor e : editors) if (e instanceof ViewerTab t) return t.viewer();
         return null;
     }

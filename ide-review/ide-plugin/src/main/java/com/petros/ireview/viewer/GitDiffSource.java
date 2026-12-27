@@ -1,6 +1,5 @@
 package com.petros.ireview.viewer;
 
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.editor.Document;
@@ -57,7 +56,8 @@ public final class GitDiffSource implements DiffSource {
     private final Base base;
     private final ExecutorService exec = AppExecutorUtil.createBoundedApplicationPoolExecutor("Diff viewer git", 1);
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
-    private final Settle settle = new Settle(this::relist, 250);
+    /** A listing after saves runs on {@link #exec}, the thread of every other listing, so two never overlap. */
+    private final Settle settle = new Settle(this::relistLater, 250);
     /** The left text of each path at the base the last listing used. */
     private final Map<String, String> lefts = new HashMap<>();
     private volatile String baseSha = "";
@@ -86,9 +86,6 @@ public final class GitDiffSource implements DiffSource {
 
     @Override public boolean comments() { return false; }
 
-    /** The commit the left side is, once the first listing resolved it. */
-    public String baseCommit() { return baseSha; }
-
     @Override public CompletableFuture<List<DiffFile>> files() {
         return CompletableFuture.supplyAsync(this::list, exec);
     }
@@ -111,7 +108,7 @@ public final class GitDiffSource implements DiffSource {
             }
             if (left == null) left = "";
             VirtualFile vf = file.status() == DiffFile.Status.DELETED ? null : find(file.path());
-            String right = vf == null ? "" : ReadAction.compute(() -> textOf(vf));
+            String right = vf == null ? "" : readText(vf);
             boolean binary = file.binary() || right == null;
             return new FileSides(file, left, right == null ? "" : right, binary ? null : vf, null,
                 ImportRules.language(file.path()), binary);
@@ -136,7 +133,8 @@ public final class GitDiffSource implements DiffSource {
             baseSha = git.text("rev-parse", "--verify", resolveBase() + "^{commit}");
             List<String[]> rows = new ArrayList<>(GitCli.nameStatus(git.run("diff", "-z", "-M", "--name-status", baseSha, "--")));
             for (String p : new String(git.run("ls-files", "--others", "--exclude-standard", "-z"), StandardCharsets.UTF_8).split("\0")) {
-                if (!p.isEmpty()) rows.add(new String[]{"A", p, p});
+                // A nested repository is listed as "sub/": it is not a file.
+                if (!p.isEmpty() && !p.endsWith("/")) rows.add(new String[]{"A", p, p});
             }
             List<String> olds = rows.stream().filter(r -> !r[0].equals("A")).map(r -> r[1]).distinct().toList();
             Map<String, byte[]> shown = git.show(baseSha, olds);
@@ -147,7 +145,7 @@ public final class GitDiffSource implements DiffSource {
                 DiffFile.Status status = DiffFile.Status.of(r[0]);
                 String left = status == DiffFile.Status.ADDED ? "" : textOrNull(shown.get(r[1]));
                 VirtualFile vf = status == DiffFile.Status.DELETED ? null : find(r[2]);
-                String right = status == DiffFile.Status.DELETED ? "" : vf != null ? ReadAction.compute(() -> textOf(vf)) : diskText(r[2]);
+                String right = status == DiffFile.Status.DELETED ? "" : vf != null ? readText(vf) : diskText(r[2]);
                 boolean binary = left == null || right == null;
                 if (!binary) nextLefts.put(r[1], left);
                 nextVersions.put(r[2], Integer.toHexString(Objects.hash(baseSha, status.name(), left, right)));
@@ -207,6 +205,14 @@ public final class GitDiffSource implements DiffSource {
         return rel.equals(".git/HEAD") || rel.equals(".git/index") || rel.startsWith(".git/refs/");
     }
 
+    private void relistLater() {
+        try {
+            exec.execute(this::relist);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            // closed meanwhile
+        }
+    }
+
     private void relist() {
         if (disposed) return;
         List<DiffFile> before = last;
@@ -240,6 +246,10 @@ public final class GitDiffSource implements DiffSource {
         return LocalFileSystem.getInstance().findFileByNioFile(git.root().resolve(path));
     }
 
+    private static String readText(VirtualFile vf) {
+        return com.intellij.openapi.application.ApplicationManager.getApplication().runReadAction((com.intellij.openapi.util.Computable<String>) () -> textOf(vf));
+    }
+
     /** What the user sees: the document's text when the file is open, unsaved typing included, else the disk's. */
     private static String textOf(VirtualFile vf) {
         if (!vf.isValid() || vf.isDirectory()) return "";
@@ -256,7 +266,8 @@ public final class GitDiffSource implements DiffSource {
         try {
             Path p = git.root().resolve(path);
             if (Files.isSymbolicLink(p)) return Files.readSymbolicLink(p).toString();
-            return Files.isRegularFile(p) ? Texts.of(Files.readAllBytes(p)) : "";
+            if (!Files.isRegularFile(p)) return "";
+            return Files.size(p) > Texts.MAX_TEXT ? null : Texts.of(Files.readAllBytes(p));
         } catch (IOException e) {
             return null;
         }

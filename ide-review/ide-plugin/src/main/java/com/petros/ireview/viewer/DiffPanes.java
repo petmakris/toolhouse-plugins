@@ -72,6 +72,8 @@ public final class DiffPanes extends JPanel implements Disposable {
     private final Set<String> openImports = new HashSet<>();
     private FileView view;
     private JComponent empty;
+    /** The path of the file on screen, a binary one included. */
+    private String shownPath;
     private boolean numbers = true;
     private int fontSize = -1;
     private int showing;
@@ -159,6 +161,7 @@ public final class DiffPanes extends JPanel implements Disposable {
 
     private void put(FileSides sides, DiffModel model, Landing landing) {
         clear();
+        shownPath = sides.file().path();
         if (sides.binary()) {
             JBLabel label = new JBLabel("Not text, or too large to show", SwingConstants.CENTER);
             label.setForeground(UIUtil.getContextHelpForeground());
@@ -166,6 +169,7 @@ public final class DiffPanes extends JPanel implements Disposable {
             add(label);
             revalidate();
             repaint();
+            place();
             return;
         }
         // A file shown again keeps its imports open or closed; for a live file the document may have changed meanwhile.
@@ -341,6 +345,11 @@ public final class DiffPanes extends JPanel implements Disposable {
 
     public DiffModel model() {
         return view == null ? null : view.model();
+    }
+
+    /** The path of the file on screen, a binary one included, or null. */
+    public String shownPath() {
+        return shownPath;
     }
 
     public FileSides sides() {

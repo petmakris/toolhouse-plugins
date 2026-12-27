@@ -118,13 +118,23 @@ public final class DiffViewer extends JPanel implements Disposable {
                 LOG.info("diff viewer: " + base + " is not in a git checkout: " + e.getMessage());
             }
             Sources s = new Sources(project, root, now -> ui(this::offer));
+            // A tab closed meanwhile still releases the session client.
+            if (!Disposer.tryRegister(this, s)) {
+                Disposer.dispose(s);
+                return null;
+            }
             s.waitListed(1500);
             return s;
-        }, AppExecutorUtil.getAppExecutorService()).thenAccept(s -> ui(() -> {
+        }, AppExecutorUtil.getAppExecutorService()).whenComplete((s, err) -> ui(() -> {
+            if (err != null) {
+                LOG.warn("diff viewer: the sources did not start", err);
+                say("The viewer did not start: " + root(err).getMessage());
+                return;
+            }
+            if (s == null) return;
             sources = s;
-            Disposer.register(this, s);
             checkout = s.root().toString();
-            use(s.first(mine().base));
+            use(s.first(mine().base, mine().newest));
         }));
     }
 
@@ -134,6 +144,7 @@ public final class DiffViewer extends JPanel implements Disposable {
         if (source != null) Disposer.dispose(source);
         choice = c;
         mine().base = c.key();
+        mine().newest = sources.newest();
         DiffSource s = sources.open(c);
         source = s;
         Disposer.register(this, s);
@@ -482,8 +493,8 @@ public final class DiffViewer extends JPanel implements Disposable {
     private void say(String text) {
         blank.setText(text);
         blank.setVisible(!text.isEmpty());
-        if (!text.isEmpty()) panes.setVisible(order.isEmpty() || at < 0 ? false : panes.isVisible());
-        else panes.setVisible(true);
+        // A message stands alone: panes left from the file before would contradict the bar.
+        panes.setVisible(text.isEmpty());
         body.revalidate();
         body.repaint();
     }
@@ -648,7 +659,8 @@ public final class DiffViewer extends JPanel implements Disposable {
     }
 
     private final class TalkHost implements Talks.Host {
-        @Override public String path() { return filePath(); }
+        /** The file whose lines are on screen, which is not yet the bar's file while that one loads. */
+        @Override public String path() { return panes.shownPath() != null ? panes.shownPath() : filePath(); }
 
         @Override public List<String> paths() {
             List<String> out = new ArrayList<>();

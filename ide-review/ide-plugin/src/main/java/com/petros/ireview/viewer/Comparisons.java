@@ -6,6 +6,7 @@ import com.intellij.diff.comparison.DiffTooBigException;
 import com.intellij.diff.fragments.LineFragment;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProgressManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,8 +15,10 @@ import java.util.List;
 final class Comparisons {
     private Comparisons() {}
 
+    /** Under a cancellable read action its indicator stops the diff, so a write action never waits for a big one. */
     static List<Hunk> hunks(List<String> left, List<String> right) {
-        return hunks(left, right, new EmptyProgressIndicator());
+        ProgressIndicator running = ProgressManager.getGlobalProgressIndicator();
+        return hunks(left, right, running != null ? running : new EmptyProgressIndicator());
     }
 
     /** In git's form; a diff too big for the IDE is one range over the middle that differs. */

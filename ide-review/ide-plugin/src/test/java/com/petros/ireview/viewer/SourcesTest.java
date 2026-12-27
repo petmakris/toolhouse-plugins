@@ -75,8 +75,20 @@ class SourcesTest {
         assertNull(Texts.of(new byte[]{'a', 0, 'b'}));
         assertNull(Texts.of(new byte[Texts.MAX_TEXT + 1]));
         assertEquals("a\nb\n", Texts.of("a\r\nb\r\n".getBytes(StandardCharsets.UTF_8)));
+        assertEquals("a\n", Texts.of("\uFEFFa\n".getBytes(StandardCharsets.UTF_8)), "the IDE's document has no byte order mark either");
         assertEquals("record", Texts.kind("A.java", "// a class\npublic record A("));
         assertEquals("annotation", Texts.kind("A.java", "public @interface A {"));
         assertEquals("python", Texts.kind("a.py", ""));
+    }
+
+    @Test void aSessionNewerThanTheRememberedChoiceIsShownFirst() {
+        var older = new WebDiffSessionClient.SessionInfo("261227-090000-a", "older");
+        var newer = new WebDiffSessionClient.SessionInfo("261227-100000-b", "newer");
+        // Git was chosen while "older" was the newest session: it stays until another session starts.
+        assertEquals("git:head", Sources.first(List.of(older), "git:head", older.sid()).key());
+        assertEquals("session:" + newer.sid(), Sources.first(List.of(newer, older), "git:head", older.sid()).key());
+        assertEquals("session:" + older.sid(), Sources.first(List.of(newer, older), "session:" + older.sid(), newer.sid()).key());
+        assertEquals("git:fork", Sources.first(List.of(), "", "").key());
+        assertEquals("session:" + newer.sid(), Sources.first(List.of(newer), "session:gone", newer.sid()).key());
     }
 }

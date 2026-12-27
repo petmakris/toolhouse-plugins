@@ -98,10 +98,6 @@ final class Sources implements Disposable {
         return listed;
     }
 
-    List<WebDiffSessionClient.SessionInfo> sessions() {
-        return sessions;
-    }
-
     /** Every choice, sessions first and newest first, then git. */
     List<Choice> choices() {
         List<Choice> out = new ArrayList<>();
@@ -112,11 +108,22 @@ final class Sources implements Disposable {
         return out;
     }
 
+    /** The sid of the newest session, or "". */
+    String newest() {
+        return sessions.isEmpty() ? "" : sessions.get(0).sid();
+    }
+
     /**
-     * What to show first: the remembered choice when it still exists, else the newest session, else git against the
-     * fork point.
+     * What to show first: a session newer than {@code newestThen} (the newest when the remembered choice was made), else
+     * the remembered choice when it still exists, else the newest session, else git against the fork point. A
+     * {@code /web-diff} run since the viewer was last used is what the reader wants to see.
      */
-    Choice first(String remembered) {
+    Choice first(String remembered, String newestThen) {
+        return first(sessions, remembered, newestThen);
+    }
+
+    static Choice first(List<WebDiffSessionClient.SessionInfo> sessions, String remembered, String newestThen) {
+        if (!sessions.isEmpty() && !sessions.get(0).sid().equals(newestThen)) return new Session(sessions.get(0).sid(), sessions.get(0).title());
         if (remembered != null && remembered.startsWith("git:")) return git(remembered);
         if (remembered != null && remembered.startsWith("session:")) {
             String sid = remembered.substring("session:".length());
