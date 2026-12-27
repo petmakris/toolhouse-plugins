@@ -34,9 +34,10 @@ body.full #edge:hover + #bar, body.full #bar:hover, body.full #bar:focus-within 
 .row.hid { display: none; }
 .imports { display: flex; align-items: center; gap: .5ch; width: 100%; padding-left: .5ch; font: inherit; color: var(--dim); } .imports:hover { color: var(--ink); background: var(--lift); }
 .imports svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.n { flex: none; width: calc(var(--digits) * 1ch + 1ch); padding-right: .5ch; text-align: right; color: var(--dim); user-select: none; cursor: pointer; font: inherit; line-height: inherit; align-self: stretch; display: block; }
+/* Narrow digits, two thirds of the code's size, as wide as the file's longest number and no wider. */
+.n { flex: none; width: calc(var(--digits) * .46em + .3em); padding: 0 .15em 0 0; text-align: right; color: var(--dim); user-select: none; cursor: pointer; font: 500 calc(var(--size) * .68)/calc(var(--size) * 1.5) "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0; align-self: stretch; display: block; }
 /* Without numbers a narrow strip stays, to comment on a line. */
-.bare .n { width: 1.2ch; padding: 0; color: transparent; overflow: hidden; } .bare .n:hover, .bare .n.said { color: transparent; } .bare .now .n:not(:hover, .said) { color: transparent; }
+.bare .n { width: 1em; padding: 0; color: transparent; overflow: hidden; } .bare .n:hover, .bare .n.said { color: transparent; } .bare .now .n:not(:hover, .said) { color: transparent; }
 button.n { display: flex; justify-content: flex-end; align-items: flex-start; }
 .n:hover, .n.said { background: var(--accent); color: var(--bg); }
 /* A line is never wrapped: one line of the file is one row, as in an editor. Both sides move sideways together. */
