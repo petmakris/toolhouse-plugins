@@ -211,6 +211,7 @@ function draw(keep) {
   drawMap();
   drawWide();
   showSpot(false);
+  light();
 }
 
 const unfolded = new Set();  // files whose imports are open
@@ -878,22 +879,42 @@ function block(text, lang, marks) {
 }
 const NICK = { js: "javascript", ts: "typescript", py: "python", yml: "yaml", sh: "shellscript", bash: "shellscript", zsh: "shellscript", shell: "shellscript", kt: "kotlin", dockerfile: "docker", md: "markdown" };
 
-// A file named in an answer opens here, with the cursor on its line.
-// The address may name a place, as #Name.java:42 or #src/Name.java:42.
+// The address may name a place, as #Name.java:42, #Name.java:42-50 or #src/Name.java:42.
 function linked() {
-  const [, name, line] = decodeURIComponent(location.hash).match(/^#(.+?)(?::(\d+))?$/) || [];
+  const [, name, line, last] = decodeURIComponent(location.hash).match(/^#(.+?)(?::(\d+)(?:-(\d+))?)?$/) || [];
   const i = name ? files.findIndex((f) => f.path === name || f.path.endsWith("/" + name)) : -1;
-  return i < 0 ? null : [i, Number(line) || 1];
+  return i < 0 ? null : [i, Number(line) || 1, Number(last) || 0];
+}
+// Lines that Claude points at. They stay lit until the reader clicks in the code or Claude points somewhere else.
+let shown = null;
+function light() {
+  for (const e of code.querySelectorAll(".lit")) e.classList.remove("lit", "top", "end");
+  if (!shown || !files[at] || shown.path !== files[at].path) return;
+  for (let line = shown.line; line <= shown.last; line++) {
+    const run = runAt(shown.side, line), side = run && run.closest(".side");
+    if (!side) continue;
+    side.classList.add("lit");
+    if (line === shown.line) side.classList.add("top");
+    if (line === shown.last) side.classList.add("end");
+  }
+}
+async function pointed() {
+  const { path, side, line, last } = (await api.fetchJSON("items/__point__")).body;
+  const i = files.findIndex((f) => f.path === path);
+  if (i >= 0) await openAt(i, line, last, side);
 }
 
-async function openAt(i, line) {
+// Opens a file with the cursor on a line, and lights the lines up to `last` when there is one.
+async function openAt(i, line, last = 0, side = files[i].status === "D" ? "l" : "r") {
   if (i !== at) await go(i);
   if (i !== at || !line) return;
-  const side = files[i].status === "D" ? "l" : "r";
-  if (!linesOf(side).length) return;
-  pos = { side, line: Math.min(line, linesOf(side).length), col: 0 };
+  const lines = linesOf(side).length;
+  if (!lines) return;
+  pos = { side, line: Math.min(line, lines), col: 0 };
   code.focus({ preventScroll: true });
   showSpot();
+  shown = last ? { path: files[i].path, side, line: pos.line, last: Math.min(Math.max(last, line), lines) } : null;
+  light();
   const run = runAt(side, pos.line);
   if (run) code.scrollTop += run.getBoundingClientRect().top - code.getBoundingClientRect().top - code.clientHeight / 4;
 }
@@ -923,7 +944,7 @@ function talk({ anchor, messages }) {
   messages.forEach((m, i) => {
     const agent = m.role === "agent", last = i === messages.length - 1;
     const msg = el("div", { className: "msg " + (agent ? "agent" : "user") },
-      ...prose(m.text, { el, paths, open: openAt, code: block, choose: agent && last ? (c) => send(anchor, c, say) : null }));
+      ...prose(m.text, { el, paths, open: (i, line) => openAt(i, line), code: block, choose: agent && last ? (c) => send(anchor, c, say) : null }));
     if (m.ts) msg.title = new Date(m.ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     flow.append(msg);
   });
@@ -995,7 +1016,7 @@ code.addEventListener("click", (e) => {
   focusBox(anchor);
 });
 let pressed = false, before = null;
-code.addEventListener("pointerdown", (e) => { pressed = e.button === 0 && !e.target.closest(".n, .talk"); if (pressed) { before = pos; caret.remove(); } });
+code.addEventListener("pointerdown", (e) => { pressed = e.button === 0 && !e.target.closest(".n, .talk"); if (pressed) { before = pos; caret.remove(); if (shown) { shown = null; light(); } } });
 document.addEventListener("pointerup", (e) => { if (pressed) setTimeout(() => takeSelection(e)); pressed = false; });
 document.addEventListener("copy", (e) => {
   if (!pos || (document.activeElement && document.activeElement.closest("textarea:not(#typed)"))) return;
@@ -1068,6 +1089,7 @@ function follow({ kind, anchor, initial }) {
   if (kind !== "item") return;
   if (anchor === "__live__") return void beat();
   if (anchor === "__edit__") return;
+  if (anchor === "__point__") return void pointed().catch((e) => console.warn("the place was not shown", e));
   if (anchor === "__saved__") return void savedNow();
   clearTimeout(pending);  // one push writes many items; one redraw answers them all
   pending = setTimeout(() => void update().catch((e) => console.warn("the files changed again while they were read", e)), 150);
@@ -1098,6 +1120,7 @@ async function update() {
       asking = { ...asking, line, anchor };
     }
   }
+  if (shown && shown.path === path) shown = { ...shown, line: to(shown.side, shown.line), last: to(shown.side, shown.last) };
   at = same; doc = next; change = Math.min(change, doc.changes.length - 1);
   draw(false);
   if (row) {

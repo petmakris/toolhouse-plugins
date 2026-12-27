@@ -42,9 +42,18 @@ older copy. The left side, a pull request, a deleted file and a file with CRLF l
 
 A pull request or two commits do not follow by themselves: after a push, run the same command with `--sid <sid>`.
 
-## Point at a line
+## Point at code
 
-Add `#Name.java:45` to the page's address: it opens that file with the cursor on that line.
+When the user asks to see code, or an explanation rests on certain lines, move their open page there in the same turn:
+
+```bash
+ide-review-run web_diff.point --sid <sid> Name.java:200-206
+```
+
+The page opens the file and frames those lines until the user clicks in the code. One line is `Name.java:42`; `--left` is
+the old side. The command prints the lines it framed: check that they are the ones meant. Show one place at a time, say in
+one or two sentences what it does, and go to the next when the user says so. When the page is not open, open its address
+with `#Name.java:200-206` at the end, which shows the same.
 
 ## Answer a comment
 

@@ -374,3 +374,18 @@ def test_the_shared_cases_hold_for_the_page_and_push():
     assert {p: push.language(p) for p in CASES["languages"]} == CASES["languages"]
     ruled = {"src/File." + ext for ext, lang in push.LANGS.items() if lang in push.IMPORTS}
     assert ruled <= set(CASES["languages"]), "every extension with an import rule is a case, so the viewer knows it too"
+
+
+def test_a_place_is_checked_against_the_diff_before_the_page_moves(monkeypatch):
+    from skills.web_diff import point
+    files = [{"path": p, "id": "file:%d" % i, "status": "M"} for i, p in enumerate(["a/Shop.java", "b/Shop.java", "b/Cart.java"])]
+    store, sent = {"__files__": {"files": files}} | {f["id"]: {"left": "old\n", "right": "one\ntwo\nthree\n"} for f in files}, []
+    monkeypatch.setattr(point.wc, "get_item", lambda sid, anchor, **_: {"body": store[anchor]})
+    monkeypatch.setattr(point.wc, "put_items", lambda sid, items, **_: sent.append(items["__point__"]))
+    assert point.point("s", "Cart.java:2-3") == "2  two\n3  three"
+    assert {k: sent[0][k] for k in ("path", "side", "line", "last")} == {"path": "b/Cart.java", "side": "r", "line": 2, "last": 3}
+    assert point.point("s", "b/Shop.java:1", left=True) == "1  old"
+    for wrong in ("Shop.java:1", "None.java:1", "Cart.java:9", "Cart.java:3-2", "Cart.java"):
+        with pytest.raises(ValueError):
+            point.point("s", wrong)
+    assert len(sent) == 2
