@@ -12,11 +12,13 @@ import java.util.Map;
 
 /**
  * What the viewer keeps across restarts, as one JSON text: the text size and the line numbers switch for every diff,
- * and for each checkout the last file, the source picked, the closed folders, the seen marks of each source, the unsent
- * comments and the closed conversations. No IntelliJ imports; {@code ViewerStore} saves it with the IDE's settings.
+ * and for each checkout the last file, the source picked, the view (All or Unstaged), the two hide switches, the closed
+ * folders, the viewed marks of each source and view, the unsent comments and the closed conversations. No IntelliJ imports; {@code ViewerStore} saves it with the IDE's settings.
  */
 public final class ViewerMemory {
-    /** Seen marks are kept for this many sources of a checkout, the newest. */
+    /** The viewed marks of a source's Unstaged view are kept under its key with this after it. */
+    public static final String UNSTAGED = "|unstaged";
+    /** Viewed marks are kept for this many sources (and views) of a checkout, the newest. */
     static final int SOURCES_KEPT = 20;
     private static final Gson GSON = new GsonBuilder().create();
 
@@ -30,6 +32,12 @@ public final class ViewerMemory {
         public String base = "";
         /** The sid of the newest session when {@code base} was chosen: a newer one is shown first. */
         public String newest = "";
+        /** "all", or "unstaged": only what is not staged, against what is. */
+        public String view = "all";
+        /** Test code leaves the tree, the counts and the keys. Off from the start. */
+        public boolean hideTests;
+        /** A viewed file leaves the tree, the counts and the keys. On from the start. */
+        public boolean hideViewed = true;
         public List<String> closed = new ArrayList<>();
         /** Source key → path → the version the file had when it was marked seen. */
         public LinkedHashMap<String, Map<String, String>> seen = new LinkedHashMap<>();
@@ -47,6 +55,7 @@ public final class ViewerMemory {
         if (c.lastFile == null) c.lastFile = "";
         if (c.base == null) c.base = "";
         if (c.newest == null) c.newest = "";
+        if (c.view == null) c.view = "all";
         return c;
     }
 
@@ -68,6 +77,40 @@ public final class ViewerMemory {
         else s.remove(path);
         while (c.seen.size() > SOURCES_KEPT) c.seen.remove(c.seen.keySet().iterator().next());
         return now;
+    }
+
+    /** Marks a file viewed or not. */
+    public void setSeen(String root, String source, String path, String version, boolean on) {
+        boolean now = seen(root, source, path, version);
+        if (now != on && !(on && (version == null || version.isEmpty()))) toggleSeen(root, source, path, version);
+    }
+
+    /** Takes every viewed mark of a source, both views, off; the answer puts them back with {@link #putBack}. */
+    public Map<String, Map<String, String>> unmarkAll(String root, String source) {
+        Checkout c = checkout(root);
+        Map<String, Map<String, String>> taken = new LinkedHashMap<>();
+        for (String key : List.of(source, source + UNSTAGED)) {
+            Map<String, String> s = c.seen.get(key);
+            if (s != null && !s.isEmpty()) taken.put(key, new HashMap<>(s));
+            if (s != null) s.clear();
+        }
+        return taken;
+    }
+
+    /** The marks {@link #unmarkAll} took, back; a mark set since stays as it is. */
+    public void putBack(String root, Map<String, Map<String, String>> taken) {
+        Checkout c = checkout(root);
+        for (Map.Entry<String, Map<String, String>> e : taken.entrySet()) {
+            Map<String, String> s = c.seen.computeIfAbsent(e.getKey(), k -> new HashMap<>());
+            for (Map.Entry<String, String> m : e.getValue().entrySet()) s.putIfAbsent(m.getKey(), m.getValue());
+        }
+    }
+
+    /** True when a source has a viewed mark in either view. */
+    public boolean anySeen(String root, String source) {
+        Checkout c = checkout(root);
+        for (String key : List.of(source, source + UNSTAGED)) if (c.seen.get(key) != null && !c.seen.get(key).isEmpty()) return true;
+        return false;
     }
 
     public String json() {

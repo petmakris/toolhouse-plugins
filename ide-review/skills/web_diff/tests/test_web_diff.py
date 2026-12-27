@@ -158,12 +158,10 @@ def test_files_are_a_tree_of_modules_and_folders_in_the_order_it_shows():
 
 
 def test_test_code_is_told_from_production_code():
-    tests = ["shop/src/test/java/com/acme/ATest.java", "src/integrationTest/java/A.java", "src/testFixtures/java/A.java", "src/test/resources/a.json",
-             "ui/src/cart.test.ts", "ui/src/__tests__/cart.ts", "tests/test_cart.py", "lib/test_cart.py", "cart_test.go", "e2e/cart.ts"]
-    code = ["shop/src/main/java/com/acme/A.java", "src/main/java/com/acme/test/Probe.java", "src/latest/java/A.java", "ui/src/contest.ts",
-            "docs/testing.md", "src/main/resources/test/a.json", "ui/src/attest/key.ts"]
-    got = node("import { isTest } from %s; process.stdout.write(JSON.stringify(%s.map(isTest)));" % (json.dumps((HERE / "static/tree.js").as_uri()), json.dumps(tests + code)))
-    assert got == [True] * len(tests) + [False] * len(code)
+    # The IntelliJ viewer's TestPaths runs the same cases (TestPathsTest).
+    cases = json.loads((HERE / "tests/test_paths_cases.json").read_text())
+    got = node("import { isTest } from %s; process.stdout.write(JSON.stringify(%s.map(isTest)));" % (json.dumps((HERE / "static/tree.js").as_uri()), json.dumps(cases["tests"] + cases["code"])))
+    assert got == [True] * len(cases["tests"]) + [False] * len(cases["code"])
 
 
 def test_an_answer_names_files_of_the_diff_and_marks_diff_fences_as_the_cases_say():
@@ -450,6 +448,15 @@ def test_a_place_is_checked_against_the_diff_before_the_page_moves(monkeypatch):
         with pytest.raises(ValueError):
             point.point("s", wrong)
     assert len(sent) == 2
+
+
+def test_a_page_address_with_a_place_names_the_session_and_the_place():
+    # A link Claude wrote in a reply, clicked in the terminal, is handed to web_diff.point as it is.
+    from skills.web_diff import point
+    assert point.from_address("https://box.example/s/261227-101500-ab12/#Cart.java:12-20") == ("261227-101500-ab12", "Cart.java:12-20")
+    assert point.from_address("http://box.example:3080/s/s1/#b/My%20Cart.java:4~") == ("s1", "b/My Cart.java:4")
+    for wrong in ("https://box.example/s/s1/", "https://box.example/x/s1/#Cart.java:1", "Cart.java:1"):
+        assert point.from_address(wrong) is None
 
 
 def test_the_place_of_the_reader_is_printed_with_its_lines(monkeypatch):

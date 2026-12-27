@@ -43,7 +43,7 @@ public final class WebDiffSource implements DiffSource {
         this.sid = sid;
         this.follow = new WebDiffSessionClient.Listener() {
             @Override public void onItemChanged(String from, String anchor, long version) {
-                if (!sid.equals(from) || !(anchor.equals("__files__") || anchor.startsWith("file:"))) return;
+                if (!sid.equals(from) || !(anchor.equals("__files__") || anchor.startsWith("file:") || anchor.startsWith(UNSTAGED))) return;
                 synchronized (changedIds) { changedIds.add(anchor); }
                 // One push writes many items: one answer for all of them.
                 settle.poke();
@@ -100,16 +100,23 @@ public final class WebDiffSource implements DiffSource {
     @Override public boolean comments() { return true; }
 
     @Override public CompletableFuture<List<DiffFile>> files() {
+        return listing().thenApply(Listing::all);
+    }
+
+    /** A page of the files on disk has a second list, {@code unstaged}: what is not staged, against what is. */
+    @Override public CompletableFuture<Listing> listing() {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 meta();
                 JsonObject body = client.item(sid, "__files__");
-                List<DiffFile> out = parseFiles(body);
+                List<DiffFile> out = parseFiles(body, "files");
+                List<DiffFile> part = body != null && body.has("unstaged") && body.get("unstaged").isJsonArray() ? parseFiles(body, "unstaged") : null;
                 versions = versions(client.poll(sid));
                 Map<String, String> ids = new HashMap<>();
                 for (DiffFile f : out) ids.put(f.id(), f.path());
+                if (part != null) for (DiffFile f : part) ids.put(f.id(), f.path());
                 pathOfId = ids;
-                return out;
+                return new Listing(out, part);
             } catch (IOException e) {
                 throw new IllegalStateException(e.getMessage(), e);
             }
@@ -132,9 +139,13 @@ public final class WebDiffSource implements DiffSource {
     }
 
     static List<DiffFile> parseFiles(JsonObject body) {
+        return parseFiles(body, "files");
+    }
+
+    static List<DiffFile> parseFiles(JsonObject body, String list) {
         List<DiffFile> out = new ArrayList<>();
-        if (body == null || !body.has("files")) return out;
-        for (JsonElement e : body.getAsJsonArray("files")) {
+        if (body == null || !body.has(list) || !body.get(list).isJsonArray()) return out;
+        for (JsonElement e : body.getAsJsonArray(list)) {
             JsonObject f = e.getAsJsonObject();
             String path = WebDiffSessionClient.str(f, "path");
             String old = f.has("old") ? WebDiffSessionClient.str(f, "old") : path;

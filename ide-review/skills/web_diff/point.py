@@ -5,12 +5,24 @@ import argparse
 import re
 import sys
 import time
+from urllib.parse import unquote, urlsplit
 
 from webcompanion import api as wc
 
 from skills.web_diff.push import KIND, split_lines
 
 PLACE = re.compile(r"(.+?):(\d+)(?:-(\d+))?")
+ADDRESS_PATH = re.compile(r"/s/([^/]+)/?")
+
+
+def from_address(text: str):
+    """The sid and the place of a page address, `https://<host>/s/<sid>/#Name.java:12-20`; None for anything else."""
+    if not re.match(r"https?://", text):
+        return None
+    url = urlsplit(text)
+    m = ADDRESS_PATH.fullmatch(url.path)
+    place = unquote(url.fragment).rstrip("~")
+    return (m[1], place) if m and place else None
 
 
 def point(sid: str, place: str, left: bool = False) -> str:
@@ -33,10 +45,15 @@ def point(sid: str, place: str, left: bool = False) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="web_diff.point", description=__doc__)
-    ap.add_argument("place", help="Name.java:42, or Name.java:42-50 for a block")
-    ap.add_argument("--sid", required=True, help="the open page")
+    ap.add_argument("place", help="Name.java:42, Name.java:42-50 for a block, or a page address with a place: https://<host>/s/<sid>/#Name.java:42-50")
+    ap.add_argument("--sid", help="the open page; not needed with a page address")
     ap.add_argument("--left", action="store_true", help="the old side")
     a = ap.parse_args(argv)
+    linked = from_address(a.place)
+    if linked:
+        a.sid, a.place = linked
+    elif not a.sid:
+        ap.error("give --sid, or a page address with a place")
     res, rc = wc.run_cli("web_diff point", point, a.sid, a.place, a.left, also=(ValueError,))
     if not rc:
         print(res)

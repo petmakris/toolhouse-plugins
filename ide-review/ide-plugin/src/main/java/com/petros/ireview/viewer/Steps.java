@@ -39,7 +39,20 @@ public final class Steps {
         return next;
     }
 
-    /** The next file in direction {@code by} with something to read: one whose imports alone changed is passed over. */
+    /**
+     * The first file to read from {@code i} on, else from the top, else {@code i} itself, as the page's {@code nearest}:
+     * {@code skip} marks the files with nothing to read (hidden, viewed, or only imports changed).
+     */
+    public static int nearest(boolean[] skip, int i) {
+        for (int k = Math.max(0, i); k < skip.length; k++) if (!skip[k]) return k;
+        for (int k = 0; k < skip.length; k++) if (!skip[k]) return k;
+        return i;
+    }
+
+    /**
+     * The next file in direction {@code by} with something to read: one that is hidden or viewed, or whose imports alone
+     * changed, is passed over ({@code quiet} marks them).
+     */
     public static int beyond(boolean[] quiet, int at, int by) {
         int i = at + by;
         while (i >= 0 && i < quiet.length && quiet[i]) i += by;

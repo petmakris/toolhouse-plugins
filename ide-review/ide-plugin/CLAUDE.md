@@ -174,11 +174,14 @@ logic, the shared cases decide.
 - **Which source first:** a session newer than the one that was newest when the remembered source was chosen
   (`ViewerMemory.Checkout.newest`), else the remembered source, else the newest session, else git against the fork point
   (`Sources.first`). A `/web-diff` run since the viewer was last used is what the reader wants to see.
-- **Surface, measured at 2560×1440 with the tool windows closed** (viewer 2478×1327): gap 0 px, bar 28 px, code 95.5 %
-  of the viewer with numbers on; full screen 97.7 % (98.8 % for a file in one editor). The design's 97 % cannot be reached
-  with the 28 px bar and the IDE's gutter: the bar takes 2.1 %, and each gutter is 30 px (4 px, the numbers, the New UI's
-  gap and free-painter area after them, which `EditorGutterLayout` fixes and no public API removes). The numbers switch
-  keeps the 30 px strip.
+- **Surface, measured at 2560×1440 with the tool windows closed** (viewer 2480×1324): gap 0 px, bar 28 px, code 95.7 %
+  of the viewer with numbers on; full screen 97.8 %. Each gutter is only as wide as its numbers (28 px for three digits at
+  13 pt): `ViewerEditor.fitGutter` cuts the gutter's viewport after the numbers, because the New UI keeps a gap and a
+  separator after them that no setting removes (`EditorGutterLayout`); the free-painter areas are off
+  (`EditorGutterFreePainterAreaState.HIDE`). A line is at most 1.5 times the text size high, as the page's rows
+  (`ViewerEditor.fitLines` lowers the scheme's line spacing for the viewer's editors only). Against the page at 12 px in a
+  2560×1440 window, both in full screen: 80 rows each, and 179 columns a side against the page's 175. The right scroll bar
+  stands over the code and takes no width.
 - **Ways in:** the action `com.petros.ireview.viewer.Open` ("Diff Viewer": Find Action, the Git main menu, ⌘I on the Mac
   keymaps). ⌘I was the closest to free: on the Mac it is bound only to the Database view's Properties action. It is in
   the owner's shared keymap (`review.diff-viewer`). A session that starts while
@@ -194,9 +197,26 @@ logic, the shared cases decide.
   decides where each stands and whether it is open, as the page's `placeThreads` and `isShut`. A comment is sent as the
   page sends it (`WebDiffSessionClient.say`: `api/submit`, then the reader's words into `threads/<anchor>`). A card's
   box takes the focus only once the card is on screen (`Talks.focus` retries), or typing would go into the code.
+- **Review features, as the page's** (`skills/web_diff/SKILL.md`, "The page"; `page.js` `isOut`, `beyond`, `nearest`,
+  `arrange`, `setView`, `pointed`):
+  - **Hide tests** and **Hide viewed**, chips at the top of the tree (`Chip`) and switches in the settings. A hidden file
+    leaves the tree, the counts and next and previous (file and change, `Steps.beyond` and `nearest`); a file with
+    unsaved text is never hidden, and a link or a point still opens a hidden file (the bar then shows "–/46").
+    `TestPaths` ports the page's `isTest`; both run `skills/web_diff/tests/test_paths_cases.json`.
+  - **Viewed** marks are kept per source and per view; the tick in the tree sets one; a file whose content changed is not
+    viewed any more (its version changed). Unmark all viewed becomes Undo until the settings close.
+  - **All and Unstaged** (`DiffSource.listing`): a session's `__files__` has both lists, and `GitDiffSource` lists the disk
+    against the base and against the index. The left side of Unstaged is what is staged, and its conversations have the
+    page's `staged` anchors. `IndexWatch` (Java's `WatchService` on the git folder) relists when git writes the index or
+    HEAD, so staging in a terminal moves a file out of Unstaged at once; the IDE's own watcher waits for the window's focus.
+  - **Settings** (`SettingsPanel`): at the right over the code, beside the tree, opened by the bar's gear, closed by Esc
+    or a click outside. It lists the keys as the keymap has them now.
+  - **Claude points at code:** the viewer follows the shown session's `__point__` (`DiffViewer.point`): the file opens,
+    the lines are framed (`DiffPanes.frame`) until a click in the code, and the viewer's tab is chosen in its window. It
+    writes `__here__` as the page does (`tellNow`), so `web_diff.here` reads the place in IntelliJ too.
 - **Kept across restarts:** `ViewerMemory` (no IntelliJ import, JSON) in `ViewerStore` (`ide-review-diff-viewer.xml`):
-  text size, line numbers, and per checkout the last file, the source, closed folders, seen marks per source, drafts,
-  closed conversations. A git file's version hashes its texts and its status *name*: an enum's own hash changes with
+  text size, line numbers, and per checkout the last file, the source, the view, the two hide switches, closed folders,
+  viewed marks per source and view, drafts, closed conversations. A git file's version hashes its texts and its status *name*: an enum's own hash changes with
   every run.
 - **Full screen** (`FullScreen`): the viewer's body moves into the IDE frame's `JLayeredPane` at
   `PALETTE_LAYER + 50`, over the tabs, tool windows, toolbar and status bar and under every popup (completion, go to
@@ -259,6 +279,8 @@ the harness's own the keys the owner's keymap has: NextDiff and PreviousDiff on 
 | `vstate`, `vmeasure`, `sources`, `tooltips`, `memory` | What the viewer shows, its surface, the source list, the bar's tooltips, what is kept |
 
 | `dump <name>` | The viewer's components with bounds, visibility and label text |
+| `vview all\|unstaged`, `vhide tests\|viewed`, `vtick <path>`, `vunmark <name>`, `vfont <n>` | The bar's view, a chip of the open tree, a tick in the tree, the settings' Unmark all viewed or Undo, the code's size |
+| `vlisted <name>`, `vclickcode left\|right` | What the tree lists, the views, the frame, rows and columns visible; a press in the code |
 | `doctiming <path> <n>` | `n` typed lines into a project file's document, with no viewer: the IDE's own cost |
 
 `timing` also samples the UI thread and every thread in a read action while it types, into `profile <name>`.
@@ -268,9 +290,9 @@ thread and disposables left behind are reported in `idea.log` (`.intellijPlatfor
 
 Jobs that build on the panes add their own commands to `Harness.command`.
 
-## To build: links from a reply to the Diff Viewer
+## Links from a reply to the Diff Viewer
 
 A walkthrough in Claude Code is a list of short sentences, each one a link to the lines it speaks about (`skills/web_diff/SKILL.md`,
-"Point at code"). Those links open the web page only. The Diff Viewer needs the same: a click brings the open viewer to
-that file and frames the lines, with no new window or tab. Claude Code opens only `http` and `https` addresses, so the
-link stays a web address and something on the computer hands it to IntelliJ, as the link app does for the page.
+"Point at code"). `web_diff.point` takes such a link's address as it is and writes the session's `__point__`, which the
+open page and the Diff Viewer both follow. What hands a click in the terminal to that command is still to build: Claude Code
+opens only `http` and `https` addresses, so the link stays a web address.

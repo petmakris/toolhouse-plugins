@@ -43,6 +43,9 @@ final class Talks implements Disposable {
 
         /** The focus goes back to the code. */
         void focusCode();
+
+        /** The Unstaged view is on: the left side is what is staged. */
+        default boolean unstaged() { return false; }
     }
 
     private record Card(String anchor, Side side, int line, Conversation conversation, Disposable handle, List<TalkThread.Message> messages) {}
@@ -144,7 +147,7 @@ final class Talks implements Disposable {
         DiffModel m = panes.model();
         if (a == null || m == null || !a.path().equals(host.path())) return;
         int line = LineFollow.follows(a.side() == Side.LEFT ? wasLeft : wasRight, m.lines(a.side()), a.line());
-        String next = Anchors.of(a.path(), a.side(), line);
+        String next = Anchors.of(a.path(), a.side(), line, a.staged());
         if (next.equals(asking)) return;
         Map<String, String> drafts = host.memory().drafts;
         String d = drafts.remove(asking);
@@ -159,7 +162,7 @@ final class Talks implements Disposable {
         if (!on() || path == null || m == null) return;
         String anchor = null;
         for (TalkPlaces.Place p : places(path, m)) if (p.side() == side && p.line() == line) anchor = p.anchor();
-        if (anchor == null) anchor = Anchors.of(path, side, line);
+        if (anchor == null) anchor = Anchors.of(path, side, line, host.unstaged());
         if (cards.containsKey(anchor)) {
             dismiss(anchor);
             return;
@@ -168,6 +171,12 @@ final class Talks implements Disposable {
         else asking = anchor;
         place();
         focus(anchor);
+    }
+
+    /** The view changed: a comment not yet sent is put away, its text kept as a draft. */
+    void dropAsking() {
+        asking = null;
+        place();
     }
 
     /** ✕ or Esc: the card closes; what was typed stays, and a conversation stays behind its marked number. */
@@ -218,7 +227,7 @@ final class Talks implements Disposable {
     // ── what stands on screen ───────────────────────────────────────────────
 
     private List<TalkPlaces.Place> places(String path, DiffModel m) {
-        return TalkPlaces.of(path, m.lines(Side.LEFT), m.lines(Side.RIGHT), talks, host.memory().shut, asking);
+        return TalkPlaces.of(path, m.lines(Side.LEFT), m.lines(Side.RIGHT), talks, host.memory().shut, asking, host.unstaged());
     }
 
     private void place() {

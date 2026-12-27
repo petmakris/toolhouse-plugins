@@ -58,12 +58,14 @@ public final class GitDiffSource implements DiffSource {
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     /** A listing after saves runs on {@link #exec}, the thread of every other listing, so two never overlap. */
     private final Settle settle = new Settle(this::relistLater, 250);
-    /** The left text of each path at the base the last listing used. */
+    /** The left text of each path at the base the last listing used; an unstaged file's under its id, against what is staged. */
     private final Map<String, String> lefts = new HashMap<>();
     private volatile String baseSha = "";
     private volatile List<DiffFile> last = List.of();
+    private volatile List<DiffFile> lastUnstaged = List.of();
     private volatile Map<String, String> versions = Map.of();
     private volatile boolean disposed;
+    private IndexWatch indexWatch;
 
     public GitDiffSource(@NotNull Project project, @NotNull Path root, @NotNull Base base) {
         this.project = project;
@@ -87,20 +89,27 @@ public final class GitDiffSource implements DiffSource {
     @Override public boolean comments() { return false; }
 
     @Override public CompletableFuture<List<DiffFile>> files() {
+        return listing().thenApply(Listing::all);
+    }
+
+    /** Every change since the base, and only what is not staged, against what is staged. */
+    @Override public CompletableFuture<Listing> listing() {
         return CompletableFuture.supplyAsync(this::list, exec);
     }
 
     @Override public String version(DiffFile file) {
-        return versions.getOrDefault(file.path(), "");
+        return versions.getOrDefault(file.id(), "");
     }
 
     @Override public CompletableFuture<FileSides> load(DiffFile file) {
         return CompletableFuture.supplyAsync(() -> {
+            boolean part = file.id().startsWith(UNSTAGED);
             String left;
-            synchronized (lefts) { left = lefts.get(file.oldPath()); }
+            synchronized (lefts) { left = lefts.get(part ? file.id() : file.oldPath()); }
             if (left == null && file.status() != DiffFile.Status.ADDED) {
                 try {
-                    byte[] b = git.show(baseSha, List.of(file.oldPath())).get(file.oldPath());
+                    // "" as the revision is the index: what is staged.
+                    byte[] b = git.show(part ? "" : baseSha, List.of(file.oldPath())).get(file.oldPath());
                     left = b == null ? "" : Texts.of(b);
                 } catch (IOException e) {
                     throw new IllegalStateException(e.getMessage(), e);
@@ -121,6 +130,16 @@ public final class GitDiffSource implements DiffSource {
 
     @Override public void dispose() {
         disposed = true;
+        synchronized (this) {
+            if (indexWatch != null) {
+                try {
+                    indexWatch.close();
+                } catch (IOException e) {
+                    // closed already
+                }
+                indexWatch = null;
+            }
+        }
         settle.close();
         listeners.clear();
         exec.shutdownNow();
@@ -128,40 +147,64 @@ public final class GitDiffSource implements DiffSource {
 
     // ── listing ─────────────────────────────────────────────────────────────
 
-    private List<DiffFile> list() {
+    private Listing list() {
         try {
+            watchIndex();
             baseSha = git.text("rev-parse", "--verify", resolveBase() + "^{commit}");
-            List<String[]> rows = new ArrayList<>(GitCli.nameStatus(git.run("diff", "-z", "-M", "--name-status", baseSha, "--")));
+            List<String> untracked = new ArrayList<>();
             for (String p : new String(git.run("ls-files", "--others", "--exclude-standard", "-z"), StandardCharsets.UTF_8).split("\0")) {
                 // A nested repository is listed as "sub/": it is not a file.
-                if (!p.isEmpty() && !p.endsWith("/")) rows.add(new String[]{"A", p, p});
+                if (!p.isEmpty() && !p.endsWith("/")) untracked.add(p);
             }
-            List<String> olds = rows.stream().filter(r -> !r[0].equals("A")).map(r -> r[1]).distinct().toList();
-            Map<String, byte[]> shown = git.show(baseSha, olds);
-            List<DiffFile> out = new ArrayList<>();
             Map<String, String> nextLefts = new HashMap<>();
             Map<String, String> nextVersions = new HashMap<>();
-            for (String[] r : rows) {
-                DiffFile.Status status = DiffFile.Status.of(r[0]);
-                String left = status == DiffFile.Status.ADDED ? "" : textOrNull(shown.get(r[1]));
-                VirtualFile vf = status == DiffFile.Status.DELETED ? null : find(r[2]);
-                String right = status == DiffFile.Status.DELETED ? "" : vf != null ? readText(vf) : diskText(r[2]);
-                boolean binary = left == null || right == null;
-                if (!binary) nextLefts.put(r[1], left);
-                nextVersions.put(r[2], Integer.toHexString(Objects.hash(baseSha, status.name(), left, right)));
-                out.add(describe(r[2], r[1], status, binary ? "" : left, binary ? "" : right, binary));
-            }
+            List<DiffFile> all = against(baseSha, "", untracked, nextLefts, nextVersions);
+            List<DiffFile> part = against("", UNSTAGED, untracked, nextLefts, nextVersions);
             synchronized (lefts) {
                 lefts.clear();
                 lefts.putAll(nextLefts);
             }
-            out.sort(Comparator.comparing(DiffFile::path));
             versions = nextVersions;
-            last = out;
-            return out;
+            last = all;
+            lastUnstaged = part;
+            return new Listing(all, part);
         } catch (IOException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
+    }
+
+    /**
+     * The files on disk against {@code rev}, or against the index when it is "". The ids start with {@code prefix};
+     * the left texts and the versions are put by id.
+     */
+    private List<DiffFile> against(String rev, String prefix, List<String> untracked, Map<String, String> lefts, Map<String, String> versions) throws IOException {
+        List<String[]> rows = new ArrayList<>(rev.isEmpty()
+            ? GitCli.nameStatus(git.run("diff", "-z", "-M", "--name-status", "--"))
+            : GitCli.nameStatus(git.run("diff", "-z", "-M", "--name-status", rev, "--")));
+        if (rev.isEmpty()) {
+            // Git names a file in the middle of a merge twice, and nothing single is staged for it.
+            Set<String> merging = new HashSet<>();
+            for (String[] r : rows) if (r[0].startsWith("U")) merging.add(r[2]);
+            rows.removeIf(r -> merging.contains(r[2]));
+        }
+        for (String p : untracked) rows.add(new String[]{"A", p, p});
+        List<String> olds = rows.stream().filter(r -> !r[0].equals("A")).map(r -> r[1]).distinct().toList();
+        Map<String, byte[]> shown = git.show(rev, olds);
+        List<DiffFile> out = new ArrayList<>();
+        for (String[] r : rows) {
+            DiffFile.Status status = DiffFile.Status.of(r[0]);
+            String left = status == DiffFile.Status.ADDED ? "" : textOrNull(shown.get(r[1]));
+            VirtualFile vf = status == DiffFile.Status.DELETED ? null : find(r[2]);
+            String right = status == DiffFile.Status.DELETED ? "" : vf != null ? readText(vf) : diskText(r[2]);
+            boolean binary = left == null || right == null;
+            String id = prefix.isEmpty() ? r[2] : prefix + r[2];
+            if (!binary) lefts.put(prefix.isEmpty() ? r[1] : id, left);
+            versions.put(id, Integer.toHexString(Objects.hash(rev, status.name(), left, right)));
+            DiffFile f = describe(r[2], r[1], status, binary ? "" : left, binary ? "" : right, binary);
+            out.add(prefix.isEmpty() ? f : new DiffFile(id, f.path(), f.oldPath(), f.status(), f.kind(), f.added(), f.removed(), f.quiet(), f.binary()));
+        }
+        out.sort(Comparator.comparing(DiffFile::path));
+        return out;
     }
 
     static DiffFile describe(String path, String old, DiffFile.Status status, String left, String right, boolean binary) {
@@ -197,6 +240,16 @@ public final class GitDiffSource implements DiffSource {
 
     // ── following the disk ──────────────────────────────────────────────────
 
+    /** Staging in a terminal is seen at once, not when the IDE window next gets the focus. Started by the first listing. */
+    private synchronized void watchIndex() {
+        if (indexWatch != null || disposed) return;
+        try {
+            indexWatch = new IndexWatch(Path.of(git.text("rev-parse", "--absolute-git-dir")), settle::poke);
+        } catch (IOException e) {
+            LOG.info("diff viewer: the index is not watched: " + e.getMessage());
+        }
+    }
+
     private boolean concerns(String path) {
         String root = git.root().toString();
         if (!path.startsWith(root + "/")) return false;
@@ -215,15 +268,17 @@ public final class GitDiffSource implements DiffSource {
 
     private void relist() {
         if (disposed) return;
-        List<DiffFile> before = last;
-        List<DiffFile> now;
+        List<DiffFile> before = last, beforePart = lastUnstaged;
+        Listing now;
         try {
             now = list();
         } catch (RuntimeException e) {
             LOG.info("diff viewer: listing failed: " + e.getMessage());
             return;
         }
-        List<String> changed = changedPaths(before, now);
+        Set<String> paths = new LinkedHashSet<>(changedPaths(before, now.all()));
+        paths.addAll(changedPaths(beforePart, now.unstaged()));
+        List<String> changed = new ArrayList<>(paths);
         if (!changed.isEmpty()) for (Listener l : listeners) l.filesChanged(changed);
     }
 

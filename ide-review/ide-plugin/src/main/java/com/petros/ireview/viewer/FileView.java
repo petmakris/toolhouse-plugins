@@ -60,6 +60,9 @@ final class FileView implements Disposable {
         void modelChanged(FileView view);
 
         void importsToggled(FileView view, boolean open);
+
+        /** A click in the code itself, not in the gutter. */
+        default void codeClicked(Side side) {}
     }
 
     final FileSides sides;
@@ -127,6 +130,7 @@ final class FileView implements Disposable {
             EditorEx ed = e.getValue();
             ed.addEditorMouseListener(new EditorMouseListener() {
                 @Override public void mousePressed(@NotNull EditorMouseEvent ev) {
+                    if (ev.getArea() == EditorMouseEventArea.EDITING_AREA) host.codeClicked(side);
                     // The numbers, or the strip that stays without them: anywhere in the gutter.
                     if (ev.getArea() == EditorMouseEventArea.EDITING_AREA || ev.getArea() == null
                         || ev.getMouseEvent().getButton() != MouseEvent.BUTTON1) return;

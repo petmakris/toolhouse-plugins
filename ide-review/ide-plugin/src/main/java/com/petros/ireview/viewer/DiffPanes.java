@@ -54,6 +54,9 @@ public final class DiffPanes extends JPanel implements Disposable {
 
         /** The imports of the file were opened or closed. */
         default void importsToggled(boolean open) {}
+
+        /** A click in the code of a side. */
+        default void codeClicked(Side side) {}
     }
 
     /** Where a newly shown file opens. */
@@ -72,6 +75,8 @@ public final class DiffPanes extends JPanel implements Disposable {
     private final Set<String> openImports = new HashSet<>();
     private FileView view;
     private JComponent empty;
+    /** The frame around lines Claude pointed at, or null. */
+    private com.intellij.openapi.editor.markup.RangeHighlighter frame;
     /** The path of the file on screen, a binary one included. */
     private String shownPath;
     private boolean numbers = true;
@@ -184,6 +189,10 @@ public final class DiffPanes extends JPanel implements Disposable {
                 place();
             }
 
+            @Override public void codeClicked(Side side) {
+                for (Listener l : listeners) l.codeClicked(side);
+            }
+
             @Override public void importsToggled(FileView fv, boolean open) {
                 if (open) openImports.add(fv.sides.file().path());
                 else openImports.remove(fv.sides.file().path());
@@ -197,6 +206,7 @@ public final class DiffPanes extends JPanel implements Disposable {
             if (ed == null) continue;
             ViewerEditor.numbers(ed, numbers);
             if (fontSize > 0) ed.setFontSize(fontSize);
+            ViewerEditor.fitLines(ed);
             add(ed.getComponent());
         }
         v.align();
@@ -207,6 +217,7 @@ public final class DiffPanes extends JPanel implements Disposable {
     }
 
     private void clear() {
+        frame = null;
         if (view != null) {
             removeAll();
             Disposer.dispose(view);
@@ -336,6 +347,63 @@ public final class DiffPanes extends JPanel implements Disposable {
         for (Listener l : listeners) l.placeChanged(change, count);
     }
 
+    // ── lines pointed at ────────────────────────────────────────────────────
+
+    /**
+     * Frames lines {@code line} to {@code last} of a side, as the page lights the lines Claude points at; with
+     * {@code move} the caret goes to the first and it stands a quarter down the view. False when the side has no such
+     * lines.
+     */
+    public boolean frame(Side side, int line, int last, boolean move) {
+        unframe();
+        EditorEx ed = view == null ? null : view.editor(side);
+        if (ed == null) return false;
+        Document doc = ed.getDocument();
+        int n = doc.getLineCount();
+        if (line < 1 || line > n) return false;
+        int end = Math.min(Math.max(last, line), n);
+        view.reveal(side, line);
+        frame = ed.getMarkupModel().addRangeHighlighter(doc.getLineStartOffset(line - 1), doc.getLineEndOffset(end - 1),
+            com.intellij.openapi.editor.markup.HighlighterLayer.SELECTION + 1, null, com.intellij.openapi.editor.markup.HighlighterTargetArea.LINES_IN_RANGE);
+        frame.setCustomRenderer((editor, h, g) -> {
+            int top = editor.visualLineToY(editor.offsetToVisualLine(h.getStartOffset(), false));
+            int bottom = editor.visualLineToY(editor.offsetToVisualLine(h.getEndOffset(), true)) + editor.getLineHeight();
+            Rectangle area = editor.getScrollingModel().getVisibleArea();
+            int stroke = Math.max(2, com.intellij.util.ui.JBUI.scale(2));
+            g.setColor(IdePalette.current().accent());
+            for (int i = 0; i < stroke; i++) g.drawRect(area.x + i, top + i, area.width - 1 - 2 * i, bottom - top - 1 - 2 * i);
+        });
+        if (move) {
+            ed.getCaretModel().removeSecondaryCarets();
+            ed.getCaretModel().moveToOffset(doc.getLineStartOffset(line - 1));
+            int y = ed.logicalPositionToXY(new LogicalPosition(line - 1, 0)).y;
+            scrollTo(ed, y - ed.getScrollingModel().getVisibleArea().height / 4);
+            ed.getScrollingModel().scrollHorizontally(0);
+        }
+        return true;
+    }
+
+    public void unframe() {
+        if (frame != null && frame.isValid()) frame.dispose();
+        frame = null;
+    }
+
+    public boolean framed() {
+        return frame != null && frame.isValid();
+    }
+
+    /** The change in view becomes the last one above the top of the view, so the next one is the first from there on. */
+    public void changeFromView() {
+        if (view == null) return;
+        EditorEx main = view.main();
+        int top = main.getScrollingModel().getVisibleArea().y;
+        int before = -1;
+        List<Integer> changes = view.model().changes;
+        for (int i = 0; i < changes.size(); i++) if (rowTop(changes.get(i)) < top) before = i;
+        view.change = before;
+        place();
+    }
+
     /** The change in view, from 0, or -1. */
     public int change() {
         return view == null ? -1 : view.change;
@@ -381,7 +449,11 @@ public final class DiffPanes extends JPanel implements Disposable {
     public void setFontSize(int size) {
         fontSize = size;
         if (view == null) return;
-        for (Side side : Side.values()) if (view.editor(side) != null) view.editor(side).setFontSize(size);
+        for (Side side : Side.values()) {
+            if (view.editor(side) == null) continue;
+            view.editor(side).setFontSize(size);
+            ViewerEditor.fitLines(view.editor(side));
+        }
         view.align();
     }
 

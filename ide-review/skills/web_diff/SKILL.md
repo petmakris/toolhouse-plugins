@@ -11,6 +11,8 @@ sides sideways. Only the imports are folded, into one line that a click opens; t
 stopped at, and a file where nothing else changed is dimmed and passed over. The page needs the webcompanion daemon (`/doctor` checks it).
 
 The same diff opens in IntelliJ with the action Diff Viewer (⌘I), which shows the newest session of the checkout and its conversations.
+It has the page's review features: Hide tests, Hide viewed, All and Unstaged, and its settings at the right. It moves to the lines
+`web_diff.point` names and answers `web_diff.here`, as the page does.
 
 ## Open
 
@@ -57,8 +59,10 @@ When the user asks to see code, or an explanation rests on certain lines, move t
 ide-review-run web_diff.point --sid <sid> Name.java:200-206
 ```
 
-The page opens the file and frames those lines until the user clicks in the code. One line is `Name.java:42`; `--left` is
-the old side. The command prints the lines it framed: check that they are the ones meant. Show one place at a time, say in
+The page opens the file and frames those lines until the user clicks in the code; so does the IntelliJ Diff Viewer while it
+shows this session, and its tab comes to the front of its window. One line is `Name.java:42`; `--left` is
+the old side. A page address with a place stands for `--sid` and the place:
+`ide-review-run web_diff.point 'https://<host>/s/<sid>/#Name.java:200-206'`. The command prints the lines it framed: check that they are the ones meant. Show one place at a time, say in
 one or two sentences what it does, and go to the next when the user says so. 
 Every place in code that a reply names is a link to the page's public address, never a bare line number:
 `[ProposalGoal 69-75](https://<host>/s/<sid>/#ProposalGoal.java:69-75)`. Claude Code opens only web links: it drops a

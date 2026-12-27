@@ -191,7 +191,7 @@
         <action id="com.petros.ireview.viewer.NextFile" class="com.petros.ireview.viewer.ViewerActions$NextFile"
                 text="Diff Viewer: Next File" description="Show the file after this one." use-shortcut-of="Diff.NextChange"></action>
         <action id="com.petros.ireview.viewer.Seen" class="com.petros.ireview.viewer.ViewerActions$Seen"
-                text="Diff Viewer: Seen, Next File" description="Mark the file as seen and show the next unseen one."></action>
+                text="Diff Viewer: Viewed, Next File" description="Mark the file as viewed and show the next one to read."></action>
         <action id="com.petros.ireview.viewer.NextChange" class="com.petros.ireview.viewer.ViewerActions$NextChange"
                 text="Diff Viewer: Next Change" description="The next change; past the last one, the next file." use-shortcut-of="NextDiff"></action>
         <action id="com.petros.ireview.viewer.PreviousChange" class="com.petros.ireview.viewer.ViewerActions$PreviousChange"

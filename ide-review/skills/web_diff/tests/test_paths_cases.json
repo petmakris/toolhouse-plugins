@@ -1,0 +1,7 @@
+{
+  "about": "Which paths are test code. static/tree.js (isTest) and the IntelliJ viewer (TestPaths) both answer every case.",
+  "tests": ["shop/src/test/java/com/acme/ATest.java", "src/integrationTest/java/A.java", "src/testFixtures/java/A.java", "src/test/resources/a.json",
+            "ui/src/cart.test.ts", "ui/src/__tests__/cart.ts", "tests/test_cart.py", "lib/test_cart.py", "cart_test.go", "e2e/cart.ts"],
+  "code": ["shop/src/main/java/com/acme/A.java", "src/main/java/com/acme/test/Probe.java", "src/latest/java/A.java", "ui/src/contest.ts",
+           "docs/testing.md", "src/main/resources/test/a.json", "ui/src/attest/key.ts"]
+}

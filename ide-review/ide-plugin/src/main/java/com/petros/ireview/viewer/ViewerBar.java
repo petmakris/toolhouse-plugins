@@ -5,7 +5,6 @@ import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.keymap.KeymapUtil;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
-import com.intellij.ui.awt.RelativePoint;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 
@@ -21,8 +20,8 @@ import java.util.function.Supplier;
 
 /**
  * The viewer's one thin row: files, previous and next file, the place (7/81), the file's name and folder, its counts,
- * then the source (Live, or the pull request's number), previous and next change, the place (1/5), text size and line
- * numbers, seen and full screen. It is at most {@link #HEIGHT} px high; when it is narrow the folder is cut first.
+ * then the views (All, Unstaged) when the source has both, the source (Live, or the pull request's number), previous and
+ * next change, the place (1/5), the settings, viewed and full screen. It is at most {@link #HEIGHT} px high; when it is narrow the folder is cut first.
  */
 public final class ViewerBar extends JPanel {
 
@@ -35,8 +34,8 @@ public final class ViewerBar extends JPanel {
         NEXT_FILE("Next file", "com.petros.ireview.viewer.NextFile", null),
         PREVIOUS_CHANGE("Previous change", "PreviousDiff", "meta alt UP"),
         NEXT_CHANGE("Next change", "NextDiff", "meta alt DOWN"),
-        LOOK("Text size and line numbers", null, null),
-        SEEN("Seen, next file", "com.petros.ireview.viewer.Seen", null),
+        SETTINGS("Settings", null, null),
+        SEEN("Viewed, next file", "com.petros.ireview.viewer.Seen", null),
         FULL("Full screen", "HideAllWindows", "shift meta F12"),
         BIGGER("Bigger", "EditorIncreaseFontSize", "meta EQUALS"),
         SMALLER("Smaller", "EditorDecreaseFontSize", "meta MINUS");
@@ -67,6 +66,8 @@ public final class ViewerBar extends JPanel {
         default void pick(Source source) {}
         /** The key of a control, as the keymap has it; "" when it has none. */
         default String key(Control c) { return keyOf(c); }
+        /** All ({@code false}) or Unstaged ({@code true}). */
+        default void view(boolean unstaged) {}
     }
 
     private final Handler handler;
@@ -77,10 +78,10 @@ public final class ViewerBar extends JPanel {
     private final JLabel counts = new JLabel();
     private final Name name = new Name();
     private final SourceLabel source = new SourceLabel();
+    private final Chip all;
+    private final Chip unstaged;
     private final List<Component> left = new ArrayList<>();
     private final List<Component> right = new ArrayList<>();
-    private int size = 12;
-    private boolean numbers = true;
 
     public ViewerBar(Handler handler, Supplier<Palette> palette) {
         super(null);
@@ -90,9 +91,13 @@ public final class ViewerBar extends JPanel {
             if (c == Control.BIGGER || c == Control.SMALLER) continue;
             buttons.put(c, new BarButton(iconOf(c), tooltip(c), () -> press(c)));
         }
+        all = new Chip("All", "All changes", Chip.Look.TAB, palette, () -> handler.view(false));
+        unstaged = new Chip("Unstaged", "Only what is not staged", Chip.Look.TAB, palette, () -> handler.view(true));
+        all.setVisible(false);
+        unstaged.setVisible(false);
         left.addAll(List.of(buttons.get(Control.FILES), buttons.get(Control.PREVIOUS_FILE), place, buttons.get(Control.NEXT_FILE), name, counts));
-        right.addAll(List.of(source, buttons.get(Control.PREVIOUS_CHANGE), spot, buttons.get(Control.NEXT_CHANGE),
-            buttons.get(Control.LOOK), buttons.get(Control.SEEN), buttons.get(Control.FULL)));
+        right.addAll(List.of(all, unstaged, source, buttons.get(Control.PREVIOUS_CHANGE), spot, buttons.get(Control.NEXT_CHANGE),
+            buttons.get(Control.SETTINGS), buttons.get(Control.SEEN), buttons.get(Control.FULL)));
         left.forEach(this::add);
         right.forEach(this::add);
         name.setToolTipText(tooltip(Control.FILES));
@@ -106,10 +111,13 @@ public final class ViewerBar extends JPanel {
         setSource(null);
     }
 
-    /** The file on screen: its name and folder, its place among {@code total} files, and its counted lines. */
+    /**
+     * The file on screen: its name and folder, its place among the {@code total} files listed ({@code -1} for a hidden
+     * file, shown as "–"), and its counted lines.
+     */
     public void setFile(String fileName, String folder, int index, int total, int added, int removed) {
         name.set(fileName, folder);
-        place.setText(total > 0 ? (index + 1) + "/" + total : "");
+        place.setText(total > 0 || index >= 0 ? (index < 0 ? "–" : String.valueOf(index + 1)) + "/" + total : "");
         steady(place, total);
         buttons.get(Control.PREVIOUS_FILE).setEnabled(index > 0);
         buttons.get(Control.NEXT_FILE).setEnabled(index >= 0 && index + 1 < total);
@@ -117,6 +125,29 @@ public final class ViewerBar extends JPanel {
         counts.setText(total > 0 ? "<html><span style='color:" + hex(p.plus()) + "'>+" + added + "</span>&nbsp;<span style='color:" + hex(p.minus()) + "'>−" + removed + "</span></html>" : "");
         revalidate();
         repaint();
+    }
+
+    /** Previous and next file are on while there is a file to read that way. */
+    public void setMoves(boolean previous, boolean next) {
+        buttons.get(Control.PREVIOUS_FILE).setEnabled(previous);
+        buttons.get(Control.NEXT_FILE).setEnabled(next);
+    }
+
+    /**
+     * The views, each with its number of files: shown only when the source has both. {@code unstagedOn} says which is
+     * shown.
+     */
+    public void setViews(boolean shown, int allCount, int unstagedCount, boolean unstagedOn) {
+        all.setVisible(shown);
+        unstaged.setVisible(shown);
+        all.set(!unstagedOn, allCount);
+        unstaged.set(unstagedOn, unstagedCount);
+        revalidate();
+        repaint();
+    }
+
+    Chip viewChip(boolean unstagedView) {
+        return unstagedView ? unstaged : all;
     }
 
     /** The change in view, {@code -1} before the first, of {@code total}. */
@@ -142,9 +173,8 @@ public final class ViewerBar extends JPanel {
         b.setOn(full);
     }
 
-    public void setLook(int textSize, boolean lineNumbers) {
-        size = textSize;
-        numbers = lineNumbers;
+    public void setSettings(boolean open) {
+        buttons.get(Control.SETTINGS).setOn(open);
     }
 
     public void restyle() {
@@ -182,31 +212,16 @@ public final class ViewerBar extends JPanel {
         return spot.getText();
     }
 
-    LookPanel lookPanel() {
-        return new LookPanel(size, numbers, palette.get(), handler, this::setLook);
-    }
-
     private void press(Control c) {
-        if (c == Control.LOOK) {
-            showLook();
-            return;
-        }
         handler.run(c);
     }
 
-    private void showLook() {
-        if (ApplicationManager.getApplication() == null) return;
-        BarButton b = buttons.get(Control.LOOK);
-        JBPopupFactory.getInstance().createComponentPopupBuilder(lookPanel(), null)
-            .setRequestFocus(false).setCancelOnClickOutside(true).createPopup()
-            .show(new RelativePoint(b, new Point(b.getWidth() - JBUI.scale(260), b.getHeight())));
+    /** The settings button, which a click outside the settings must not count as outside. */
+    JComponent settingsButton() {
+        return buttons.get(Control.SETTINGS);
     }
 
     private String tooltip(Control c) {
-        if (c == Control.LOOK) {
-            String bigger = handler.key(Control.BIGGER), smaller = handler.key(Control.SMALLER);
-            return bigger.isEmpty() ? c.title : c.title + " (" + bigger + " " + smaller + ")";
-        }
         String key = handler.key(c);
         return key.isEmpty() ? c.title : c.title + " (" + key + ")";
     }
@@ -227,7 +242,7 @@ public final class ViewerBar extends JPanel {
             case NEXT_FILE -> AllIcons.Actions.Forward;
             case PREVIOUS_CHANGE -> AllIcons.Actions.PreviousOccurence;
             case NEXT_CHANGE -> AllIcons.Actions.NextOccurence;
-            case LOOK -> AllIcons.Actions.Show;
+            case SETTINGS -> AllIcons.General.Settings;
             case SEEN -> AllIcons.Actions.Checked;
             case FULL -> AllIcons.General.ExpandComponent;
             default -> AllIcons.Actions.Forward;
@@ -426,47 +441,6 @@ public final class ViewerBar extends JPanel {
                 r -= w;
                 c.setBounds(r, 0, w, h);
             }
-        }
-    }
-
-    /** Text size and the line numbers switch, in the small popup under the bar. */
-    static final class LookPanel extends JPanel {
-        final JLabel size;
-        final com.intellij.ui.components.JBCheckBox numbers;
-
-        LookPanel(int textSize, boolean lineNumbers, Palette p, Handler handler, java.util.function.BiConsumer<Integer, Boolean> kept) {
-            super(new FlowLayout(FlowLayout.CENTER, JBUI.scale(4), JBUI.scale(6)));
-            setBorder(JBUI.Borders.empty(2, 8));
-            setBackground(p.lift());
-            size = new JLabel(String.valueOf(textSize), SwingConstants.CENTER);
-            size.setPreferredSize(new Dimension(JBUI.scale(32), JBUI.scale(28)));
-            size.setForeground(p.ink());
-            JButton smaller = letter("A", JBUI.Fonts.label(11f), Control.SMALLER, handler);
-            JButton bigger = letter("A", JBUI.Fonts.label(17f), Control.BIGGER, handler);
-            smaller.addActionListener(e -> size.setText(String.valueOf(Math.max(8, Integer.parseInt(size.getText()) - 1))));
-            bigger.addActionListener(e -> size.setText(String.valueOf(Math.min(28, Integer.parseInt(size.getText()) + 1))));
-            numbers = new com.intellij.ui.components.JBCheckBox("Line numbers", lineNumbers);
-            numbers.setOpaque(false);
-            numbers.setForeground(p.ink());
-            numbers.setBorder(JBUI.Borders.emptyLeft(16));
-            numbers.addActionListener(e -> {
-                handler.numbers(numbers.isSelected());
-                kept.accept(Integer.parseInt(size.getText()), numbers.isSelected());
-            });
-            add(smaller);
-            add(size);
-            add(bigger);
-            add(numbers);
-        }
-
-        private JButton letter(String text, Font font, Control c, Handler handler) {
-            JButton b = new JButton(text);
-            b.setFont(font);
-            String key = handler.key(c);
-            b.setToolTipText(key.isEmpty() ? c.title : c.title + " (" + key + ")");
-            b.setMargin(JBUI.emptyInsets());
-            b.addActionListener(e -> handler.run(c));
-            return b;
         }
     }
 }

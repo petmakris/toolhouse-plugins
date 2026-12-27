@@ -37,6 +37,19 @@ public interface DiffSource extends Disposable {
     CompletableFuture<List<DiffFile>> files();
 
     /**
+     * Both views of the files: {@code all} is every change since the base; {@code unstaged} is only what is not staged,
+     * against what is, or null when the source has no such view (a pull request, two commits). The ids of the unstaged
+     * files start with {@link #UNSTAGED}.
+     */
+    record Listing(List<DiffFile> all, List<DiffFile> unstaged) {}
+
+    String UNSTAGED = "unstaged:";
+
+    default CompletableFuture<Listing> listing() {
+        return files().thenApply(all -> new Listing(all, null));
+    }
+
+    /**
      * What the file's content is now, as the last {@link #files()} saw it: a file marked seen is unseen again once this
      * changes. "" when not known, and then the file is never seen.
      */

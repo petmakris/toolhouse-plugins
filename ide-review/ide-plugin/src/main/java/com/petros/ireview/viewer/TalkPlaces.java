@@ -48,10 +48,16 @@ public final class TalkPlaces {
      */
     public static List<Place> of(String path, List<String> left, List<String> right, Map<String, Talk> talks,
                                  Map<String, Integer> shut, String asking) {
+        return of(path, left, right, talks, shut, asking, false);
+    }
+
+    /** {@code unstaged}: the Unstaged view, whose left side is what is staged; a left conversation shows only in its own view. */
+    public static List<Place> of(String path, List<String> left, List<String> right, Map<String, Talk> talks,
+                                 Map<String, Integer> shut, String asking, boolean unstaged) {
         List<Place> out = new ArrayList<>();
         for (Talk t : talks.values()) {
             Anchors.Anchor a = Anchors.parse(t.anchor());
-            if (a == null || !a.path().equals(path)) continue;
+            if (a == null || !a.path().equals(path) || (a.side() == Side.LEFT && a.staged() != unstaged)) continue;
             List<String> lines = a.side() == Side.LEFT ? left : right;
             int line = LineFollow.moved(lines, a.line(), t.anchorText());
             if (line == 0) line = Math.min(a.line(), lines.size());

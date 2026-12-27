@@ -64,10 +64,58 @@ final class ViewerEditor {
         editor.getScrollPane().setViewportBorder(JBUI.Borders.empty());
         editor.getScrollPane().setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         editor.getGutterComponentEx().setShowDefaultGutterPopup(false);
+        // The gutter is as wide as the numbers: no free-painter strips beside them (they hold VCS marks and such).
+        editor.getGutterComponentEx().setLeftFreePaintersAreaState(com.intellij.openapi.editor.ex.EditorGutterFreePainterAreaState.HIDE);
+        editor.getGutterComponentEx().setRightFreePaintersAreaState(com.intellij.openapi.editor.ex.EditorGutterFreePainterAreaState.HIDE);
         // The two sides are scrolled from code: a viewport that blits would leave the gutter's numbers behind.
         editor.getScrollPane().getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         if (editor.getScrollPane().getRowHeader() != null) editor.getScrollPane().getRowHeader().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        editor.getGutterComponentEx().addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) { fitGutter(editor); }
+        });
         return editor;
+    }
+
+    /**
+     * The gutter shows only as much as its numbers need, as the page's numbers are as wide as the file's longest number:
+     * the New UI keeps a gap and a separator after them that no setting removes, so the gutter's viewport is cut after
+     * the numbers. The numbers stay right-aligned in their area, so nothing of them is cut.
+     */
+    static void fitGutter(EditorEx editor) {
+        JViewport header = editor.getScrollPane().getRowHeader();
+        if (header == null) return;
+        var gutter = editor.getGutterComponentEx();
+        int want = gutter.getLineNumberAreaOffset() + gutter.getLineNumberAreaWidth() + JBUI.scale(5);
+        int width = Math.min(want, gutter.getPreferredSize().width);
+        java.awt.Dimension now = header.isPreferredSizeSet() ? header.getPreferredSize() : null;
+        if (now != null && now.width == width) return;
+        header.setPreferredSize(new java.awt.Dimension(width, Math.max(1, gutter.getPreferredSize().height)));
+        editor.getScrollPane().revalidate();
+    }
+
+    /**
+     * The line height is at most one and a half times the text size, as the page's rows are: the IDE's default line
+     * spacing makes rows about a sixth taller, and so shows fewer lines than the page at the same window and text size.
+     * A scheme whose lines are closer already is left as it is.
+     */
+    static void fitLines(EditorEx editor) {
+        var scheme = editor.getColorsScheme();
+        float spacing = com.intellij.openapi.editor.colors.EditorColorsManager.getInstance().getGlobalScheme().getLineSpacing();
+        if (scheme.getLineSpacing() != spacing) {
+            scheme.setLineSpacing(spacing);
+            editor.reinitSettings();
+        }
+        int size = scheme.getEditorFontSize();
+        int height = editor.getLineHeight();
+        int most = (int) Math.floor(JBUI.scale(size) * 1.5f);
+        if (height <= most || spacing <= 0) return;
+        scheme.setLineSpacing(Math.max(0.6f, spacing * most / height));
+        editor.reinitSettings();
+        // Rounding inside the editor may still land a pixel over: one step more.
+        if (editor.getLineHeight() > most) {
+            scheme.setLineSpacing(Math.max(0.6f, scheme.getLineSpacing() - 0.05f));
+            editor.reinitSettings();
+        }
     }
 
     /** The longest line of a document, in characters. */
@@ -84,6 +132,7 @@ final class ViewerEditor {
     static void numbers(EditorEx editor, boolean on) {
         editor.getGutter().setLineNumberConverter(on ? LineNumberConverter.DEFAULT : BARE, null);
         editor.getGutterComponentEx().revalidateMarkup();
+        fitGutter(editor);
     }
 
     private static final LineNumberConverter BARE = new LineNumberConverter() {

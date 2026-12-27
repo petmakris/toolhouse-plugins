@@ -59,6 +59,12 @@ public final class WebDiffSessionClient extends DaemonSessionClient<
         }
     }
 
+    /** Writes an item of the session, as the page writes {@code __here__}. Blocking. */
+    public void putItem(String sid, String anchor, JsonObject body) throws IOException {
+        answer(request(sid, "items/" + URLEncoder.encode(anchor, StandardCharsets.UTF_8).replace("+", "%20"))
+            .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString(body.toString())).build(), "items/" + anchor);
+    }
+
     /** Sends a comment, as the page's {@code send} does: the anchor is {@code <path>:old|new:<line>}. */
     public CompletableFuture<Void> send(String anchor, String text) {
         return submit(anchor, text);

@@ -19,6 +19,7 @@ class ViewerBarTest {
         @Override public void run(ViewerBar.Control c) { calls.add(c.name()); }
         @Override public void numbers(boolean on) { calls.add("numbers " + on); }
         @Override public String key(ViewerBar.Control c) { return c.key == null ? "" : c.key; }
+        @Override public void view(boolean unstaged) { calls.add("view " + (unstaged ? "unstaged" : "all")); }
     }
 
     private final Recorder recorder = new Recorder();
@@ -90,7 +91,8 @@ class ViewerBarTest {
         ViewerBar bar = bar(1200);
         assertEquals("Next change (meta alt DOWN)", bar.button(ViewerBar.Control.NEXT_CHANGE).getToolTipText());
         assertEquals("Files (meta 0)", bar.button(ViewerBar.Control.FILES).getToolTipText());
-        assertEquals("Text size and line numbers (meta EQUALS meta MINUS)", bar.button(ViewerBar.Control.LOOK).getToolTipText());
+        assertEquals("Settings", bar.button(ViewerBar.Control.SETTINGS).getToolTipText());
+        assertEquals("Viewed, next file", bar.button(ViewerBar.Control.SEEN).getToolTipText());
         for (ViewerBar.Control c : ViewerBar.Control.values()) {
             BarButton b = bar.button(c);
             if (b != null) assertTrue(b.getToolTipText().startsWith(c.title), c.name());
@@ -107,17 +109,26 @@ class ViewerBarTest {
         assertFalse(bar.button(ViewerBar.Control.FULL).isOn());
     }
 
-    @Test void thePopupChangesTheSizeAndSwitchesTheNumbers() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            ViewerBar bar = bar(1200);
-            bar.setLook(13, true);
-            ViewerBar.LookPanel look = bar.lookPanel();
-            assertEquals("13", look.size.getText());
-            assertTrue(look.numbers.isSelected());
-            look.numbers.doClick();
-            for (Component c : look.getComponents()) if (c instanceof JButton b && b.getFont().getSize() > 14) b.doClick();
-            assertEquals("14", look.size.getText());
-            assertEquals(List.of("numbers false", "BIGGER"), recorder.calls);
-        });
+    @Test void aHiddenFileHasNoPlaceAmongTheListedOnes() {
+        ViewerBar bar = bar(1200);
+        bar.setFile("ATest.java", "x", -1, 46, 1, 1);
+        assertEquals("\u2013/46", bar.placeText());
+        bar.setMoves(false, true);
+        assertFalse(bar.button(ViewerBar.Control.PREVIOUS_FILE).isEnabled());
+        assertTrue(bar.button(ViewerBar.Control.NEXT_FILE).isEnabled());
+    }
+
+    @Test void theViewsShowOnlyWhenTheSourceHasBothAndEachCountsItsFiles() {
+        ViewerBar bar = bar(1600);
+        assertFalse(bar.viewChip(false).isVisible());
+        bar.setViews(true, 72, 27, false);
+        assertTrue(bar.viewChip(true).isVisible());
+        assertEquals("All 72", bar.viewChip(false).text());
+        assertEquals("Unstaged 27", bar.viewChip(true).text());
+        assertTrue(bar.viewChip(false).isOn());
+        bar.viewChip(true).click();
+        assertEquals(List.of("view unstaged"), recorder.calls);
+        bar.doLayout();
+        for (Component c : bar.getComponents()) assertTrue(c.getX() >= 0 && c.getX() + c.getWidth() <= 1600, "nothing leaves the bar: " + c);
     }
 }

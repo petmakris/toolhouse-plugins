@@ -22,6 +22,13 @@ class StepsTest {
         assertEquals(4, Steps.beyond(quiet, 3, 1), "past the last file");
     }
 
+    @Test void theNearestFileToReadIsFromHereOnElseFromTheTop() {
+        boolean[] skip = {false, true, true, false, true};
+        assertEquals(3, Steps.nearest(skip, 1));
+        assertEquals(0, Steps.nearest(skip, 4), "none after: the first from the top");
+        assertEquals(2, Steps.nearest(new boolean[]{true, true, true}, 2), "none at all: the place itself");
+    }
+
     @Test void aLongChangeIsReadOnBeforeTheNextOne() {
         assertEquals(0, Steps.readOn(500, 500, 400), "its end is in view");
         assertEquals(108, Steps.readOn(600, 500, 400));

@@ -24,7 +24,8 @@ import java.util.function.Supplier;
 /**
  * The changed files as a tree of modules, folders and files, in a panel the viewer lays over its code: it takes no room
  * of its own. Arrows move and open or close folders, Enter opens, Esc closes, typing filters. Folders closed by the reader
- * stay closed, through {@link Memory}. Next and previous file follow the tree's order ({@link #order()}).
+ * stay closed, through {@link Memory}. The tick before a file's name marks it as viewed or takes the mark off; it shows
+ * on a viewed file and under the mouse. Above the tree stands what the viewer puts there ({@link #setTop}). Next and previous file follow the tree's order ({@link #order()}).
  */
 public final class FileTree<T extends FileTree.Item> extends JPanel {
 
@@ -49,6 +50,8 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
         void open(T file);
         /** Esc: the viewer closes the tree and gives the focus back to the code. */
         void dismiss();
+        /** A click on the tick of a file: viewed, or not any more. */
+        default void toggleSeen(T file) {}
     }
 
     /** Where the closed folders are kept. */
@@ -84,7 +87,9 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
     private List<FileGroups.Node<T>> nodes = List.of();
     private List<T> order = List.of();
     private final Set<String> closed = new HashSet<>();
+    private final JPanel north = new JPanel(new BorderLayout());
     private T current;
+    private int hovered = -1;
     private String filter = "";
     private MinusculeMatcher matcher;
 
@@ -99,20 +104,48 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
         list = new JBList<>(model) {
             // Typing filters the tree; the list's own jump to a first letter would fight it.
             @Override public int getNextMatch(String prefix, int startIndex, javax.swing.text.Position.Bias bias) { return -1; }
+
+            @Override public String getToolTipText(MouseEvent e) {
+                int i = locationToIndex(e.getPoint());
+                if (i < 0 || !onTick(i, e.getPoint())) return null;
+                return host.seen(model.get(i).leaf().file()) ? "Not viewed" : "Viewed";
+            }
         };
+        javax.swing.ToolTipManager.sharedInstance().registerComponent(list);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer(new Renderer());
         list.setFixedCellHeight(JBUI.scale(24));
         list.getEmptyText().setText("");
         list.addKeyListener(new Keys());
-        list.addMouseListener(new MouseAdapter() {
+        MouseAdapter mouse = new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 int i = list.locationToIndex(e.getPoint());
                 if (i < 0 || !list.getCellBounds(i, i).contains(e.getPoint()) || !SwingUtilities.isLeftMouseButton(e)) return;
+                if (onTick(i, e.getPoint())) {
+                    host.toggleSeen(model.get(i).leaf().file());
+                    list.repaint();
+                    return;
+                }
                 list.setSelectedIndex(i);
                 pick(model.get(i));
             }
-        });
+
+            @Override public void mouseMoved(MouseEvent e) {
+                int i = list.locationToIndex(e.getPoint());
+                if (i >= 0 && !list.getCellBounds(i, i).contains(e.getPoint())) i = -1;
+                if (i != hovered) {
+                    hovered = i;
+                    list.repaint();
+                }
+            }
+
+            @Override public void mouseExited(MouseEvent e) {
+                hovered = -1;
+                list.repaint();
+            }
+        };
+        list.addMouseListener(mouse);
+        list.addMouseMotionListener(mouse);
         filterLabel.setIcon(AllIcons.Actions.Search);
         filterLabel.setBorder(JBUI.Borders.empty(4, 10));
         filterLabel.setVisible(false);
@@ -120,7 +153,9 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
         scroll.setBorder(JBUI.Borders.empty());
         scroll.setOverlappingScrollBar(true);
         scroll.setViewportBorder(JBUI.Borders.empty(4, 0, 8, 0));
-        add(filterLabel, BorderLayout.NORTH);
+        north.setOpaque(false);
+        north.add(filterLabel, BorderLayout.SOUTH);
+        add(north, BorderLayout.NORTH);
         add(scroll, BorderLayout.CENTER);
         restyle();
     }
@@ -135,6 +170,21 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
         order = FileGroups.inOrder(nodes);
         if (current != null && !order.contains(current)) current = order.stream().filter(f -> f.path().equals(current.path())).findFirst().orElse(null);
         rebuild();
+    }
+
+    /** What stands above the tree, such as the switches that hide files. */
+    public void setTop(JComponent top) {
+        north.add(top, BorderLayout.NORTH);
+        revalidate();
+    }
+
+    /** True when the point is on the tick of the file row {@code i}. */
+    private boolean onTick(int i, Point p) {
+        if (i < 0 || i >= model.size() || model.get(i).leaf() == null) return false;
+        Rectangle cell = list.getCellBounds(i, i);
+        if (cell == null || !cell.contains(p)) return false;
+        int x = JBUI.scale(8) + model.get(i).depth() * JBUI.scale(STEP);
+        return p.x >= x - JBUI.scale(3) && p.x < x + JBUI.scale(18);
     }
 
     /** The files in the tree's order, whatever is closed or filtered. */
@@ -191,6 +241,7 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
         scroll.getVerticalScrollBar().setOpaque(false);
         setBorder(JBUI.Borders.customLine(p.line(), 0, 0, 0, 1));
         filterLabel.setForeground(p.ink());
+        north.setBackground(p.lift());
         filterLabel.setFont(JBUI.Fonts.label());
         repaint();
     }
@@ -351,11 +402,13 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
     /** Guides for each level, a chevron or the seen mark, the IDE's icon, the name in its status colour, and the counts at the right. */
     private final class Renderer extends JComponent implements ListCellRenderer<Row<T>> {
         private Row<T> row;
+        private int index;
         private boolean selected;
         private boolean focused;
 
         @Override public Component getListCellRendererComponent(JList<? extends Row<T>> l, Row<T> value, int index, boolean isSelected, boolean cellHasFocus) {
             row = value;
+            this.index = index;
             selected = isSelected;
             focused = l.hasFocus();
             return this;
@@ -398,6 +451,12 @@ public final class FileTree<T extends FileTree.Item> extends JPanel {
                 icon.paintIcon(this, g, x + JBUI.scale(18), iconY);
             } else {
                 if (host.seen(file)) AllIcons.General.GreenCheckmark.paintIcon(this, g, x, iconY);
+                else if (index == hovered) {
+                    Composite was = g.getComposite();
+                    g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
+                    AllIcons.Actions.Checked.paintIcon(this, g, x, iconY);
+                    g.setComposite(was);
+                }
                 icons.apply(row.leaf().name(), file.kind()).paintIcon(this, g, x + JBUI.scale(18), iconY);
             }
             x += JBUI.scale(18 + 16 + 6);

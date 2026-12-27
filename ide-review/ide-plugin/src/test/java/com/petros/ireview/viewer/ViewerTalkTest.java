@@ -110,6 +110,21 @@ class ViewerTalkTest {
         assertNull(Anchors.parse(null));
     }
 
+    @Test void theLeftSideOfTheUnstagedViewIsStagedAndItsConversationsStayInThatView() {
+        assertEquals("A.java:staged:3", Anchors.of("A.java", Side.LEFT, 3, true));
+        assertEquals("A.java:new:3", Anchors.of("A.java", Side.RIGHT, 3, true), "the right side is the disk in both views");
+        Anchors.Anchor a = Anchors.parse("A.java:staged:3");
+        assertEquals(Side.LEFT, a.side());
+        assertTrue(a.staged());
+        assertEquals("A.java:3 (staged side)\n> x\n\nwhy", Anchors.event(a, "x", "why"));
+        List<String> lines = List.of("a", "b", "c");
+        Map<String, TalkPlaces.Talk> talks = Map.of(
+            "A.java:old:1", new TalkPlaces.Talk("A.java:old:1", List.of(new TalkThread.Message("user", "q", 0)), "a"),
+            "A.java:staged:2", new TalkPlaces.Talk("A.java:staged:2", List.of(new TalkThread.Message("user", "q", 0)), "b"));
+        assertEquals(List.of("A.java:old:1"), TalkPlaces.of("A.java", lines, lines, talks, Map.of(), null, false).stream().map(TalkPlaces.Place::anchor).toList());
+        assertEquals(List.of("A.java:staged:2"), TalkPlaces.of("A.java", lines, lines, talks, Map.of(), null, true).stream().map(TalkPlaces.Place::anchor).toList());
+    }
+
     private static TalkPlaces.Talk talk(String anchor, String lineText, String... roles) {
         List<TalkThread.Message> ms = new java.util.ArrayList<>();
         for (String r : roles) ms.add(new TalkThread.Message(r, r + " words", 0));

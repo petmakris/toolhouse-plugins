@@ -239,6 +239,71 @@ final class ViewerHarness {
                 dump(viewer.body(), 0, out);
                 h.results().put("dump " + a[1], out);
             });
+            case "vview" -> {
+                h.onEdt(() -> {
+                    // The bar's view tab, clicked.
+                    List<Component> chips = new ArrayList<>();
+                    collect(viewer.bar(), "Chip", chips);
+                    for (Component c : chips) {
+                        if (c.isVisible() && chipText(c).startsWith(a[1].equals("unstaged") ? "Unstaged" : "All")) clickChip(c);
+                    }
+                });
+                Thread.sleep(400);
+                waitShown(null, 30_000);
+            }
+            case "vhide" -> h.onEdt(() -> {
+                // The chip at the top of the file tree, clicked while the tree is open.
+                List<Component> chips = new ArrayList<>();
+                collect(viewer.tree(), "Chip", chips);
+                for (Component c : chips) {
+                    if (chipText(c).startsWith(a[1].equals("tests") ? "Hide tests" : "Hide viewed")) clickChip(c);
+                }
+            });
+            case "vunmark" -> h.onEdt(() -> {
+                // The settings' Unmark all viewed (Undo after it), pressed; the text it shows after.
+                List<Component> all = new ArrayList<>();
+                collect(viewer.settingsPanel(), "JButton", all);
+                for (Component c : all) {
+                    if (c instanceof javax.swing.JButton b && (b.getText().equals("Unmark all viewed") || b.getText().equals("Undo"))) {
+                        b.doClick();
+                        h.results().put("vunmark " + a[1], b.getText() + (b.isEnabled() ? "" : " (off)"));
+                    }
+                }
+            });
+            case "vfont" -> h.onEdt(() -> viewer.panes().setFontSize(Integer.parseInt(a[1])));
+            case "vtick" -> h.onEdt(() -> {
+                if (!viewer.tick(rest)) h.say("! not in the diff: " + rest);
+            });
+            case "vlisted" -> h.onEdt(() -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("listed", viewer.listed().size());
+                m.put("first listed", viewer.listed().isEmpty() ? "" : viewer.listed().get(0));
+                m.put("tests listed", viewer.listed().stream().filter(com.petros.ireview.viewer.TestPaths::isTest).count());
+                m.put("views", viewer.views());
+                m.put("unstaged", viewer.unstaged());
+                m.put("file", viewer.filePath());
+                m.put("framed", viewer.framed());
+                m.put("settings open", viewer.settingsOpen());
+                EditorEx any = viewer.panes().editor(Side.RIGHT) != null ? viewer.panes().editor(Side.RIGHT) : viewer.panes().editor(Side.LEFT);
+                if (any != null) {
+                    var vp = any.getScrollPane().getViewport();
+                    int cw = any.getComponent().getFontMetrics(any.getColorsScheme().getFont(com.intellij.openapi.editor.colors.EditorFontType.PLAIN)).charWidth('m');
+                    m.put("rows visible", vp.getHeight() / any.getLineHeight());
+                    m.put("columns visible per side", vp.getWidth() / cw);
+                    m.put("gutter px", any.getScrollPane().getRowHeader() == null ? 0 : any.getScrollPane().getRowHeader().getWidth());
+                }
+                m.put("change", viewer.panes().change() + 1 + "/" + (viewer.panes().model() == null ? 0 : viewer.panes().model().changes.size()));
+                EditorEx r = viewer.panes().editor(Side.RIGHT);
+                if (r != null) m.put("right top line", r.xyToLogicalPosition(r.getScrollingModel().getVisibleArea().getLocation()).line + 1);
+                h.results().put("vlisted " + a[1], m);
+            });
+            case "vclickcode" -> h.onEdt(() -> {
+                // A press in the code of a side, as a mouse does.
+                EditorEx ed = viewer.panes().editor(Side.valueOf(a[1].toUpperCase()));
+                JComponent c = ed.getContentComponent();
+                c.dispatchEvent(new java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, 200, ed.getScrollingModel().getVisibleArea().y + 40, 1, false, java.awt.event.MouseEvent.BUTTON1));
+                c.dispatchEvent(new java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, 200, ed.getScrollingModel().getVisibleArea().y + 40, 1, false, java.awt.event.MouseEvent.BUTTON1));
+            });
             case "memory" -> h.onEdt(() -> h.results().put("memory " + a[1], ViewerStore.get().memory().json()));
             default -> {
                 return false;
@@ -279,6 +344,22 @@ final class ViewerHarness {
         if (c instanceof java.awt.Container k && !(c instanceof com.intellij.openapi.editor.ex.EditorEx)) {
             if (c.getClass().getName().contains("Editor")) return;
             for (Component x : k.getComponents()) dump(x, depth + 1, out);
+        }
+    }
+
+    private static String chipText(Component c) {
+        try {
+            var m = c.getClass().getDeclaredMethod("text");
+            m.setAccessible(true);
+            return String.valueOf(m.invoke(c));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static void clickChip(Component c) {
+        for (int id : new int[]{java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED}) {
+            c.dispatchEvent(new java.awt.event.MouseEvent(c, id, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON1_DOWN_MASK, 5, 5, 1, false, java.awt.event.MouseEvent.BUTTON1));
         }
     }
 
