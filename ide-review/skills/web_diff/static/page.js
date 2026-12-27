@@ -935,8 +935,8 @@ function toggleLook(show = looks.hidden) {
           if (!look.edit) { leave(); location.reload(); }  // back to what the disk holds
         }),
         el("div", { className: "set sizes" }, el("span", { textContent: "Text size" }), el("kbd", { textContent: "⌘− ⌘+" }), less, el("b"), more)),
-      themes,
-      el("section", {}, ...KEYS.map(([text, keys]) => el("div", { className: "set" }, el("span", { textContent: text }), el("kbd", { textContent: keys })))));
+      el("section", {}, ...KEYS.map(([text, keys]) => el("div", { className: "set" }, el("span", { textContent: text }), el("kbd", { textContent: keys })))),
+      themes);
   }
   markLook();
   looks.querySelector("button").focus({ preventScroll: true });
