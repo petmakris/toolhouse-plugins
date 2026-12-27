@@ -267,3 +267,10 @@ thread and disposables left behind are reported in `idea.log` (`.intellijPlatfor
 `vfile ms` and `vnext ms` are lists of every timing; they include the harness's own polling and queue hops, 50 to 70 ms more than the viewer's own time.
 
 Jobs that build on the panes add their own commands to `Harness.command`.
+
+## To build: links from a reply to the Diff Viewer
+
+A walkthrough in Claude Code is a list of short sentences, each one a link to the lines it speaks about (`skills/web_diff/SKILL.md`,
+"Point at code"). Those links open the web page only. The Diff Viewer needs the same: a click brings the open viewer to
+that file and frames the lines, with no new window or tab. Claude Code opens only `http` and `https` addresses, so the
+link stays a web address and something on the computer hands it to IntelliJ, as the link app does for the page.

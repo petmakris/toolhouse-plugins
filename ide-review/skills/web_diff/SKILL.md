@@ -67,6 +67,18 @@ showing this diff. On a Mac with the link app (`links/install.sh` beside this fi
 such an address into `webdiff://<sid>/ProposalGoal.java:69-75`, a click moves the open page and touches no window; when no page
 is in sight the app opens it in the browser.
 
+**Walking someone through a change** is a numbered list in the order the code runs, grouped under a few short headings.
+Every step is one short sentence, and that sentence is the link; the address itself is never written out, because a list
+of long addresses cannot be read:
+
+```markdown
+**The administrator saves the settings**
+1. [The request arrives and is checked](https://<host>/s/<sid>/#SettingsController.java:25-28)
+2. [The rules are saved](https://<host>/s/<sid>/#SettingsService.java:25-30)
+```
+
+Read the line numbers from the files in the same turn. Tell the user to choose **All** when a step is outside Unstaged.
+
 ## See what the user points at
 
 When the user speaks of "this" code, a line or a selection and names none, read it before answering, never ask for it:
