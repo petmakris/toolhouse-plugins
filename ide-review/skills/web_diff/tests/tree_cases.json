@@ -1,0 +1,414 @@
+{
+ "about": "The changed files as a tree: static/tree.js and the IntelliJ viewer's FileGroups both run every case. A node is [name, count, folders, file names].",
+ "cases": [
+  {
+   "name": "modules, joined folders and the root module first",
+   "root": "acme",
+   "paths": [
+    "shop/src/main/java/com/acme/web/B.java",
+    "shop/src/main/java/com/acme/web/deep/er/C.java",
+    "shop/src/main/java/com/acme/a.java",
+    "shop/src/test/java/com/acme/T.java",
+    "README.md",
+    ".github/OWNERS",
+    "ui/src/components/x.ts"
+   ],
+   "tree": [
+    [
+     "acme",
+     3,
+     [
+      [
+       ".github",
+       1,
+       [],
+       [
+        "OWNERS"
+       ]
+      ],
+      [
+       "ui/src/components",
+       1,
+       [],
+       [
+        "x.ts"
+       ]
+      ]
+     ],
+     [
+      "README.md"
+     ]
+    ],
+    [
+     "shop.main",
+     3,
+     [
+      [
+       "java/com/acme",
+       3,
+       [
+        [
+         "web",
+         2,
+         [
+          [
+           "deep/er",
+           1,
+           [],
+           [
+            "C.java"
+           ]
+          ]
+         ],
+         [
+          "B.java"
+         ]
+        ]
+       ],
+       [
+        "a.java"
+       ]
+      ]
+     ],
+     []
+    ],
+    [
+     "shop.test",
+     1,
+     [
+      [
+       "java/com/acme",
+       1,
+       [],
+       [
+        "T.java"
+       ]
+      ]
+     ],
+     []
+    ]
+   ],
+   "keys": [
+    "/",
+    "shop/src/main/",
+    "shop/src/test/"
+   ],
+   "order": [
+    ".github/OWNERS",
+    "ui/src/components/x.ts",
+    "README.md",
+    "shop/src/main/java/com/acme/web/deep/er/C.java",
+    "shop/src/main/java/com/acme/web/B.java",
+    "shop/src/main/java/com/acme/a.java",
+    "shop/src/test/java/com/acme/T.java"
+   ]
+  },
+  {
+   "name": "names sort without case and numbers by value",
+   "root": "r",
+   "paths": [
+    "b10.txt",
+    "B2.txt",
+    "a.txt",
+    "A.txt",
+    "b1.txt"
+   ],
+   "tree": [
+    [
+     "r",
+     5,
+     [],
+     [
+      "a.txt",
+      "A.txt",
+      "b1.txt",
+      "B2.txt",
+      "b10.txt"
+     ]
+    ]
+   ],
+   "keys": [
+    "/"
+   ],
+   "order": [
+    "a.txt",
+    "A.txt",
+    "b1.txt",
+    "B2.txt",
+    "b10.txt"
+   ]
+  },
+  {
+   "name": "a module at the top of the checkout takes the root's name",
+   "root": "acme",
+   "paths": [
+    "src/main/kotlin/x/Y.kt",
+    "src/test/resources/z.json",
+    "src/main/java/x/Z.java"
+   ],
+   "tree": [
+    [
+     "acme.main",
+     2,
+     [
+      [
+       "java/x",
+       1,
+       [],
+       [
+        "Z.java"
+       ]
+      ],
+      [
+       "kotlin/x",
+       1,
+       [],
+       [
+        "Y.kt"
+       ]
+      ]
+     ],
+     []
+    ],
+    [
+     "acme.test",
+     1,
+     [
+      [
+       "resources",
+       1,
+       [],
+       [
+        "z.json"
+       ]
+      ]
+     ],
+     []
+    ]
+   ],
+   "keys": [
+    "src/main/",
+    "src/test/"
+   ],
+   "order": [
+    "src/main/java/x/Z.java",
+    "src/main/kotlin/x/Y.kt",
+    "src/test/resources/z.json"
+   ]
+  },
+  {
+   "name": "a folder with a file of its own is not joined",
+   "root": "r",
+   "paths": [
+    "a/b/c/x.txt",
+    "a/b/y.txt",
+    "a/z.txt"
+   ],
+   "tree": [
+    [
+     "r",
+     3,
+     [
+      [
+       "a",
+       3,
+       [
+        [
+         "b",
+         2,
+         [
+          [
+           "c",
+           1,
+           [],
+           [
+            "x.txt"
+           ]
+          ]
+         ],
+         [
+          "y.txt"
+         ]
+        ]
+       ],
+       [
+        "z.txt"
+       ]
+      ]
+     ],
+     []
+    ]
+   ],
+   "keys": [
+    "/"
+   ],
+   "order": [
+    "a/b/c/x.txt",
+    "a/b/y.txt",
+    "a/z.txt"
+   ]
+  },
+  {
+   "name": "signs sort before digits, digits before letters",
+   "root": "r",
+   "paths": [
+    "a-b.txt",
+    "a_b.txt",
+    "a.b.txt",
+    "a1.txt",
+    "ab.txt",
+    "a b.txt"
+   ],
+   "tree": [
+    [
+     "r",
+     6,
+     [],
+     [
+      "a b.txt",
+      "a_b.txt",
+      "a-b.txt",
+      "a.b.txt",
+      "a1.txt",
+      "ab.txt"
+     ]
+    ]
+   ],
+   "keys": [
+    "/"
+   ],
+   "order": [
+    "a b.txt",
+    "a_b.txt",
+    "a-b.txt",
+    "a.b.txt",
+    "a1.txt",
+    "ab.txt"
+   ]
+  },
+  {
+   "name": "a folder named like a source root outside src is a plain folder",
+   "root": "r",
+   "paths": [
+    "java/Main.java",
+    "docs/src/x.md",
+    "lib/src/main/scala/A.scala",
+    "lib/src/main/groovy/B.groovy"
+   ],
+   "tree": [
+    [
+     "r",
+     2,
+     [
+      [
+       "docs/src",
+       1,
+       [],
+       [
+        "x.md"
+       ]
+      ],
+      [
+       "java",
+       1,
+       [],
+       [
+        "Main.java"
+       ]
+      ]
+     ],
+     []
+    ],
+    [
+     "lib.main",
+     2,
+     [
+      [
+       "groovy",
+       1,
+       [],
+       [
+        "B.groovy"
+       ]
+      ],
+      [
+       "scala",
+       1,
+       [],
+       [
+        "A.scala"
+       ]
+      ]
+     ],
+     []
+    ]
+   ],
+   "keys": [
+    "/",
+    "lib/src/main/"
+   ],
+   "order": [
+    "docs/src/x.md",
+    "java/Main.java",
+    "lib/src/main/groovy/B.groovy",
+    "lib/src/main/scala/A.scala"
+   ]
+  },
+  {
+   "name": "nested modules",
+   "root": "r",
+   "paths": [
+    "a/b/src/main/java/P.java",
+    "a/src/main/java/Q.java"
+   ],
+   "tree": [
+    [
+     "a.b.main",
+     1,
+     [
+      [
+       "java",
+       1,
+       [],
+       [
+        "P.java"
+       ]
+      ]
+     ],
+     []
+    ],
+    [
+     "a.main",
+     1,
+     [
+      [
+       "java",
+       1,
+       [],
+       [
+        "Q.java"
+       ]
+      ]
+     ],
+     []
+    ]
+   ],
+   "keys": [
+    "a/b/src/main/",
+    "a/src/main/"
+   ],
+   "order": [
+    "a/b/src/main/java/P.java",
+    "a/src/main/java/Q.java"
+   ]
+  },
+  {
+   "name": "nothing changed",
+   "root": "r",
+   "paths": [],
+   "tree": [],
+   "keys": [],
+   "order": []
+  }
+ ]
+}

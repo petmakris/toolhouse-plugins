@@ -42,6 +42,10 @@ older copy. The left side, a pull request, a deleted file and a file with CRLF l
 
 A pull request or two commits do not follow by themselves: after a push, run the same command with `--sid <sid>`.
 
+## Point at a line
+
+Add `#Name.java:45` to the page's address: it opens that file with the cursor on that line.
+
 ## Answer a comment
 
 A comment arrives as a message whose first line is `WEBCOMPANION_EVENT skill=web-diff sid=<sid> event_id=<id>`.

@@ -133,19 +133,29 @@ def test_every_theme_keeps_its_promised_contrast_on_every_line():
 
 
 def test_files_are_a_tree_of_modules_and_folders_in_the_order_it_shows():
-    paths = ["shop/src/main/java/com/acme/web/B.java", "shop/src/main/java/com/acme/web/deep/er/C.java", "shop/src/main/java/com/acme/a.java",
-             "shop/src/test/java/com/acme/T.java", "README.md", ".github/OWNERS", "ui/src/components/x.ts"]
+    # The IntelliJ viewer's FileGroups runs the same cases (FileGroupsTest).
+    cases = json.loads((HERE / "tests/tree_cases.json").read_text())["cases"]
     got = node("""
       import { inOrder, tree } from %s;
-      const t = tree(%s.map((path) => ({ path })), "acme");
       const show = (n) => [n.name, n.count, n.dirs.map(show), n.files.map((f) => f.name)];
-      process.stdout.write(JSON.stringify([t.map(show), inOrder(t).map((f) => f.path)]));
-    """ % (json.dumps((HERE / "static/tree.js").as_uri()), json.dumps(paths)))
-    assert got[0] == [
-        ["acme", 3, [[".github", 1, [], ["OWNERS"]], ["ui/src/components", 1, [], ["x.ts"]]], ["README.md"]],
-        ["shop.main", 3, [["java/com/acme", 3, [["web", 2, [["deep/er", 1, [], ["C.java"]]], ["B.java"]]], ["a.java"]]], []],
-        ["shop.test", 1, [["java/com/acme", 1, [], ["T.java"]]], []]]
-    assert sorted(got[1]) == sorted(paths) and got[1][:3] == [".github/OWNERS", "ui/src/components/x.ts", "README.md"]
+      process.stdout.write(JSON.stringify(%s.map((c) => { const t = tree(c.paths.map((path) => ({ path })), c.root);
+        return { tree: t.map(show), keys: t.map((n) => n.key), order: inOrder(t).map((f) => f.path) }; })));
+    """ % (json.dumps((HERE / "static/tree.js").as_uri()), json.dumps(cases)))
+    for case, mine in zip(cases, got):
+        assert mine == {"tree": case["tree"], "keys": case["keys"], "order": case["order"]}, case["name"]
+    assert len(got) == len(cases) >= 8
+
+
+def test_an_answer_names_files_of_the_diff_and_marks_diff_fences_as_the_cases_say():
+    # The IntelliJ viewer's MessageParts runs the same cases (MessagePartsTest).
+    cases = json.loads((HERE / "tests/prose_cases.json").read_text())
+    got = node("""
+      import { fileOf, fence } from %s;
+      const c = %s;
+      process.stdout.write(JSON.stringify([c.files.map((f) => fileOf(f.text, c.paths)), c.fences.map((f) => fence(f.info, f.text))]));
+    """ % (json.dumps((HERE / "static/prose.js").as_uri()), json.dumps(cases)))
+    assert got[0] == [f["to"] for f in cases["files"]]
+    assert got[1] == [f["out"] for f in cases["fences"]]
 
 
 def test_the_icon_of_a_java_file_is_the_kind_of_its_type():
@@ -323,3 +333,44 @@ def test_a_change_of_imports_is_no_change():
       console.log(JSON.stringify([changes(rows).map((i) => rows[i].r), rows.filter((x) => x.fold !== undefined).map((x) => x.r), rows.filter((x) => x.quiet).map((x) => x.r)]));
     """ % (json.dumps((HERE / "static/rows.js").as_uri()), json.dumps(left), json.dumps(right), json.dumps(hunks)))
     assert got == [[8], [3, 4, 5], [6]]
+
+
+CASES = json.loads((HERE / "tests/rows_cases.json").read_text())
+
+
+def test_the_shared_cases_hold_for_the_page_and_push():
+    """rows_cases.json is answered by rows.js and edit.js here and by the IntelliJ viewer's ViewerCasesTest."""
+    got = node("""
+      import { align, importLines, foldImports, changes, wordDiff, follows, moved, splitLines } from %s;
+      import { editHunks, lineDiff } from %s;
+      const c = %s;
+      process.stdout.write(JSON.stringify({
+        align: c.align.map((k) => align(k.left, k.right, k.hunks).map((r) => [r.l, r.r, r.t])),
+        imports: c.imports.map((k) => [...importLines(k.lines, k.lang)].sort((a, b) => a - b)),
+        folds: c.folds.map((k) => {
+          const l = splitLines(k.left), r = splitLines(k.right), rows = foldImports(align(l.length, r.length, k.hunks), l, r, k.lang);
+          return [rows.map((x) => (x.fold === undefined ? null : x.fold)), changes(rows), rows.flatMap((x, i) => (x.quiet ? [i] : []))];
+        }),
+        words: c.words.map((k) => wordDiff(k.a, k.b)),
+        follows: c.follows.map((k) => follows(k.was, k.now, k.line)),
+        moved: c.moved.map((k) => moved(k.lines, k.line, k.was === null ? undefined : k.was)),
+        editHunks: c.editHunks.map((k) => editHunks(k.hunks, k.left, k.after, k.at, k.removed, k.lines.length)),
+        lineDiff: c.lineDiff.map((k) => lineDiff(k.a, k.b)),
+      }));
+    """ % (json.dumps((HERE / "static/rows.js").as_uri()), json.dumps((HERE / "static/edit.js").as_uri()), json.dumps(CASES)))
+    assert got["align"] == [k["rows"] for k in CASES["align"]]
+    assert got["imports"] == [k["lines_that_import"] for k in CASES["imports"]]
+    assert got["folds"] == [[k["fold"], k["changes"], k["quiet_rows"]] for k in CASES["folds"]]
+    assert got["words"] == [k["marks"] for k in CASES["words"]]
+    assert got["follows"] == [k["to"] for k in CASES["follows"]]
+    assert got["moved"] == [k["to"] for k in CASES["moved"]]
+    assert got["editHunks"] == [k["to"] for k in CASES["editHunks"]]
+    assert got["lineDiff"] == [k["hunks"] for k in CASES["lineDiff"]]
+    for k in CASES["imports"]:
+        assert sorted(push.import_lines(k["lines"], k["lang"])) == k["lines_that_import"], k["lang"]
+    for k in CASES["folds"]:
+        f = {"left": k["left"], "right": k["right"], "hunks": k["hunks"], "lang": k["lang"]}
+        assert push.without_imports(f) == (k["gone"], k["add"]), k["name"]
+    assert {p: push.language(p) for p in CASES["languages"]} == CASES["languages"]
+    ruled = {"src/File." + ext for ext, lang in push.LANGS.items() if lang in push.IMPORTS}
+    assert ruled <= set(CASES["languages"]), "every extension with an import rule is a case, so the viewer knows it too"

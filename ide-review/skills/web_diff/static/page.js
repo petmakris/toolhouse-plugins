@@ -879,6 +879,13 @@ function block(text, lang, marks) {
 const NICK = { js: "javascript", ts: "typescript", py: "python", yml: "yaml", sh: "shellscript", bash: "shellscript", zsh: "shellscript", shell: "shellscript", kt: "kotlin", dockerfile: "docker", md: "markdown" };
 
 // A file named in an answer opens here, with the cursor on its line.
+// The address may name a place, as #Name.java:42 or #src/Name.java:42.
+function linked() {
+  const [, name, line] = decodeURIComponent(location.hash).match(/^#(.+?)(?::(\d+))?$/) || [];
+  const i = name ? files.findIndex((f) => f.path === name || f.path.endsWith("/" + name)) : -1;
+  return i < 0 ? null : [i, Number(line) || 1];
+}
+
 async function openAt(i, line) {
   if (i !== at) await go(i);
   if (i !== at || !line) return;
@@ -887,6 +894,8 @@ async function openAt(i, line) {
   pos = { side, line: Math.min(line, linesOf(side).length), col: 0 };
   code.focus({ preventScroll: true });
   showSpot();
+  const run = runAt(side, pos.line);
+  if (run) code.scrollTop += run.getBoundingClientRect().top - code.getBoundingClientRect().top - code.clientHeight / 4;
 }
 
 // A closed conversation opens again by itself when an answer arrives.
@@ -1139,7 +1148,9 @@ try {
   if (meta.body.font) document.documentElement.style.setProperty("--code", `"${meta.body.font.replace(/["\\]/g, "")}", ui-monospace, Menlo, monospace`);
   threads = await api.fetchJSON("threads");
   sourceOf(meta.body);
-  if (files.length) await go(Math.max(0, files.findIndex((f) => f.path === saved.file))); else nothing();
+  if (linked()) await openAt(...linked());
+  else if (files.length) await go(Math.max(0, files.findIndex((f) => f.path === saved.file))); else nothing();
+  addEventListener("hashchange", () => { if (linked()) openAt(...linked()); });
   code.focus({ preventScroll: true });
 } catch (e) {
   console.error(e);

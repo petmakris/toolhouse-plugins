@@ -122,3 +122,79 @@ in the panel.
 The same lesson as the Chromium `<pre>` note above: the defect is invisible in
 source and obvious in a screenshot. For a Swing panel there is no browser to
 measure in — deploy with `./reload`, restart, and look at it.
+
+## The diff viewer's parts (`com.petros.ireview.viewer`)
+
+`FileTree`, `ViewerBar` and `Conversation` know nothing of the panes: each takes a small `Host`/`Handler` and a
+`Supplier<Palette>` (`IdePalette::current` in the IDE). `FileGroups` and `MessageParts` have no IntelliJ imports and run
+the web page's case files, `skills/web_diff/tests/tree_cases.json` and `prose_cases.json`. Call `restyle()` (or
+`setMessages` again) after a theme or scheme change.
+
+- The IDE's `JBHtmlPane` draws `<code>` at its own size, over any style sheet and over a `style` attribute. Inline code
+  is therefore a `span.code`, sized in `pt`, the one unit the pane does not convert (`ProsePane`).
+- The plain JUnit tests run with no application, so they test behaviour, not looks. The look was checked in a real IDE:
+  a throwaway plugin whose `AppLifecycleListener.appStarted` paints each part into a PNG in the Light and Dark themes and
+  exits, run with `runIde` under `xvfb-run` and `-Dsun.java2d.uiScale=2`. Painting a 1× layout into a 2× image instead
+  loses spaces beside bold text and links; the IDE's test application has no theme and no icons.
+
+## The diff viewer's panes and sources (`com.petros.ireview.viewer`)
+
+Our own diff viewer, the IntelliJ half of `/web-diff`. Its design is the page (`skills/web_diff/`): when they differ in
+logic, the shared cases decide.
+
+- **Logic with no IntelliJ import:** `Rows`, `ImportFold`, `ImportRules`, `WordDiff`, `HunkEdit`, `LineFollow`, `Counts`,
+  `Steps`, `DiffModel`, `Alignment`. They port `static/rows.js` and `static/edit.js`, and all three (the page under node,
+  push.py, and `ViewerCasesTest`) answer `skills/web_diff/tests/rows_cases.json`. Change a case only together with both
+  sides. The import rules are one file: the build copies `skills/web_diff/static/imports.json` into the jar.
+- **Sources:** `DiffSource`, with `GitDiffSource` (the files on disk against HEAD, the fork point or a revision; no Claude
+  session) and `WebDiffSource` over `WebDiffSessionClient` (a `/web-diff` session of the daemon). A live right side is the
+  project's own `Document`.
+- **`DiffPanes`** shows one file; `FileView` is one file on screen and owns everything added to its editors.
+  - The project file's document is shared with the user's normal tab. Folds, highlighters and inlays go on the
+    viewer's own editors only (`editor.getMarkupModel()`, never `DocumentMarkupModel`).
+  - `setAutoCodeFoldingEnabled(false)` keeps the file's own method folding out of the viewer.
+  - Rows line up by block inlays (`PadRenderer`) that `Alignment` computes. Any other block inlay counts in it, so a
+    component under a line (`DiffPanes.addUnder`) keeps both sides lined up.
+  - Typing on the right updates the rows in the document listener at once (`HunkEdit`). 300 ms after the last change,
+    `ComparisonManager` settles them off the UI thread.
+  - The left editor keeps a vertical scroll bar of 0 px. With none at all its gutter stops following the scroll. Both
+    viewports use `SIMPLE_SCROLL_MODE`, as `DiffUtil.disableBlitting` does.
+  - APIs that are not plain public platform API: `DiffDrawUtil` (the diff colours; used by IntelliJ's own diff, no
+    stable alternative) and `EditorEmbeddedComponentManager` (impl package, for components under a line).
+
+### The viewer harness
+
+A second plugin, never shipped, in `src/harness` (its descriptor is `src/harness/resources/viewer-harness.xml`). It runs
+a script in a real IDE of `harnessIdeVersion` (default 2026.3.2, a Gradle property) and writes screenshots and
+`results.json` to a folder. The first-run dialogs are off by system properties in `build.gradle.kts`.
+
+    xvfb-run -a -s "-screen 0 2560x1440x24" ./gradlew runViewerHarness \
+        -Pireview.harness.project=<a git checkout> -Pireview.harness.script=<script> -Pireview.harness.out=<folder>
+
+The project opens, and after the script's `exit` the IDE closes. The IDE saves documents typed into when it exits, so
+use a throwaway checkout. One command a line, `#` starts a comment:
+
+| Command | Does |
+|---|---|
+| `wait <ms>` | Waits; give the IDE about 8000 ms at the start to open the project |
+| `window <w> <h>` | Opens a frame with `DiffPanes` and nothing else |
+| `theme light\|dark` | Sets the IDE's Light or Dark theme and its editor scheme |
+| `source head\|fork\|rev <rev>\|web` | `GitDiffSource` against HEAD, the fork point or a revision, or the newest `/web-diff` session of the project |
+| `file <path> [first\|last\|top]` | Shows a file of the diff |
+| `step 1\|-1` | Next or previous change |
+| `imports open\|closed`, `numbers on\|off`, `font <size>` | What the bar will set |
+| `scroll x\|y <px>`, `line left\|right <n>` | Scrolls |
+| `insert <line> <text>` | Puts text at the start of a right-side line in a write command (`\n` is a new line) |
+| `keys <line> <text>` | Types with real keystrokes at the start of a right-side line (`\|` is Enter) |
+| `save` | Saves all documents |
+| `under left\|right <line> <px>` | Puts a plain component of that height under a line |
+| `tab <path> [keep]` | Opens the file in a normal tab and lists its folds, inlays and highlighters; closes it again unless `keep` |
+| `shot <name>` | A PNG of the frame |
+| `measure <name>` | The surface: the gap, the gutter's parts, scroll bars, the share of code |
+| `aligned <name>` | Every visible row with both sides: are its lines at the same height? |
+| `folds <name>` | The fold regions of each editor |
+| `timing <name> <n>` | The UI-thread time of `n` typed lines |
+| `close`, `leaks` | Disposes the panes, then counts editors left behind |
+| `exit` | Writes `results.json` and closes the IDE |
+
+Jobs that build on the panes add their own commands to `Harness.command`.

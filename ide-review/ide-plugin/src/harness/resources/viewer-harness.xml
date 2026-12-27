@@ -1,0 +1,11 @@
+<idea-plugin>
+    <id>com.petros.ireview.viewer-harness</id>
+    <name>Diff Viewer Harness</name>
+    <vendor>Petros Makris</vendor>
+    <description>Opens the diff viewer's panes in a test IDE and takes screenshots. Never shipped.</description>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.petros.claude-ide-review</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="com.petros.ireview.harness.HarnessStart"/>
+    </extensions>
+</idea-plugin>

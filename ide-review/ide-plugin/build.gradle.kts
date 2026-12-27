@@ -155,6 +155,11 @@ tasks.test {
     useJUnitPlatform()
 }
 
+// The import rules of /web-diff, one file for the page, push.py and the viewer (com.petros.ireview.viewer.ImportRules).
+tasks.processResources {
+    from("../skills/web_diff/static/imports.json") { into("com/petros/ireview/viewer") }
+}
+
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
 }
@@ -177,3 +182,48 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
     }
 }
 sourceSets["main"].resources.srcDir(generateBuildInfo)
+
+// ── The viewer harness ──────────────────────────────────────────────────────
+// A second plugin, never shipped, that opens com.petros.ireview.viewer's panes in a real IDE and takes screenshots of
+// them. Its code is src/harness; `./gradlew runViewerHarness` starts the IDE of `harnessIdeVersion` with both plugins.
+// How to run it and what it writes: ide-plugin/CLAUDE.md, "The viewer harness".
+val harness: SourceSet = sourceSets.create("harness") {
+    compileClasspath += sourceSets["main"].output + sourceSets["main"].compileClasspath
+    runtimeClasspath += output + compileClasspath
+}
+tasks.named<JavaCompile>("compileHarnessJava") { options.encoding = "UTF-8" }
+val harnessJar = tasks.register<Jar>("harnessJar") {
+    // The platform's Gradle plugin puts the main plugin.xml into every jar; the harness has its own descriptor.
+    from(harness.output) { exclude("META-INF/plugin.xml", "viewer-harness.xml") }
+    from("src/harness/resources/viewer-harness.xml") { into("META-INF"); rename { "plugin.xml" } }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    archiveBaseName = "viewer-harness"
+    destinationDirectory = layout.buildDirectory.dir("harness-plugin")
+}
+val harnessIdeVersion = providers.gradleProperty("harnessIdeVersion").orElse("2026.3.2")
+intellijPlatformTesting {
+    runIde {
+        register("runViewerHarness") {
+            type = org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.IntellijIdeaUltimate
+            version = harnessIdeVersion
+            // The harness goes into the sandbox's plugins folder beside the plugin itself.
+            prepareSandboxTask { from(harnessJar) { into("viewer-harness/lib") } }
+            task {
+                dependsOn(harnessJar)
+                // No first-run dialog of any kind: consent, tips, trust, onboarding, the "what's new" page.
+                jvmArgs(
+                    "-Didea.trust.all.projects=true", "-Djb.consents.confirmation.enabled=false",
+                    "-Djb.privacy.policy.text=<!--999.999-->", "-Dide.show.tips.on.startup.default.value=false",
+                    "-Didea.initially.ask.config=never", "-Dide.newUsersOnboarding=false", "-Dnosplash=true",
+                    "-Didea.is.internal=false", "-Dwhatsnew.show=false", "-Dide.experimental.ui=true",
+                    "-Dllm.show.ai.promotion.window.on.start=false", "-Dide.no.platform.update=true",
+                    "-Djb.vmOptionsFile.check=false", "-Dfus.internal.test.mode=true",
+                )
+                for (key in listOf("ireview.harness.project", "ireview.harness.out", "ireview.harness.script", "ireview.harness.exit")) {
+                    providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
+                }
+                providers.gradleProperty("ireview.harness.project").orNull?.let { args(it) }
+            }
+        }
+    }
+}

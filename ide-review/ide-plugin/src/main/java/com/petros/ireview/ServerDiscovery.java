@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * own). A missing or unreadable file, or one without a port, resolves to the
  * daemon's own defaults, {@link #DEFAULT_URL}.
  */
-final class ServerDiscovery {
+public final class ServerDiscovery {
 
     /** The daemon's defaults: {@code DEFAULT_BIND} and {@code DEFAULT_PORT} in
      *  webcompanion's {@code config.py}. */
@@ -28,7 +28,7 @@ final class ServerDiscovery {
 
     private ServerDiscovery() {}
 
-    static String resolve(Path home) {
+    public static String resolve(Path home) {
         Path configJson = home.resolve(".claude").resolve("webcompanion").resolve("config.json");
         String json;
         try {

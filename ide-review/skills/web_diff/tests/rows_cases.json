@@ -1,0 +1,1490 @@
+{
+ "//": "Cases that rows.js, edit.js and push.py (tests/test_web_diff.py) and the IntelliJ viewer (ViewerCasesTest) all answer alike. Made by running rows.js; change them only together with both sides.",
+ "align": [
+  {
+   "name": "java code and imports",
+   "left": 13,
+   "right": 15,
+   "hunks": [
+    [
+     4,
+     1,
+     4,
+     1
+    ],
+    [
+     6,
+     0,
+     6,
+     1
+    ],
+    [
+     9,
+     0,
+     10,
+     1
+    ],
+    [
+     11,
+     1,
+     13,
+     1
+    ]
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     "same"
+    ],
+    [
+     2,
+     2,
+     "same"
+    ],
+    [
+     3,
+     3,
+     "same"
+    ],
+    [
+     4,
+     4,
+     "mod"
+    ],
+    [
+     5,
+     5,
+     "same"
+    ],
+    [
+     0,
+     6,
+     "add"
+    ],
+    [
+     6,
+     7,
+     "same"
+    ],
+    [
+     7,
+     8,
+     "same"
+    ],
+    [
+     8,
+     9,
+     "same"
+    ],
+    [
+     0,
+     10,
+     "add"
+    ],
+    [
+     9,
+     11,
+     "same"
+    ],
+    [
+     10,
+     12,
+     "same"
+    ],
+    [
+     11,
+     13,
+     "mod"
+    ],
+    [
+     12,
+     14,
+     "same"
+    ],
+    [
+     13,
+     15,
+     "same"
+    ]
+   ]
+  },
+  {
+   "name": "java only imports",
+   "left": 5,
+   "right": 6,
+   "hunks": [
+    [
+     4,
+     0,
+     4,
+     1
+    ]
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     "same"
+    ],
+    [
+     2,
+     2,
+     "same"
+    ],
+    [
+     3,
+     3,
+     "same"
+    ],
+    [
+     0,
+     4,
+     "add"
+    ],
+    [
+     4,
+     5,
+     "same"
+    ],
+    [
+     5,
+     6,
+     "same"
+    ]
+   ]
+  },
+  {
+   "name": "java first imports",
+   "left": 3,
+   "right": 6,
+   "hunks": [
+    [
+     3,
+     0,
+     3,
+     3
+    ]
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     "same"
+    ],
+    [
+     2,
+     2,
+     "same"
+    ],
+    [
+     0,
+     3,
+     "add"
+    ],
+    [
+     0,
+     4,
+     "add"
+    ],
+    [
+     0,
+     5,
+     "add"
+    ],
+    [
+     3,
+     6,
+     "same"
+    ]
+   ]
+  },
+  {
+   "name": "typescript",
+   "left": 7,
+   "right": 8,
+   "hunks": [
+    [
+     3,
+     1,
+     3,
+     1
+    ],
+    [
+     6,
+     0,
+     6,
+     1
+    ],
+    [
+     7,
+     1,
+     8,
+     1
+    ]
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     "same"
+    ],
+    [
+     2,
+     2,
+     "same"
+    ],
+    [
+     3,
+     3,
+     "mod"
+    ],
+    [
+     4,
+     4,
+     "same"
+    ],
+    [
+     5,
+     5,
+     "same"
+    ],
+    [
+     0,
+     6,
+     "add"
+    ],
+    [
+     6,
+     7,
+     "same"
+    ],
+    [
+     7,
+     8,
+     "mod"
+    ]
+   ]
+  },
+  {
+   "name": "no rule",
+   "left": 3,
+   "right": 4,
+   "hunks": [
+    [
+     2,
+     1,
+     2,
+     1
+    ],
+    [
+     4,
+     0,
+     4,
+     1
+    ]
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     "same"
+    ],
+    [
+     2,
+     2,
+     "mod"
+    ],
+    [
+     3,
+     3,
+     "same"
+    ],
+    [
+     0,
+     4,
+     "add"
+    ]
+   ]
+  },
+  {
+   "name": "added at the top",
+   "left": 2,
+   "right": 3,
+   "hunks": [
+    [
+     1,
+     0,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    [
+     0,
+     1,
+     "add"
+    ],
+    [
+     1,
+     2,
+     "same"
+    ],
+    [
+     2,
+     3,
+     "same"
+    ]
+   ]
+  },
+  {
+   "name": "removed at the end",
+   "left": 3,
+   "right": 1,
+   "hunks": [
+    [
+     2,
+     2,
+     2,
+     0
+    ]
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     "same"
+    ],
+    [
+     2,
+     0,
+     "del"
+    ],
+    [
+     3,
+     0,
+     "del"
+    ]
+   ]
+  },
+  {
+   "name": "empty to text",
+   "left": 0,
+   "right": 2,
+   "hunks": [
+    [
+     1,
+     0,
+     1,
+     2
+    ]
+   ],
+   "rows": [
+    [
+     0,
+     1,
+     "add"
+    ],
+    [
+     0,
+     2,
+     "add"
+    ]
+   ]
+  }
+ ],
+ "imports": [
+  {
+   "lang": "java",
+   "lines": [
+    "package com.acme.shop;",
+    "",
+    "import java.util.List;",
+    "import java.util.Optional;",
+    "import com.acme.shop.Cart;",
+    "import com.acme.shop.Order;",
+    "",
+    "public class Shop {",
+    "    private final Cart cart;",
+    "    private final Order order;",
+    "",
+    "    public int total() {",
+    "        return cart.sum() + order.fee();",
+    "    }",
+    "}"
+   ],
+   "lines_that_import": [
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "lang": "typescript",
+   "lines": [
+    "import {",
+    "  a,",
+    "  d,",
+    "} from \"./x\";",
+    "import c from \"c\";",
+    "const lazy = import(\"./y\");",
+    "",
+    "export const f = () => a(d, c);"
+   ],
+   "lines_that_import": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "lang": "python",
+   "lines": [
+    "from x import (",
+    "    a,",
+    "    b)",
+    "import os",
+    "",
+    "print(a)"
+   ],
+   "lines_that_import": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "lang": "go",
+   "lines": [
+    "package main",
+    "",
+    "import (",
+    "\t\"fmt\"",
+    "\t\"os\"",
+    ")",
+    "",
+    "func main() { fmt.Println(os.Args) }"
+   ],
+   "lines_that_import": [
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "lang": "rust",
+   "lines": [
+    "use std::{",
+    "    io,",
+    "    fs,",
+    "};",
+    "pub use a::b;",
+    "",
+    "fn main() {}"
+   ],
+   "lines_that_import": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "lang": "csharp",
+   "lines": [
+    "using System;",
+    "using Foo = Bar.Baz;",
+    "",
+    "class A {}"
+   ],
+   "lines_that_import": [
+    1,
+    2
+   ]
+  },
+  {
+   "lang": "c",
+   "lines": [
+    "#include <stdio.h>",
+    "  # include \"a.h\"",
+    "int main() {}"
+   ],
+   "lines_that_import": [
+    1,
+    2
+   ]
+  },
+  {
+   "lang": "vue",
+   "lines": [
+    "<script>",
+    "import A from \"./A.vue\";",
+    "</script>"
+   ],
+   "lines_that_import": [
+    2
+   ]
+  },
+  {
+   "lang": "swift",
+   "lines": [
+    "@testable import App",
+    "import UIKit",
+    "let a = 1"
+   ],
+   "lines_that_import": [
+    1,
+    2
+   ]
+  },
+  {
+   "lang": "php",
+   "lines": [
+    "<?php",
+    "use App\\Models\\User;",
+    "use function foo;"
+   ],
+   "lines_that_import": [
+    2,
+    3
+   ]
+  },
+  {
+   "lang": "scss",
+   "lines": [
+    "@use 'a';",
+    "@import 'b';",
+    ".x { color: red; }"
+   ],
+   "lines_that_import": [
+    1,
+    2
+   ]
+  },
+  {
+   "lang": "kotlin",
+   "lines": [
+    "import a.B",
+    "import c.*",
+    "fun x() {}"
+   ],
+   "lines_that_import": [
+    1,
+    2
+   ]
+  },
+  {
+   "lang": "markdown",
+   "lines": [
+    "import a"
+   ],
+   "lines_that_import": []
+  }
+ ],
+ "folds": [
+  {
+   "name": "java code and imports",
+   "lang": "java",
+   "left": "package com.acme.shop;\n\nimport java.util.List;\nimport java.util.Map;\nimport com.acme.shop.Cart;\n\npublic class Shop {\n    private final Cart cart;\n\n    public int total() {\n        return cart.sum();\n    }\n}\n",
+   "right": "package com.acme.shop;\n\nimport java.util.List;\nimport java.util.Optional;\nimport com.acme.shop.Cart;\nimport com.acme.shop.Order;\n\npublic class Shop {\n    private final Cart cart;\n    private final Order order;\n\n    public int total() {\n        return cart.sum() + order.fee();\n    }\n}\n",
+   "hunks": [
+    [
+     4,
+     1,
+     4,
+     1
+    ],
+    [
+     6,
+     0,
+     6,
+     1
+    ],
+    [
+     9,
+     0,
+     10,
+     1
+    ],
+    [
+     11,
+     1,
+     13,
+     1
+    ]
+   ],
+   "fold": [
+    null,
+    null,
+    2,
+    2,
+    2,
+    2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "changes": [
+    9,
+    12
+   ],
+   "quiet_rows": [],
+   "add": 2,
+   "gone": 1,
+   "quiet": false
+  },
+  {
+   "name": "java only imports",
+   "lang": "java",
+   "left": "package a;\n\nimport x.A;\n\nclass B {}\n",
+   "right": "package a;\n\nimport x.A;\nimport x.C;\n\nclass B {}\n",
+   "hunks": [
+    [
+     4,
+     0,
+     4,
+     1
+    ]
+   ],
+   "fold": [
+    null,
+    null,
+    2,
+    2,
+    null,
+    null
+   ],
+   "changes": [],
+   "quiet_rows": [],
+   "add": 0,
+   "gone": 0,
+   "quiet": true
+  },
+  {
+   "name": "java first imports",
+   "lang": "java",
+   "left": "package a;\n\nclass B {}\n",
+   "right": "package a;\n\nimport x.A;\nimport x.C;\n\nclass B {}\n",
+   "hunks": [
+    [
+     3,
+     0,
+     3,
+     3
+    ]
+   ],
+   "fold": [
+    null,
+    null,
+    2,
+    2,
+    null,
+    null
+   ],
+   "changes": [],
+   "quiet_rows": [
+    4
+   ],
+   "add": 0,
+   "gone": 0,
+   "quiet": true
+  },
+  {
+   "name": "typescript",
+   "lang": "typescript",
+   "left": "import {\n  a,\n  b,\n} from \"./x\";\nimport c from \"c\";\n\nexport const f = () => a(b, c);\n",
+   "right": "import {\n  a,\n  d,\n} from \"./x\";\nimport c from \"c\";\nconst lazy = import(\"./y\");\n\nexport const f = () => a(d, c);\n",
+   "hunks": [
+    [
+     3,
+     1,
+     3,
+     1
+    ],
+    [
+     6,
+     0,
+     6,
+     1
+    ],
+    [
+     7,
+     1,
+     8,
+     1
+    ]
+   ],
+   "fold": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   "changes": [
+    5,
+    7
+   ],
+   "quiet_rows": [],
+   "add": 2,
+   "gone": 1,
+   "quiet": false
+  },
+  {
+   "name": "no rule",
+   "lang": "markdown",
+   "left": "a\nb\nc\n",
+   "right": "a\nB\nc\nd\n",
+   "hunks": [
+    [
+     2,
+     1,
+     2,
+     1
+    ],
+    [
+     4,
+     0,
+     4,
+     1
+    ]
+   ],
+   "fold": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "changes": [
+    1,
+    3
+   ],
+   "quiet_rows": [],
+   "add": 2,
+   "gone": 1,
+   "quiet": false
+  },
+  {
+   "name": "added at the top",
+   "lang": "java",
+   "left": "x\ny\n",
+   "right": "new\nx\ny\n",
+   "hunks": [
+    [
+     1,
+     0,
+     1,
+     1
+    ]
+   ],
+   "fold": [
+    null,
+    null,
+    null
+   ],
+   "changes": [
+    0
+   ],
+   "quiet_rows": [],
+   "add": 1,
+   "gone": 0,
+   "quiet": false
+  },
+  {
+   "name": "removed at the end",
+   "lang": "java",
+   "left": "x\ny\nz\n",
+   "right": "x\n",
+   "hunks": [
+    [
+     2,
+     2,
+     2,
+     0
+    ]
+   ],
+   "fold": [
+    null,
+    null,
+    null
+   ],
+   "changes": [
+    1
+   ],
+   "quiet_rows": [],
+   "add": 0,
+   "gone": 2,
+   "quiet": false
+  },
+  {
+   "name": "empty to text",
+   "lang": "java",
+   "left": "",
+   "right": "a\nb\n",
+   "hunks": [
+    [
+     1,
+     0,
+     1,
+     2
+    ]
+   ],
+   "fold": [
+    null,
+    null
+   ],
+   "changes": [
+    0
+   ],
+   "quiet_rows": [],
+   "add": 2,
+   "gone": 0,
+   "quiet": false
+  }
+ ],
+ "words": [
+  {
+   "a": "save(order);",
+   "b": "save(cart);",
+   "marks": {
+    "l": [
+     [
+      5,
+      10
+     ]
+    ],
+    "r": [
+     [
+      5,
+      9
+     ]
+    ]
+   }
+  },
+  {
+   "a": "abc def",
+   "b": "xyz + 1",
+   "marks": null
+  },
+  {
+   "a": "int total = a + b;",
+   "b": "long total = a + b + c;",
+   "marks": {
+    "l": [
+     [
+      0,
+      3
+     ]
+    ],
+    "r": [
+     [
+      0,
+      4
+     ],
+     [
+      18,
+      22
+     ]
+    ]
+   }
+  },
+  {
+   "a": "",
+   "b": "x",
+   "marks": null
+  },
+  {
+   "a": "  return x;",
+   "b": "  return x;",
+   "marks": {
+    "l": [],
+    "r": []
+   }
+  },
+  {
+   "a": "foo(bar, baz)",
+   "b": "foo(baz, bar)",
+   "marks": {
+    "l": [
+     [
+      4,
+      7
+     ],
+     [
+      9,
+      12
+     ]
+    ],
+    "r": [
+     [
+      4,
+      7
+     ],
+     [
+      9,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "a": "\u00e9a = 1",
+   "b": "\u00e9a = 2",
+   "marks": {
+    "l": [
+     [
+      5,
+      6
+     ]
+    ],
+    "r": [
+     [
+      5,
+      6
+     ]
+    ]
+   }
+  }
+ ],
+ "follows": [
+  {
+   "was": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "now": [
+    "a",
+    "X",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "line": 1,
+   "to": 1
+  },
+  {
+   "was": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "now": [
+    "a",
+    "X",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "line": 4,
+   "to": 5
+  },
+  {
+   "was": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "now": [
+    "c",
+    "d",
+    "e"
+   ],
+   "line": 4,
+   "to": 2
+  },
+  {
+   "was": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "now": [
+    "a",
+    "b",
+    "C",
+    "d",
+    "e"
+   ],
+   "line": 3,
+   "to": 3
+  },
+  {
+   "was": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "now": [
+    "a",
+    "b",
+    "d",
+    "e"
+   ],
+   "line": 3,
+   "to": 2
+  },
+  {
+   "was": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "now": [],
+   "line": 5,
+   "to": 1
+  }
+ ],
+ "moved": [
+  {
+   "lines": [
+    "a",
+    "b",
+    "x"
+   ],
+   "line": 1,
+   "was": "x",
+   "to": 3
+  },
+  {
+   "lines": [
+    "a"
+   ],
+   "line": 1,
+   "was": "gone",
+   "to": 0
+  },
+  {
+   "lines": [
+    "x",
+    "a",
+    "x"
+   ],
+   "line": 2,
+   "was": "x",
+   "to": 1
+  },
+  {
+   "lines": [
+    "a",
+    "b"
+   ],
+   "line": 2,
+   "was": null,
+   "to": 2
+  },
+  {
+   "lines": [
+    "a"
+   ],
+   "line": 3,
+   "was": null,
+   "to": 0
+  }
+ ],
+ "editHunks": [
+  {
+   "left": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "right": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "hunks": [],
+   "at": 3,
+   "removed": 1,
+   "lines": [
+    "C"
+   ],
+   "after": [
+    "a",
+    "b",
+    "C",
+    "d",
+    "e",
+    "f"
+   ],
+   "to": [
+    [
+     3,
+     1,
+     3,
+     1
+    ]
+   ]
+  },
+  {
+   "left": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "right": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "hunks": [],
+   "at": 3,
+   "removed": 0,
+   "lines": [
+    "new",
+    "lines"
+   ],
+   "after": [
+    "a",
+    "b",
+    "new",
+    "lines",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "to": [
+    [
+     3,
+     0,
+     3,
+     2
+    ]
+   ]
+  },
+  {
+   "left": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "right": [
+    "a",
+    "B",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "hunks": [
+    [
+     2,
+     1,
+     2,
+     1
+    ]
+   ],
+   "at": 2,
+   "removed": 1,
+   "lines": [
+    "b"
+   ],
+   "after": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "to": []
+  },
+  {
+   "left": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "right": [
+    "a",
+    "B",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "hunks": [
+    [
+     2,
+     1,
+     2,
+     1
+    ]
+   ],
+   "at": 5,
+   "removed": 1,
+   "lines": [
+    "E"
+   ],
+   "after": [
+    "a",
+    "B",
+    "c",
+    "d",
+    "E",
+    "f"
+   ],
+   "to": [
+    [
+     2,
+     1,
+     2,
+     1
+    ],
+    [
+     5,
+     1,
+     5,
+     1
+    ]
+   ]
+  },
+  {
+   "left": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "right": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "hunks": [],
+   "at": 2,
+   "removed": 3,
+   "lines": [],
+   "after": [
+    "a",
+    "e",
+    "f"
+   ],
+   "to": [
+    [
+     2,
+     3,
+     2,
+     0
+    ]
+   ]
+  },
+  {
+   "left": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "right": [
+    "a",
+    "X",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "hunks": [
+    [
+     2,
+     0,
+     2,
+     1
+    ]
+   ],
+   "at": 2,
+   "removed": 1,
+   "lines": [],
+   "after": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "to": []
+  }
+ ],
+ "lineDiff": [
+  {
+   "a": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "b": [
+    "a",
+    "x",
+    "c",
+    "d",
+    "y",
+    "f",
+    "g"
+   ],
+   "hunks": [
+    [
+     2,
+     1,
+     2,
+     1
+    ],
+    [
+     5,
+     1,
+     5,
+     1
+    ],
+    [
+     7,
+     0,
+     7,
+     1
+    ]
+   ]
+  },
+  {
+   "a": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "b": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "hunks": []
+  },
+  {
+   "a": [],
+   "b": [
+    "a"
+   ],
+   "hunks": [
+    [
+     1,
+     0,
+     1,
+     1
+    ]
+   ]
+  },
+  {
+   "a": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ],
+   "b": [],
+   "hunks": [
+    [
+     1,
+     6,
+     1,
+     0
+    ]
+   ]
+  }
+ ],
+ "languages": {
+  "src/File.c": "c",
+  "src/File.cjs": "javascript",
+  "src/File.cpp": "cpp",
+  "src/File.cs": "csharp",
+  "src/File.go": "go",
+  "src/File.gradle": "groovy",
+  "src/File.groovy": "groovy",
+  "src/File.h": "c",
+  "src/File.hpp": "cpp",
+  "src/File.java": "java",
+  "src/File.js": "javascript",
+  "src/File.jsx": "jsx",
+  "src/File.kt": "kotlin",
+  "src/File.kts": "kotlin",
+  "src/File.mjs": "javascript",
+  "src/File.mts": "typescript",
+  "src/File.php": "php",
+  "src/File.proto": "proto",
+  "src/File.py": "python",
+  "src/File.rs": "rust",
+  "src/File.scala": "scala",
+  "src/File.scss": "scss",
+  "src/File.swift": "swift",
+  "src/File.ts": "typescript",
+  "src/File.tsx": "tsx",
+  "src/File.vue": "vue",
+  "README": "",
+  "notes.txt": "",
+  "src/UPPER.JAVA": "java"
+ }
+}
