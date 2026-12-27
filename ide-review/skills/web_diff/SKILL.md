@@ -52,8 +52,10 @@ ide-review-run web_diff.point --sid <sid> Name.java:200-206
 
 The page opens the file and frames those lines until the user clicks in the code. One line is `Name.java:42`; `--left` is
 the old side. The command prints the lines it framed: check that they are the ones meant. Show one place at a time, say in
-one or two sentences what it does, and go to the next when the user says so. When the page is not open, open its address
-with `#Name.java:200-206` at the end, which shows the same.
+one or two sentences what it does, and go to the next when the user says so. 
+Every place in code that a reply names is a link to the page, never a bare line number:
+`[ProposalGoal 69-75](<url>#ProposalGoal.java:69-75)`, with the page's own public address. A click opens the place in a tab
+that takes over from the one showing this diff, so one tab stays.
 
 ## Answer a comment
 

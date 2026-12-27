@@ -898,6 +898,13 @@ function light() {
     if (line === shown.last) side.classList.add("end");
   }
 }
+// A link clicked outside the browser opens a new tab. That tab takes over, and the ones that showed this diff close, so one
+// stays, in front. A tab with something unsent or unsaved stays; so does one the browser will not let close (it has a past).
+const tabs = new BroadcastChannel(KEY);
+tabs.onmessage = () => {
+  const busy = waiting || Object.keys(unsaved).some(isDirty) || Object.values(drafts).some((t) => t && t.trim());
+  if (!busy && window.history.length === 1) window.close();
+};
 async function pointed() {
   const { path, side, line, last } = (await api.fetchJSON("items/__point__")).body;
   const i = files.findIndex((f) => f.path === path);
@@ -1171,7 +1178,7 @@ try {
   if (meta.body.font) document.documentElement.style.setProperty("--code", `"${meta.body.font.replace(/["\\]/g, "")}", ui-monospace, Menlo, monospace`);
   threads = await api.fetchJSON("threads");
   sourceOf(meta.body);
-  if (linked()) await openAt(...linked());
+  if (linked()) { await openAt(...linked()); tabs.postMessage("here"); }
   else if (files.length) await go(Math.max(0, files.findIndex((f) => f.path === saved.file))); else nothing();
   addEventListener("hashchange", () => { if (linked()) openAt(...linked()); });
   code.focus({ preventScroll: true });
