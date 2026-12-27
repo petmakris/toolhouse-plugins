@@ -928,7 +928,10 @@ tabs.onmessage = () => {
 async function pointed() {
   const { path, side, line, last } = (await api.fetchJSON("items/__point__")).body;
   const i = files.findIndex((f) => f.path === path);
-  if (i >= 0) await openAt(i, line, last, side);
+  if (i < 0) return;
+  await openAt(i, line, last, side);
+  told = "";  // whoever pointed waits to hear that the page moved, also when it stood there already
+  tell();
 }
 
 // Opens a file with the cursor on a line, and lights the lines up to `last` when there is one.

@@ -405,3 +405,14 @@ def test_the_place_of_the_reader_is_printed_with_its_lines(monkeypatch):
     assert here.here("s").endswith("2  two\nselected: wo")
     store["__here__"] = at | {"line": 0, "last": 0, "side": "", "text": ""}
     assert here.here("s").endswith("no line chosen")
+
+
+def test_a_link_names_a_page_and_a_place_and_nothing_else():
+    from skills.web_diff.links import go
+    sid = "261226-115042-a6384068fd3a2dd1"
+    assert go.parse("webdiff://%s/Shop.java:4-6" % sid) == (sid, "Shop.java", 4, 6)
+    assert go.parse("webdiff://%s/src/Shop.java:4" % sid) == (sid, "src/Shop.java", 4, 4)
+    for wrong in ("webdiff://x/Shop.java:4", "webdiff://%s/a?b:4" % sid, "webdiff://%s/" % sid, "https://%s/Shop.java:4" % sid, "webdiff://%s/%%27;ls:4" % sid):
+        assert go.parse(wrong) is None
+    assert go.page({"allowed_hosts": ["pages.home.example", "pages.home"]}, "s", "A.java", 1, 2) == "https://pages.home.example/s/s/#A.java:1-2"
+    assert go.page({"port": 81}, "s", "A.java", 1, 1) == "http://127.0.0.1:81/s/s/#A.java:1-1"

@@ -53,10 +53,11 @@ ide-review-run web_diff.point --sid <sid> Name.java:200-206
 The page opens the file and frames those lines until the user clicks in the code. One line is `Name.java:42`; `--left` is
 the old side. The command prints the lines it framed: check that they are the ones meant. Show one place at a time, say in
 one or two sentences what it does, and go to the next when the user says so. 
-Every place in code that a reply names is a link to the page, never a bare line number:
-`[ProposalGoal 69-75](<url>#ProposalGoal.java:69-75)`, with the page's own public address. With webcompanion's
-Chrome extension (its `chrome/` folder) a click moves the tab that shows this diff; without it a new tab takes over and
-the old one closes.
+Every place in code that a reply names is a link, never a bare line number. On a Mac with the link app
+(`~/Applications/Web Diff Links.app`; `links/install.sh` beside this file makes it):
+`[ProposalGoal 69-75](webdiff://<sid>/ProposalGoal.java:69-75)`. A click moves the open page and no window: the keyboard
+stays where it is. When no page is in sight the app opens it in the browser. Without the app, use the page's address with
+`#ProposalGoal.java:69-75` at its end, which opens a browser tab.
 
 ## See what the user points at
 
