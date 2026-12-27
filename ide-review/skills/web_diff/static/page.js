@@ -83,8 +83,8 @@ const views = el("span", { id: "views", hidden: true }, ...[["all", "All", "All 
 const seen = button("seen", "Seen, next file", markSeen);
 const full = button("full", "Full screen (F)", toggleFull);
 const bar = el("header", { id: "bar" },
-  button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (⇧⌘←)", () => go(at - 1)), place,
-  button("right", "Next file (⇧⌘→)", () => go(at + 1)), name, size, el("span", { className: "gap" }), views, source,
+  button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (⇧⌘←)", () => go(beyond(-1))), place,
+  button("right", "Next file (⇧⌘→)", () => go(beyond(1))), name, size, el("span", { className: "gap" }), views, source,
   button("up", "Previous change (⌘←)", () => step(-1)), spot, button("down", "Next change (⌘→)", () => step(1)),
   button("look", "Theme and size", () => toggleLook()), seen, full);
 
@@ -148,7 +148,7 @@ async function go(i, landing = "first") {
   if (landing === "last") step(-1);
   else if (doc.changes.length && !isWhole()) step(1);
   else { code.scrollTop = 0; wide.scrollLeft = 0; change = doc.changes.length ? 0 : -1; heads(); }
-  load(i + 1);
+  load(beyond(1));
 }
 
 function repaint(d) {
@@ -709,10 +709,10 @@ function takeDisk() {
 
 // ── moving ──────────────────────────────────────────────────────────────
 // Past the last change of a file comes the first of the next one, so one key reads the whole branch.
-// The next file with something to read: one whose imports alone changed is passed over.
+// The next file with something to read: one marked as seen, or whose imports alone changed, is passed over.
 function beyond(by) {
   let i = at + by;
-  while (files[i] && files[i].quiet) i += by;
+  while (files[i] && (files[i].quiet || isSeen(files[i]))) i += by;
   return i;
 }
 function step(by) {
@@ -1110,7 +1110,7 @@ document.addEventListener("keydown", (e) => {
   if (e.metaKey && (e.key === "r" || e.key === "R")) return leave();
   if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
     const by = e.key === "ArrowRight" ? 1 : -1;
-    return run(() => (e.shiftKey ? go(at + by) : step(by)));
+    return run(() => (e.shiftKey ? go(beyond(by)) : step(by)));
   }
   if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "=" || e.key === "+")) return run(() => resize(1));
   if (e.metaKey && e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === "l") return run(() => wear({ numbers: !look.numbers }));

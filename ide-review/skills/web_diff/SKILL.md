@@ -114,7 +114,7 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 | Control | Does |
 |---|---|
 | File name, or ⌘0 | The files over the code, as a tree of modules and folders; a click on a folder closes it. Next file goes down the tree |
-| ⇧⌘← ⇧⌘→ | Previous, next file |
+| ⇧⌘← ⇧⌘→ | Previous, next file; a file marked as seen is passed over, also by the keys for changes |
 | ⌘← ⌘→ | Previous, next change; past the last one, the next file |
 | A click in the code, or ↑ ↓ | A cursor: arrows, ⌥ by word, Home and End (fn← fn→) to the ends of the line, ⌘↑ ⌘↓ to the ends of the file, ⇧ selects, ⌘A the whole side, ⌘C copies (the line when nothing is selected). Any arrow brings it, and the arrows alone never change the file or the change; Esc removes it |
 | Line number | Comment on that line; Enter sends. The number again, ✕ or Esc closes the box: an unsent text is kept, a sent comment stays behind its highlighted number |
@@ -124,7 +124,7 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 | All, Unstaged | Every change, or only what is not staged, each with its number of files; the lines in view stay. Seen marks are kept for each |
 | Typing, on the right side of a live page | Edits the file: undo ⌘Z ⇧⌘Z, comment ⌘/, delete line ⌘⌫, Tab and ⇧Tab, cut and paste. ⌘S or Save writes it to the disk, unstaged; until then it is kept in the browser and marked ● |
 | Keep mine, Take disk | Shown when the same lines changed on the disk meanwhile: the disk's version is on the left, the typed one on the right. Changes to other lines are joined without asking |
-| ✓ | Marks the file as seen and opens the next unseen one |
+| ✓ | Marks the file as seen and opens the next unseen one. A seen file opens from the file tree only |
 | ⇧⌘L | Shows or hides the line numbers |
 | ⌘W | Chrome closes the tab and no page can take the key, so Chrome asks first; Esc stays |
 | F, or the corner icon | Full screen; the bar comes back at the top edge |
