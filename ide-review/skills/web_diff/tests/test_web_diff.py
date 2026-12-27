@@ -389,3 +389,19 @@ def test_a_place_is_checked_against_the_diff_before_the_page_moves(monkeypatch):
         with pytest.raises(ValueError):
             point.point("s", wrong)
     assert len(sent) == 2
+
+
+def test_the_place_of_the_reader_is_printed_with_its_lines(monkeypatch):
+    from skills.web_diff import here
+    store = {"__files__": {"files": [{"path": "b/Cart.java", "id": "file:0", "status": "M"}]}, "file:0": {"left": "old\n", "right": "one\ntwo\nthree\n"}}
+    monkeypatch.setattr(here.wc, "get_item", lambda sid, anchor, **_: {"body": store[anchor]} if anchor in store else None)
+    monkeypatch.setattr(here.time, "time", lambda: 105)
+    with pytest.raises(ValueError):
+        here.here("s")
+    at = {"path": "b/Cart.java", "side": "r", "line": 2, "last": 3, "text": "two\nthree", "at": 100}
+    store["__here__"] = at
+    assert here.here("s") == "b/Cart.java:2-3 (new side, 5 s ago)\n2  two\n3  three"
+    store["__here__"] = at | {"last": 2, "text": "wo"}
+    assert here.here("s").endswith("2  two\nselected: wo")
+    store["__here__"] = at | {"line": 0, "last": 0, "side": "", "text": ""}
+    assert here.here("s").endswith("no line chosen")

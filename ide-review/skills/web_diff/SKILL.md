@@ -58,6 +58,16 @@ Every place in code that a reply names is a link to the page, never a bare line 
 Chrome extension (its `chrome/` folder) a click moves the tab that shows this diff; without it a new tab takes over and
 the old one closes.
 
+## See what the user points at
+
+When the user speaks of "this" code, a line or a selection and names none, read it before answering, never ask for it:
+
+```bash
+ide-review-run web_diff.here --sid <sid>
+```
+
+It prints the file, the lines they selected or have framed, else the line of their cursor, and how long ago they moved there.
+
 ## Answer a comment
 
 A comment arrives as a message whose first line is `WEBCOMPANION_EVENT skill=web-diff sid=<sid> event_id=<id>`.

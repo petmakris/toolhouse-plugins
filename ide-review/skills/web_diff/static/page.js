@@ -329,7 +329,26 @@ function spotOf(node, offset) {
   return { side: n.dataset.side, line: +n.dataset.line, col: r.toString().length };
 }
 
+// The session can read where the reader is: the file, and the lines selected or lit, else the cursor's line.
+let telling = null, told = "";
+function tell() {
+  clearTimeout(telling);
+  telling = setTimeout(async () => {
+    if (!doc || !files[at] || !api.writable || document.visibilityState !== "visible") return;
+    const lit = !(pos && pos.from) && shown && shown.path === files[at].path && shown;
+    const [a, b] = pos && pos.from ? ends(pos) : [pos, pos];
+    // A selection that ends before the first letter of a line does not hold that line.
+    const last = b && (b.line > a.line && b.col === 0 ? b.line - 1 : b.line);
+    const here = JSON.stringify({ path: files[at].path, side: lit ? lit.side : pos ? pos.side : "", line: lit ? lit.line : a ? a.line : 0, last: lit ? lit.last : last || 0,
+      text: pos && pos.from ? copied(linesOf(pos.side), pos) : "" });
+    if (here === told) return;
+    told = here;
+    await api.fetchJSON("items/__here__", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...JSON.parse(here), at: Date.now() / 1000 }) })
+      .catch((e) => { told = ""; console.warn("the session does not know the place", e); });
+  }, 200);
+}
 function showSpot(follow = true) {
+  tell();
   caret.remove();
   if (window.CSS && CSS.highlights) CSS.highlights.delete("pick");
   if (!pos) return;
@@ -888,6 +907,7 @@ function linked() {
 // Lines that Claude points at. They stay lit until the reader clicks in the code or Claude points somewhere else.
 let shown = null;
 function light() {
+  tell();
   for (const e of code.querySelectorAll(".lit")) e.classList.remove("lit", "top", "end");
   if (!shown || !files[at] || shown.path !== files[at].path) return;
   for (let line = shown.line; line <= shown.last; line++) {
@@ -1095,7 +1115,7 @@ function follow({ kind, anchor, initial }) {
   if (kind === "thread" || kind === "thread-deleted") return void loadThreads();
   if (kind !== "item") return;
   if (anchor === "__live__") return void beat();
-  if (anchor === "__edit__") return;
+  if (anchor === "__edit__" || anchor === "__here__") return;
   if (anchor === "__point__") return void pointed().catch((e) => console.warn("the place was not shown", e));
   if (anchor === "__saved__") return void savedNow();
   clearTimeout(pending);  // one push writes many items; one redraw answers them all

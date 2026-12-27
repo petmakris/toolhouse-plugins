@@ -201,7 +201,7 @@ class Page:
         # A few files at a time: one request with every text of a large branch would outlive the client's timeout.
         for i in range(0, len(new), 20):
             wc.put_items(self.sid, {k: body[k] for k in new[i:i + 20]}, kind=KIND)
-        wc.put_items(self.sid, rest, kind=KIND, replace=True, keep=[k for k in (*body, "__meta__", "__live__", "__edit__", "__saved__", "__point__") if k not in rest])
+        wc.put_items(self.sid, rest, kind=KIND, replace=True, keep=[k for k in (*body, "__meta__", "__live__", "__edit__", "__saved__", "__point__", "__here__") if k not in rest])
         self.sent = mark
 
 
