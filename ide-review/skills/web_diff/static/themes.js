@@ -5,7 +5,7 @@ const light = { scheme: "light", least: 4.5, accent: "#005fb8", plus: "#2e7d32",
 
 const black = { ...dark, least: 7, bg: "#000000", ink: "#f0f0f0", dim: "#a8a8a8", lift: "#1a1a1a", line: "#4a4a4a", add: "#04260b", addWord: "#094718", del: "#3a0709", delWord: "#6e0f15" };
 // A black theme with colours of its own for each kind of word (words.js).
-const own = (name, words) => ({ ...black, name, code: name, words: { comment: "#8b949e", ...words } });
+const own = (name, words, ink = black.ink) => ({ ...black, ink, name, code: name, words: { comment: "#8b949e", ...words } });
 
 export const THEMES = {
   "dark-plus": { ...dark, name: "Dark+", code: "dark-plus", bg: "#1e1e1e", ink: "#d4d4d4", dim: "#9a9a9a", lift: "#2a2a2b", line: "#454545",
@@ -14,6 +14,12 @@ export const THEMES = {
   "black-violet": own("Black Violet", { keyword: "#569cd6", control: "#c586c0", type: "#4ec9b0", method: "#d2a8ff", variable: "#9cdcfe", constant: "#79c0ff", string: "#ce9178", note: "#7fa8a0" }),
   "black-coral": own("Black Coral", { keyword: "#ff7b72", control: "#ff7b72", type: "#4ec9b0", method: "#d2a8ff", variable: "#9cdcfe", constant: "#79c0ff", string: "#a5d6a7", note: "#8b949e" }),
   "black-calm": own("Black Calm", { keyword: "#569cd6", control: "#c586c0", type: "#4ec9b0", method: "#ffffff", variable: "#9cdcfe", constant: "#b39ddb", string: "#ce9178", note: "#8b949e" }),
+  "black-everforest": own("Black Everforest", { keyword: "#e67e80", control: "#e67e80", type: "#7fbbb3", method: "#a7c080", variable: "#d3c6aa", constant: "#d699b6", string: "#dbbc7f", note: "#9da9a0", comment: "#859289" }, "#d3c6aa"),
+  "black-tokyo": own("Black Tokyo", { keyword: "#bb9af7", control: "#bb9af7", type: "#2ac3de", method: "#7aa2f7", variable: "#c0caf5", constant: "#ff9e64", string: "#9ece6a", note: "#7f88b0", comment: "#7f88b0" }, "#c0caf5"),
+  "black-catppuccin": own("Black Catppuccin", { keyword: "#cba6f7", control: "#cba6f7", type: "#94e2d5", method: "#89b4fa", variable: "#cdd6f4", constant: "#fab387", string: "#a6e3a1", note: "#9399b2", comment: "#9399b2" }, "#cdd6f4"),
+  "black-rose": own("Black Rosé", { keyword: "#5fa8c4", control: "#eb6f92", type: "#9ccfd8", method: "#ebbcba", variable: "#e0def4", constant: "#c4a7e7", string: "#e8a994", note: "#908caa", comment: "#908caa" }, "#e0def4"),
+  "black-kanagawa": own("Black Kanagawa", { keyword: "#957fb8", control: "#e46876", type: "#7aa89f", method: "#7e9cd8", variable: "#dcd7ba", constant: "#d27e99", string: "#98bb6c", note: "#938aa9", comment: "#8a8980" }, "#dcd7ba"),
+  "black-nord": own("Black Nord", { keyword: "#81a1c1", control: "#81a1c1", type: "#8fbcbb", method: "#88c0d0", variable: "#d8dee9", constant: "#b48ead", string: "#a3be8c", note: "#8a96ab", comment: "#8a96ab" }, "#e5e9f0"),
   contrast: { ...dark, name: "High contrast", least: 7, code: "github-dark-high-contrast", bg: "#0a0c10", ink: "#f0f3f6", dim: "#b3bac4", lift: "#1f242c", line: "#7a828e",
     accent: "#71b7ff", plus: "#4ae168", minus: "#ffb1af", add: "#08391c", addWord: "#0a5a28", del: "#4d1016", delWord: "#8c1d26" },
   "github-dark": { ...dark, name: "GitHub Dark", code: "github-dark-default", bg: "#0d1117", ink: "#e6edf3", dim: "#9aa4ae", lift: "#1c2129", line: "#3d444d",
