@@ -19,10 +19,11 @@ def here(sid: str) -> str:
     head = at["path"]
     if at["line"]:
         head += ":%d" % at["line"] + ("-%d" % at["last"] if at["last"] != at["line"] else "")
-    head += " (%s side, %d s ago)" % ("old" if side == "left" else "new", max(0, time.time() - at["at"]))
+    unstaged = at.get("view") == "unstaged"
+    head += " (%s side, %d s ago)" % ("new" if side == "right" else "staged" if unstaged else "old", max(0, time.time() - at["at"]))
     if not at["line"]:
         return head + "\nno line chosen"
-    file = next((f for f in wc.get_item(sid, "__files__")["body"]["files"] if f["path"] == at["path"]), None)
+    file = next((f for f in wc.get_item(sid, "__files__")["body"]["unstaged" if unstaged else "files"] if f["path"] == at["path"]), None)
     lines = split_lines(wc.get_item(sid, file["id"])["body"][side]) if file else []
     out = [head] + ["%d  %s" % (n, lines[n - 1]) for n in range(at["line"], min(at["last"], len(lines)) + 1)]
     if at["text"] and "\n" not in at["text"]:

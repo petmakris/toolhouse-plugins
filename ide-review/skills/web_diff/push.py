@@ -21,6 +21,7 @@ KIND = "web-diff"
 STATIC = Path(__file__).resolve().parent / "static"
 IMPORTS = json.loads((STATIC / "imports.json").read_text())
 WORKTREE = "worktree"
+INDEX = ""  # as a base: what is staged, so the diff to the files on disk holds only what is not
 MAX_TEXT = 900_000  # a file over this is listed and not shown: an item holds 2 MB, both sides and JSON escapes included
 LANGS = {
     "java": "java", "kt": "kotlin", "kts": "kotlin", "groovy": "groovy", "gradle": "groovy", "scala": "scala",
@@ -107,13 +108,17 @@ def collect(repo: str, base: str, head: str, known: dict | None = None) -> list[
             known[key] = read()
         return known[key]
 
-    rng = [base] if head == WORKTREE else [base, head]
+    rng = [*([base] if base != INDEX else []), *([head] if head != WORKTREE else [])]
     files = name_status(git(repo, "diff", "-z", "-M", "--name-status", *rng, "--"))
+    # Git names a file in the middle of a merge twice, and nothing single is staged for it.
+    merging = {f["path"] for f in files if f["status"] == "U"} if base == INDEX else set()
+    files = [f for f in files if f["path"] not in merging]
     if head == WORKTREE:
         new = git(repo, "ls-files", "--others", "--exclude-standard", "-z").decode("utf-8", "replace")
         files += [{"status": "A", "old": p, "path": p, "untracked": True} for p in new.split("\0") if p]
     for f in files:
-        left = b"" if f["status"] == "A" else once(("left", f["old"]), lambda: git(repo, "show", "%s:%s" % (base, f["old"])))
+        show = lambda: git(repo, "show", "%s:%s" % (base, f["old"]))
+        left = b"" if f["status"] == "A" else show() if base == INDEX else once(("left", f["old"]), show)
         disk = Path(repo, f["path"])
         if f["status"] == "D":
             right = b""
@@ -132,7 +137,7 @@ def collect(repo: str, base: str, head: str, known: dict | None = None) -> list[
             f["hunks"] = [[1, n, 1, 0]] if f["status"] == "D" else [[1, 0, 1, n]]
         else:
             names = [f["old"], f["path"]] if f["old"] != f["path"] else [f["path"]]
-            f["hunks"] = once((*names, hashlib.sha256(right).digest()), lambda: hunks(
+            f["hunks"] = once((*names, hashlib.sha256(left).digest(), hashlib.sha256(right).digest()), lambda: hunks(
                 git(repo, "diff", "-U0", "-M", "--histogram", "--no-color", "--no-ext-diff", *rng, "--", *names).decode("utf-8", "replace")))
         f["gone"], f["add"] = sum(h[1] for h in f["hunks"]), sum(h[3] for h in f["hunks"])
         if f["status"] not in "AD":
@@ -182,18 +187,23 @@ class Page:
     def __init__(self, sid: str):
         self.sid, self.known, self.sent = sid, {}, {}
         now = wc.get_item(sid, "__files__", allow_missing=True)
-        self.ids = {f["path"]: f["id"] for f in now["body"]["files"]} if now else {}
+        self.ids = {(kind, f["path"]): f["id"] for kind, key in (("file", "files"), ("unstaged", "unstaged")) for f in now["body"].get(key) or []} if now else {}
 
-    def id_of(self, path: str) -> str:
-        if path not in self.ids:
-            self.ids[path] = "file:%d" % (1 + max((int(i[5:]) for i in self.ids.values()), default=-1))
-        return self.ids[path]
+    def id_of(self, path: str, kind: str = "file") -> str:
+        if (kind, path) not in self.ids:
+            self.ids[kind, path] = "%s:%d" % (kind, 1 + max((int(i.rsplit(":", 1)[1]) for (k, _), i in self.ids.items() if k == kind), default=-1))
+        return self.ids[kind, path]
 
-    def show(self, files: list[dict], meta: dict | None = None) -> None:
-        listed = [dict({k: f[k] for k in ("path", "old", "status", "kind", "add", "gone")}, id=self.id_of(f["path"]), quiet=f.get("quiet", False)) for f in files]
-        body = {self.id_of(f["path"]): {k: f[k] for k in ("path", "lang", "left", "right", "hunks", "mark")} | {"binary": f.get("binary", False)}
-                for f in files}
-        rest = {"__files__": {"files": listed}} | ({"__meta__": meta} if meta else {})
+    def show(self, files: list[dict], meta: dict | None = None, unstaged: list[dict] | None = None) -> None:
+        """`unstaged` is the second list of a page of the files on disk: what is not staged, against what is."""
+        lists, body = {}, {}
+        for kind, key, some in (("file", "files", files), ("unstaged", "unstaged", unstaged)):
+            if some is None:
+                continue
+            lists[key] = [dict({k: f[k] for k in ("path", "old", "status", "kind", "add", "gone")}, id=self.id_of(f["path"], kind), quiet=f.get("quiet", False)) for f in some]
+            body |= {self.id_of(f["path"], kind): {k: f[k] for k in ("path", "lang", "left", "right", "hunks", "mark")} | {"binary": f.get("binary", False)}
+                     for f in some}
+        rest = {"__files__": lists} | ({"__meta__": meta} if meta else {})
         mark = {k: hashlib.sha256(json.dumps(v).encode()).digest() for k, v in (body | rest).items()}
         new = [k for k in body if self.sent.get(k) != mark[k]]
         if not new and self.sent.get("__files__") == mark["__files__"] and not meta:
@@ -234,7 +244,8 @@ def push(cwd: str, base: str, head: str, *, pr: str | None = None, title: str | 
     wc.register_assets(sid, str(STATIC), "page.js", kind=KIND)
     Page(sid).show(files, {"checkout": repo, "base": base_sha, "head": head_sha, "title": res.get("title") or name,
                            "font": os.environ.get("WEB_DIFF_FONT", ""),
-                           "pr": {"number": of["number"], "url": of["url"]} if of else None})
+                           "pr": {"number": of["number"], "url": of["url"]} if of else None},
+                   collect(repo, INDEX, WORKTREE) if live else None)
     if live:
         from skills.web_diff import live as follower
         follower.start(sid)

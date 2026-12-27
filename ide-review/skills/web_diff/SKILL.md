@@ -43,6 +43,10 @@ The page is read-only and shows the disk. With the switch "Editing" in its look 
 edit the right side of a live page. So read a file again before changing it, and never write back an
 older copy. The left side, a pull request, a deleted file and a file with CRLF line ends or no UTF-8 are read-only.
 
+A page of the files on disk has two views, switched in its bar: **All** is everything since `--base`, **Unstaged** is only what
+is not staged, against what is. Staging moves a file out of Unstaged by itself. So one page serves a branch whose reviewed part
+is staged: never open a second page for the new changes.
+
 A pull request or two commits do not follow by themselves: after a push, run the same command with `--sid <sid>`.
 
 ## Point at code
@@ -105,6 +109,7 @@ prints the comments still waiting. When the user is done, `webcompanion end --si
 | Half-filled circle | Eight themes (Black unless another is picked), each shown on real code, the text size, and a switch for the line numbers; kept for every diff. Without numbers a narrow strip stays beside each line, to comment on it |
 | ⌘+ ⌘− | Bigger, smaller code; the bar and the panels keep their size |
 | Live, or the pull request's number | What the right side is; the green dot says that saved files arrive by themselves |
+| All, Unstaged | Every change, or only what is not staged, each with its number of files; the lines in view stay. Seen marks are kept for each |
 | Typing, on the right side of a live page | Edits the file: undo ⌘Z ⇧⌘Z, comment ⌘/, delete line ⌘⌫, Tab and ⇧Tab, cut and paste. ⌘S or Save writes it to the disk, unstaged; until then it is kept in the browser and marked ● |
 | Keep mine, Take disk | Shown when the same lines changed on the disk meanwhile: the disk's version is on the left, the typed one on the right. Changes to other lines are joined without asking |
 | ✓ | Marks the file as seen and opens the next unseen one |

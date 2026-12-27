@@ -409,6 +409,8 @@ final class ViewerHarness {
         if (right != null) {
             m.put("right caret", (right.getCaretModel().getLogicalPosition().line + 1) + ":" + right.getCaretModel().getLogicalPosition().column);
             m.put("lookup", LookupManager.getActiveLookup(right) != null);
+            m.put("right scroll y", right.getScrollingModel().getVisibleArea().y);
+            m.put("right top line", right.xyToLogicalPosition(right.getScrollingModel().getVisibleArea().getLocation()).line + 1);
             m.put("right writable", right.getDocument().isWritable() && !right.isViewer());
         }
         m.put("data key", DataManager.getInstance().getDataContext(owner).getData(DiffViewer.KEY) != null);

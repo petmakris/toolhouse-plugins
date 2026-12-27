@@ -189,6 +189,47 @@ def test_a_saved_file_sends_only_itself_and_keeps_its_item(repo, monkeypatch):
     assert calls[-1][0] == ["__files__"] and ids["ShopTest.java"] not in calls[-1][1] and "__live__" in calls[-1][1]
 
 
+def test_what_is_not_staged_is_a_list_of_its_own_against_what_is(repo, monkeypatch):
+    change(repo)
+    run(repo, "add", "-A")
+    known = {}
+    assert push.collect(str(repo), push.INDEX, push.WORKTREE, known) == []
+    text = (repo / "src/Shop.java").read_text()
+    (repo / "src/Shop.java").write_text("top\n" + text)
+    (repo / "later.txt").write_text("new\n")
+    index = (repo / ".git/index").read_bytes()
+    new = {f["path"]: f for f in push.collect(str(repo), push.INDEX, push.WORKTREE, known)}
+    assert (repo / ".git/index").read_bytes() == index
+    assert sorted(new) == ["later.txt", "src/Shop.java"] and new["later.txt"]["status"] == "A"
+    assert new["src/Shop.java"]["left"] == text and new["src/Shop.java"]["hunks"] == [[1, 0, 1, 1]]
+
+    store = {}
+    monkeypatch.setattr(push.wc, "get_item", lambda sid, anchor, **_: {"body": store[anchor]} if anchor in store else None)
+    monkeypatch.setattr(push.wc, "put_items", lambda sid, items, **kw: store.update(items))
+    page = push.Page("s")
+    page.show(push.collect(str(repo), "HEAD", push.WORKTREE), None, list(new.values()))
+    both = store["__files__"]
+    ids = [{f["path"]: f["id"] for f in both[k]}["src/Shop.java"] for k in ("files", "unstaged")]
+    assert ids[0] != ids[1] and store[ids[0]]["left"] != text and store[ids[1]]["left"] == text
+    assert push.Page("s").ids == page.ids, "a new follower keeps the items"
+
+    run(repo, "add", "src/Shop.java")
+    (repo / "src/Shop.java").write_text("top 2\n" + text)
+    again = {f["path"]: f for f in push.collect(str(repo), push.INDEX, push.WORKTREE, known)}
+    assert again["src/Shop.java"]["left"] == "top\n" + text, "what was staged since is the left side"
+
+
+def test_a_file_in_the_middle_of_a_merge_does_not_break_the_page(repo):
+    run(repo, "checkout", "-qb", "other")
+    (repo / "gone.txt").write_text("theirs\n")
+    run(repo, "commit", "-qam", "theirs")
+    run(repo, "checkout", "-q", "-")
+    (repo / "gone.txt").write_text("ours\n")
+    run(repo, "commit", "-qam", "ours")
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "other"], capture_output=True)
+    assert push.collect(str(repo), push.INDEX, push.WORKTREE) == []
+
+
 def test_a_build_does_not_wake_the_page(repo):
     from skills.web_diff import live
     (repo / ".gitignore").write_text("build/\n")

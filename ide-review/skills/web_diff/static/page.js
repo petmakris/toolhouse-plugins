@@ -58,7 +58,9 @@ const shade = (colour, t = theme(), ground = "bg") => {
   if (!shades.has(k)) shades.set(k, readable(colour, t, ground));
   return shades.get(k);
 };
-let files = [], nodes = [], versions = {}, threads = {};
+let files = [], nodes = [], versions = {}, threads = {}, lists = {};
+// A page of the files on disk shows all changes, or only the ones that are not staged; there the left side is what is staged.
+const unstaged = () => saved.view === "unstaged" && !!lists.unstaged;
 let at = -1, doc = null, change = -1, asking = null, drawing = 0;
 const drafts = {};
 const cache = new Map();
@@ -73,17 +75,23 @@ const place = el("span", { className: "count" });
 const size = el("span", { className: "count" });
 const spot = el("span", { className: "count" });
 const source = el("span", { id: "source" });
+const views = el("span", { id: "views", hidden: true }, ...[["all", "All", "All changes"], ["unstaged", "Unstaged", "Only what is not staged"]].map(([view, text, title]) => {
+  const b = el("button", { type: "button", title, onclick: () => void setView(view).catch((e) => console.warn(e)) }, text, el("small"));
+  b.dataset.view = view;
+  return b;
+}));
 const seen = button("seen", "Seen, next file", markSeen);
 const full = button("full", "Full screen (F)", toggleFull);
 const bar = el("header", { id: "bar" },
   button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (←)", () => go(at - 1)), place,
-  button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }), source,
+  button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }), views, source,
   button("up", "Previous change (⌥⌘↑)", () => step(-1)), spot, button("down", "Next change (⌥⌘↓)", () => step(1)),
   button("look", "Theme and size", () => toggleLook()), seen, full);
 
-const isSeen = (f) => saved.seen[f.path] !== undefined && saved.seen[f.path] === versions[f.id];
-const anchorOf = (side, line) => `${files[at].path}:${side === "l" ? "old" : "new"}:${line}`;
-const parse = (anchor) => { const m = /^(.*):(old|new):(\d+)$/.exec(anchor); return m && { path: m[1], side: m[2] === "old" ? "l" : "r", line: +m[3] }; };
+const seenKey = (f) => (unstaged() ? "unstaged:" : "") + f.path;
+const isSeen = (f) => saved.seen[seenKey(f)] !== undefined && saved.seen[seenKey(f)] === versions[f.id];
+const anchorOf = (side, line) => `${files[at].path}:${side === "r" ? "new" : unstaged() ? "staged" : "old"}:${line}`;
+const parse = (anchor) => { const m = /^(.*):(old|staged|new):(\d+)$/.exec(anchor); return m && { path: m[1], name: m[2], side: m[2] === "new" ? "r" : "l", line: +m[3] }; };
 
 // ── files ───────────────────────────────────────────────────────────────
 function load(i) {
@@ -339,7 +347,7 @@ function tell() {
     const [a, b] = pos && pos.from ? ends(pos) : [pos, pos];
     // A selection that ends before the first letter of a line does not hold that line.
     const last = b && (b.line > a.line && b.col === 0 ? b.line - 1 : b.line);
-    const here = JSON.stringify({ path: files[at].path, side: lit ? lit.side : pos ? pos.side : "", line: lit ? lit.line : a ? a.line : 0, last: lit ? lit.last : last || 0,
+    const here = JSON.stringify({ view: unstaged() ? "unstaged" : "all", path: files[at].path, side: lit ? lit.side : pos ? pos.side : "", line: lit ? lit.line : a ? a.line : 0, last: lit ? lit.last : last || 0,
       text: pos && pos.from ? copied(linesOf(pos.side), pos) : "" });
     if (here === told) return;
     told = here;
@@ -738,8 +746,8 @@ function readOn() {
 function markSeen() {
   if (!doc) return;
   const f = files[at];
-  if (isSeen(f)) { delete saved.seen[f.path]; save(); return heads(); }
-  saved.seen[f.path] = versions[f.id];
+  if (isSeen(f)) { delete saved.seen[seenKey(f)]; save(); return heads(); }
+  saved.seen[seenKey(f)] = versions[f.id];
   save();
   const next = files.findIndex((x, i) => i > at && !isSeen(x) && !x.quiet);
   if (next > 0) go(next); else heads();
@@ -875,7 +883,7 @@ function placeThreads() {
   const put = (side, line, t) => { const k = side + line; if (!out.has(k)) out.set(k, []); out.get(k).push(t); };
   for (const [anchor, t] of Object.entries(threads)) {
     const p = parse(anchor);
-    if (!p || p.path !== files[at].path || !t.messages.length) continue;
+    if (!p || p.path !== files[at].path || !t.messages.length || (p.side === "l" && (p.name === "staged") !== unstaged())) continue;
     const lines = p.side === "l" ? doc.left : doc.right;
     put(p.side, moved(lines, p.line, t.anchor_text) || Math.min(p.line, lines.length) || 1, { anchor, messages: t.messages });
   }
@@ -917,6 +925,11 @@ function linked() {
   const i = name ? files.findIndex((f) => f.path === name || f.path.endsWith("/" + name)) : -1;
   return i < 0 ? null : [i, Number(line) || 1, Number(last) || 0];
 }
+async function toLink() {
+  if (!linked() && unstaged() && location.hash) await setView("all");
+  if (linked()) await openAt(...linked());
+  return !!linked();
+}
 // Lines that Claude points at. They stay lit until the reader clicks in the code or Claude points somewhere else.
 let shown = null;
 function light() {
@@ -940,6 +953,8 @@ tabs.onmessage = () => {
 };
 async function pointed() {
   const { path, side, line, last } = (await api.fetchJSON("items/__point__")).body;
+  // The old side, and a file with nothing unstaged, are only among all changes.
+  if (unstaged() && (side === "l" || !files.some((f) => f.path === path))) await setView("all");
   const i = files.findIndex((f) => f.path === path);
   if (i < 0) return;
   await openAt(i, line, last, side);
@@ -1017,7 +1032,7 @@ async function send(anchor, text, form) {
   go.disabled = true;
   form.classList.remove("failed");
   try {
-    const { event_id } = await api.submit({ anchor, text: `${p.path}:${p.line} (${p.side === "l" ? "old" : "new"} side)\n> ${line.trim()}\n\n${said}` });
+    const { event_id } = await api.submit({ anchor, text: `${p.path}:${p.line} (${p.name} side)\n> ${line.trim()}\n\n${said}` });
     await api.fetchJSON("threads/" + encodeURIComponent(anchor), { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: said, role: "user", anchor_text: line, source_event_id: event_id + ":asked" }) });
     delete drafts[anchor];
@@ -1119,9 +1134,16 @@ document.addEventListener("keydown", (e) => {
 let repo = "";
 async function refresh() {
   const [{ body }, state] = await Promise.all([api.fetchJSON("items/__files__"), api.fetchJSON("poll")]);
+  lists = body;
+  const shownFiles = unstaged() ? body.unstaged : body.files;
   // A file with text that is not saved stays, also when the disk has no change of it any more.
-  for (const [path, u] of Object.entries(unsaved)) if (isDirty(path) && u.file && u.doc && !body.files.some((f) => f.path === path)) body.files.push(u.file);
-  nodes = tree(body.files, repo);
+  for (const [path, u] of Object.entries(unsaved)) if (isDirty(path) && u.file && u.doc && !shownFiles.some((f) => f.path === path)) shownFiles.push(u.file);
+  views.hidden = !body.unstaged;
+  for (const b of views.children) {
+    b.lastChild.textContent = (b.dataset.view === "all" ? body.files : body.unstaged || []).length;
+    b.setAttribute("aria-pressed", (b.dataset.view === "unstaged") === unstaged());
+  }
+  nodes = tree(shownFiles, repo);
   files = inOrder(nodes);  // "next file" goes down the tree
   versions = state.items;
 }
@@ -1174,6 +1196,23 @@ async function update() {
   if (typing) focusBox(...typing);
 }
 
+// Both views show the same files on disk on the right, so the lines in view stay where they are.
+async function setView(view) {
+  if ((view === "unstaged") === unstaged()) return;
+  saved.view = view;
+  save();
+  asking = null;
+  const there = files[at] && (unstaged() ? lists.unstaged : lists.files).some((f) => f.path === files[at].path);
+  if (!there) at = -1;
+  await update();
+  if (!there || !doc) return;
+  // The next change is the first one from the top of the screen on.
+  const top = anchorRow();
+  change = top ? doc.changes.filter((i) => i < +top.i).length - 1 : -1;
+  if (!list.hidden) drawFiles();
+  heads();
+}
+
 function nothing() {
   at = -1; doc = null; asking = null; pos = null; change = -1; drawing++;
   code.className = "";
@@ -1214,9 +1253,9 @@ try {
   if (meta.body.font) document.documentElement.style.setProperty("--code", `"${meta.body.font.replace(/["\\]/g, "")}", ui-monospace, Menlo, monospace`);
   threads = await api.fetchJSON("threads");
   sourceOf(meta.body);
-  if (linked()) { await openAt(...linked()); tabs.postMessage("here"); }
+  if (await toLink()) tabs.postMessage("here");
   else if (files.length) await go(Math.max(0, files.findIndex((f) => f.path === saved.file))); else nothing();
-  addEventListener("hashchange", () => { if (linked()) openAt(...linked()); });
+  addEventListener("hashchange", () => void toLink().catch((e) => console.warn(e)));
   code.focus({ preventScroll: true });
 } catch (e) {
   console.error(e);

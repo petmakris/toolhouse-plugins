@@ -162,13 +162,15 @@ def follow(sid: str) -> None:
     repo = meta["checkout"]
     changes = queue.SimpleQueue()  # the one queue a signal handler may put into
     dot_git = os.path.join(repo, ".git")
+    index = os.path.join(dot_git, "index")
 
     class Saved(FileSystemEventHandler):
         def on_any_event(self, e):
             if e.event_type in ("opened", "closed", "closed_no_write"):
                 return
             for p in (e.src_path, getattr(e, "dest_path", "")):
-                if p and p != repo and p != dot_git and not p.startswith(dot_git + os.sep):
+                # Of git's own files only the index says something: it is written when something is staged.
+                if p and p != repo and p != dot_git and (p == index or not p.startswith(dot_git + os.sep)):
                     changes.put(p)
 
     signal.signal(signal.SIGTERM, lambda *_: changes.put(None))
@@ -179,7 +181,8 @@ def follow(sid: str) -> None:
 
     beat = lambda on=True: wc.put_item(sid, "__live__", {"on": on, "at": int(time.time())})
     page = push.Page(sid)
-    page.show(push.collect(repo, meta["base"], push.WORKTREE, page.known))  # what was saved while this one started
+    show = lambda: page.show(push.collect(repo, meta["base"], push.WORKTREE, page.known), unstaged=push.collect(repo, push.INDEX, push.WORKTREE, page.known))
+    show()  # what was saved while this one started
     beat()
     beaten = moved = time.monotonic()
     while time.monotonic() - moved < IDLE_S and os.path.isdir(repo):
@@ -189,9 +192,9 @@ def follow(sid: str) -> None:
         try:
             if EDIT in paths:
                 paths.discard(EDIT)
-                take_edit(sid, repo, page.ids)
+                take_edit(sid, repo, {path for _, path in page.ids})
             if paths and of_interest(repo, paths):
-                page.show(push.collect(repo, meta["base"], push.WORKTREE, page.known))
+                show()
                 moved = time.monotonic()
             if time.monotonic() - beaten >= BEAT_S:
                 beat()

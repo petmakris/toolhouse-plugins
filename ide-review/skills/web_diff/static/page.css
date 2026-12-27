@@ -17,6 +17,9 @@ button:focus-visible, textarea:focus-visible { outline: 1px solid var(--accent);
 #name span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
 #bar .count { align-self: center; padding: 0 6px; color: var(--dim); font-variant-numeric: tabular-nums; }
 #bar .gap { flex: 1; }
+#bar #views { display: inline-flex; align-items: stretch; margin-right: 4px; } #bar #views[hidden] { display: none; }
+#bar #views button { gap: 5px; padding: 0 8px; color: var(--dim); } #bar #views button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
+#views small { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--dim); }
 #source { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; color: var(--dim); } #source a { color: var(--accent); text-decoration: none; }
 #source .dot { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--dim); } #source.on { color: var(--ink); } #source.on .dot { background: var(--plus); border-color: var(--plus); }
 .plus { color: var(--plus); } .minus { color: var(--minus); }
