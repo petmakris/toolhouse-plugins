@@ -83,9 +83,9 @@ const views = el("span", { id: "views", hidden: true }, ...[["all", "All", "All 
 const seen = button("seen", "Seen, next file", markSeen);
 const full = button("full", "Full screen (F)", toggleFull);
 const bar = el("header", { id: "bar" },
-  button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (←)", () => go(at - 1)), place,
-  button("right", "Next file (→)", () => go(at + 1)), name, size, el("span", { className: "gap" }), views, source,
-  button("up", "Previous change (⌥⌘↑)", () => step(-1)), spot, button("down", "Next change (⌥⌘↓)", () => step(1)),
+  button("files", "Files (⌘0)", () => toggleFiles()), button("left", "Previous file (⇧⌘←)", () => go(at - 1)), place,
+  button("right", "Next file (⇧⌘→)", () => go(at + 1)), name, size, el("span", { className: "gap" }), views, source,
+  button("up", "Previous change (⌘←)", () => step(-1)), spot, button("down", "Next change (⌘→)", () => step(1)),
   button("look", "Theme and size", () => toggleLook()), seen, full);
 
 const seenKey = (f) => (unstaged() ? "unstaged:" : "") + f.path;
@@ -435,7 +435,7 @@ function spotKey(e) {
     return true;
   }
   if (!pos) {
-    if (e.metaKey || e.altKey || e.ctrlKey || e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return false;
+    if (e.metaKey || e.altKey || e.ctrlKey || e.shiftKey || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return false;
     startSpot();
     return true;
   }
@@ -869,7 +869,7 @@ function toggleLook(show = looks.hidden) {
     const numbers = el("button", { type: "button", className: "numbers", onclick: () => wear({ numbers: !look.numbers }) }, "Line numbers", el("i"));
     const edit = el("button", { type: "button", className: "numbers edit", onclick: () => {
       wear({ edit: !look.edit });
-      if (!look.edit) location.reload();  // back to what the disk holds
+      if (!look.edit) { leave(); location.reload(); }  // back to what the disk holds
     } }, "Editing", el("i"));
     for (const b of [numbers, edit]) b.setAttribute("role", "switch");
     looks.append(el("div", { className: "sizes" }, less, el("span"), more, numbers), el("div", { className: "sizes" }, edit));
@@ -949,8 +949,17 @@ function light() {
 const tabs = new BroadcastChannel(KEY);
 tabs.onmessage = () => {
   const busy = waiting || Object.keys(unsaved).some(isDirty) || Object.values(drafts).some((t) => t && t.trim());
-  if (!busy && window.history.length === 1) window.close();
+  if (!busy && window.history.length === 1) { leave(); window.close(); }
 };
+
+// Chrome keeps ⌘W for itself, so the page asks before its tab closes. A reload and a tab that hands over do not ask.
+let leaving = false;
+function leave() {
+  leaving = true;
+  setTimeout(() => { leaving = false; }, 1000);
+}
+window.addEventListener("beforeunload", (e) => { if (!leaving) e.preventDefault(); });
+
 async function pointed() {
   const { path, side, line, last } = (await api.fetchJSON("items/__point__")).body;
   // The old side, and a file with nothing unstaged, are only among all changes.
@@ -1098,8 +1107,11 @@ document.addEventListener("pointerdown", (e) => { for (const [p, shut] of [[list
 document.addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest("textarea:not(#typed)")) return;
   const run = (f) => { e.preventDefault(); f(); };
-  if (e.altKey && e.metaKey && e.key === "ArrowDown") return run(() => step(1));
-  if (e.altKey && e.metaKey && e.key === "ArrowUp") return run(() => step(-1));
+  if (e.metaKey && (e.key === "r" || e.key === "R")) return leave();
+  if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    const by = e.key === "ArrowRight" ? 1 : -1;
+    return run(() => (e.shiftKey ? go(at + by) : step(by)));
+  }
   if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "=" || e.key === "+")) return run(() => resize(1));
   if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && e.key === "0") return run(() => toggleFiles());
   if (e.metaKey && !e.altKey && !e.ctrlKey && e.key === "-") return run(() => resize(-1));
@@ -1125,8 +1137,6 @@ document.addEventListener("keydown", (e) => {
       if (up) up.focus();
     });
   }
-  if (e.key === "ArrowRight") return run(() => go(at + 1));
-  if (e.key === "ArrowLeft") return run(() => go(at - 1));
   if (e.key === "f") return run(toggleFull);
 });
 
