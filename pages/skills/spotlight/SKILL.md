@@ -40,6 +40,7 @@ room; never squeeze screenshots into 1280×720 slides with numbered badges and a
   Answers survive a reload. A dot per part sits in the bottom bar: orange outline while its question waits,
   filled once answered.
 - Previous / Next, the dots, `←` `→` `Home` `End`, and `#part-N` deep links.
+- A full-screen button at the right of the top bar; it is hidden where the browser or the frame has no full screen.
 - Under 700 px the screen sits on top with numbered pins, and the balloons are listed under it.
 - On the backdrop (`bd bd-${user_config.backdrop}`), the same in dark mode. The look is the plugin's `backdrop` setting (`/config`), which `build.py` reads as `CLAUDE_ANNOTATE_BACKDROP`; if the look above reads as a placeholder, it is mist. Inter and JetBrains Mono.
 

@@ -125,7 +125,7 @@ the sidebar or one settings row instead of the whole mock.
 
 - **Rounds** — comments batch into one explicit submit, so Claude wakes once
   per review pass, not once per thought.
-- **Four verdicts per part** — comment, *delete*, *keep as written*, or
+- **Three verdicts per part** — comment, *delete*, or
   *compact* (fold its point into what stays). A whole review, not just margin
   notes.
 - **What changed** — a rewritten part carries a *what changed* chip that
