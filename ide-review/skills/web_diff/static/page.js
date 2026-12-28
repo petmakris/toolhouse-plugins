@@ -186,16 +186,14 @@ function sideOf(side, line, marks, ground) {
   return el("div", { className: "side " + side }, n, paintLine(side, line, marks, ground));
 }
 
-// An added or deleted file has the whole width and no coloured ground.
+// An added file is on the right alone, a deleted one on the left alone. It is read from its top: it has no changes to stop at.
 const isWhole = () => !doc.conflict && (files[at].status === "A" || files[at].status === "D");
-const groundOf = (row, side) => (isWhole() || row.t === "same" ? "bg" : side === "l" ? "del" : "add");
+const groundOf = (row, side) => (row.t === "same" ? "bg" : side === "l" ? "del" : "add");
 
 function draw(keep) {
   const f = files[at];
   const top = keep ? anchorRow() : null;
   doc.painted = (doc.colours[theme().code] || {}).done ? theme().code : "";
-  const one = !isWhole() ? "" : f.status === "A" ? "r" : "l";
-  code.className = one ? "one" : "";
   code.style.setProperty("--digits", String(Math.max(doc.left.length, doc.right.length)).length);
   const out = document.createDocumentFragment();
   if (doc.binary) out.append(el("div", { className: "blank", textContent: "Not text, or too large to show" }));
@@ -207,8 +205,8 @@ function draw(keep) {
     if (row.fold === i) out.append(importsBar(opened.has(i)));
     const r = el("div", { className: "row " + (row.quiet ? "same" : row.t) + (row.fold === undefined || opened.has(row.fold) ? "" : " hid") });
     r.dataset.i = i;
-    if (one !== "r") r.append(sideOf("l", row.l, row.words && row.words.l, groundOf(row, "l")));
-    if (one !== "l") r.append(sideOf("r", row.r, row.words && row.words.r, groundOf(row, "r")));
+    r.append(sideOf("l", row.l, row.words && row.words.l, groundOf(row, "l")));
+    r.append(sideOf("r", row.r, row.words && row.words.r, groundOf(row, "r")));
     out.append(r);
     for (const [side, line] of [["l", row.l], ["r", row.r]])
       for (const t of (line && talks.get(side + line)) || []) {
@@ -251,7 +249,9 @@ function heads() {
   keepButton.textContent = u && u.conflict ? "Keep mine" : "Save";
   keepButton.title = (u && u.failed ? "Not saved: " + u.failed : u && u.conflict ? "The disk's version is on the left, yours on the right" : "Not on the disk yet") + " (⌘S)";
   keepButton.className = u && u.failed ? "failed" : "";
-  takeButton.hidden = !(dirty && u.conflict);
+  takeButton.hidden = !dirty;
+  takeButton.textContent = u && u.conflict ? "Take disk" : "Discard";
+  takeButton.title = "Throw the unsaved text away and show the file on the disk";
   name.replaceChildren(el("b", { textContent: f.path.slice(cut) }), el("span", { textContent: f.path.slice(0, Math.max(0, cut - 1)) }));
   const listed = inOrder(nodes), nth = listed.indexOf(f);
   place.textContent = `${nth < 0 ? "–" : nth + 1}/${listed.length}`;
@@ -468,7 +468,8 @@ const unsaved = (() => {
   } catch (_) {}
   return {};
 })();
-const history = {};  // path: what can be undone and done again
+// path: what can be undone and done again. It is kept with the unsaved text, so ⌘Z still works after a reload.
+const history = Object.fromEntries(Object.entries(unsaved).filter(([, u]) => u.history).map(([path, u]) => [path, u.history]));
 let alive = false;
 const typed = el("textarea", { id: "typed", rows: 1, spellcheck: false, autocapitalize: "off", autocomplete: "off" });
 typed.setAttribute("aria-label", "Code");
@@ -485,11 +486,32 @@ function store() {
   storing = setTimeout(storeNow, 200);
 }
 function storeNow() {
-  const out = {};
-  for (const [path, u] of Object.entries(unsaved)) if (isDirty(path)) out[path] = { was: u.was, text: u.text, mark: u.mark, conflict: u.conflict };
-  try { localStorage.setItem(DRAFTS, JSON.stringify(out)); } catch (e) { console.warn("the unsaved text is kept in this tab only", e); }
+  storing = null;
+  // The text another tab keeps stays as it is: this one writes only the files it holds.
+  const out = kept();
+  for (const [path, u] of Object.entries(unsaved)) {
+    if (isDirty(path)) out[path] = { was: u.was, text: u.text, mark: u.mark, conflict: u.conflict, history: history[path] };
+    else delete out[path];
+  }
+  keep(out);
 }
-addEventListener("pagehide", storeNow);
+function kept() { try { return JSON.parse(localStorage.getItem(DRAFTS)) || {}; } catch (_) { return {}; } }
+function keep(out) { try { localStorage.setItem(DRAFTS, JSON.stringify(out)); } catch (e) { console.warn("the unsaved text is kept in this tab only", e); } }
+function forget(path) {
+  delete unsaved[path];
+  delete history[path];
+  const out = kept();
+  delete out[path];
+  keep(out);
+}
+// Text thrown away or saved in one tab leaves the others too, so none of them writes it back.
+addEventListener("storage", (e) => {
+  if (e.key !== DRAFTS) return;
+  const was = JSON.parse(e.oldValue || "{}"), now = JSON.parse(e.newValue || "{}"), gone = Object.keys(was).filter((path) => !now[path] && unsaved[path] && unsaved[path].text === was[path].text);
+  for (const path of gone) { delete unsaved[path]; delete history[path]; }
+  if (gone.length) update().catch((err) => console.warn(err));
+});
+addEventListener("pagehide", () => { if (storing) storeNow(); });  // a tab with nothing new never brings back what another tab threw away
 
 // A file as the page shows it: what the disk holds, with what was typed and not saved on top.
 async function open(i) {
@@ -498,7 +520,7 @@ async function open(i) {
   const d = await load(i);
   if (!u || !d.mark) return d;
   if (u.doc && u.from === d) return u.doc;
-  if (d.right_text === u.text) { delete unsaved[f.path]; store(); return d; }
+  if (d.right_text === u.text) { forget(f.path); return d; }
   if (d.right_text !== u.was && !u.conflict) {
     const both = merge(u.was, u.text, d.right_text);
     if (both === null) u.conflict = true;
@@ -706,9 +728,7 @@ async function savedNow() {
   if (got && waiting && got.body.nonce === waiting.nonce) waiting.done(got.body);
 }
 function takeDisk() {
-  delete unsaved[doc.path];
-  delete history[doc.path];
-  storeNow();
+  forget(doc.path);
   update().catch((e) => console.warn(e));
 }
 

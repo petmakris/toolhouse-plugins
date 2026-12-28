@@ -18,6 +18,11 @@ The command is always:
     cd ide-plugin && ./reload          # then the user restarts IntelliJ
     cd ide-plugin && ./reload --watch  # rebuild on save; user only ever restarts
 
+`./reload --copy` puts a copy of the sandbox in the plugins folder instead of a symlink. It also replaces a real folder
+there, which plain `./reload` leaves alone. `toolhouse sync` runs it by itself: the `on_change` of `ide-review/tool.json`
+runs `./reload --copy` when a sync brings a new version of `ide-review/`, on a computer where `./reload --where` finds an
+IntelliJ (exit 0). A computer with no IntelliJ skips it. The user still restarts IntelliJ to load the new jar.
+
 Decision procedure when a change needs to reach the running IDE:
 
 - The change is Java/Kotlin/resources in `ide-plugin/`

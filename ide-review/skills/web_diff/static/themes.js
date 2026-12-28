@@ -1,7 +1,7 @@
 // The looks a reader can pick. `code` names Shiki's theme; the rest are solid colours, so contrast can be measured.
 // `least` is the contrast every piece of code keeps against its line, changed lines included.
 const black = { scheme: "dark", least: 7, bg: "#000000", ink: "#f0f0f0", dim: "#a8a8a8", lift: "#1a1a1a", line: "#4a4a4a", accent: "#4daafc", plus: "#9ccc65", minus: "#f48771", send: "#0e639c",
-  add: "#04260b", addWord: "#094718", del: "#3a0709", delWord: "#6e0f15" };
+  add: "#0a3a16", addWord: "#0f5824", del: "#521014", delWord: "#86202a" };
 
 // A theme with `words`, a colour for each kind of word (words.js), needs no `code`'s own colours; `code` is then only its name.
 export const THEMES = {
