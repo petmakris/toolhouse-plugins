@@ -252,9 +252,10 @@ function buildReader(e) {
     while (wi < e.words.length && e.words[wi][0] < sen.b) {
       const w = e.words[wi], t = w[2];
       if (w[0] > pos) span.append(e.text.slice(pos, w[0]));
-      const ws = document.createElement("span"); ws.className = "w"; ws.textContent = e.text.slice(w[0], w[1]);
+      const ws = document.createElement("span"), lit = litEnd(e.text, w); ws.className = "w"; ws.textContent = e.text.slice(w[0], lit);
       ws.onclick = () => playFrom(e, t);
-      span.append(ws); rWords.push(ws); pos = w[1]; wi++;
+      span.append(ws); if (lit < w[1]) span.append(e.text.slice(lit, w[1]));
+      rWords.push(ws); pos = w[1]; wi++;
     }
     if (pos < sen.b) span.append(e.text.slice(pos, sen.b));
     rtextEl.append(span); rSents.push({el: span, first, last: wi - 1});

@@ -32,7 +32,7 @@ export const WORDS = {
     "note.highlight": "Highlighting did not load, so this is plain text.", "note.map": "The map could not be made safe to show, so it is not shown.", "note.buildup": "The build-up could not be drawn: its drawing code did not load.",
     "note.scene": "The scene could not be made safe to show, so it is not shown.", "note.table": "The table formatter did not load, so this is the plain text.",
     "note.mermaid": "The stage no longer draws Mermaid, so this is the diagram's source.",
-    "file.wait": "Waiting for {path}", "file.fail": "{path} could not be read ({why}).",
+    "file.wait": "Waiting for {path}", "file.gone": "{path} is no longer there. The file was moved or deleted after this board was shown.", "file.fail": "{path} could not be read ({why}).",
     // a table that scrolls
     "rows.more.one": "{n} more row", "rows.more.other": "{n} more rows", "row.n": "row {n}", "not.said": "Not said in the voice.",
     // the build-up editor (editor-board.js): the words webcompanion's BuildupEditor asks for, as bu.<its key>

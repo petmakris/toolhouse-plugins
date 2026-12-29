@@ -634,6 +634,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
    the part being said is a large card with its detail; the arrow that just arrived draws in. */
 .visual.map{position:relative;padding:0;border:0;background:none;flex:0 0 auto;align-self:stretch}
 .pbody>.visual.map{margin-bottom:auto}  /* pinned to the pane's top: a pane that grows does not move the parts */
+.pbody>.code{margin-bottom:auto}  /* code reads from the top like an editor: a short excerpt sits under the header, never mid-pane */
 .map .t-plain{--tc:var(--t-plain);--tb:var(--row-alt)} .map .t-edge{--tc:var(--t-edge);--tb:var(--t-edge-bg)}
 .map .t-internal{--tc:var(--t-internal);--tb:var(--t-internal-bg)} .map .t-good{--tc:var(--t-good);--tb:var(--t-good-bg)}
 .map .t-hot{--tc:var(--t-hot);--tb:var(--t-hot-bg)}

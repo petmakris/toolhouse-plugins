@@ -1554,6 +1554,16 @@ function fillPane(v, update = false, why = "") {
   wrap.append(frame);
   body.append(wrap);
   if (update) restart(wrap, "pulse");
+  // A file whose folder is gone (a past session's page, its mount removed) would load as a blank or a bare error page:
+  // the pane says the file is gone instead, by name.
+  if (src.type === "file") {
+    const shown = v.renderSeq;
+    fetch(frame.src, { method: "HEAD", cache: "no-store" }).then((r) => {
+      if (r.ok || r.status !== 404 || v.renderSeq !== shown || !wrap.isConnected) return;
+      const p = document.createElement("p"); p.className = "waiting"; p.textContent = wd("file.gone", { path: src.path || src.file });
+      wrap.replaceWith(p);
+    }).catch(() => {});
+  }
 }
 
 // A file a browser would download from a frame: read it, then show Markdown as a document and

@@ -885,6 +885,11 @@ MAX_ANSWER_WORDS = 220   # past this, an answer stops being followed: say the re
 MAX_KEY_CHARS = 120
 LEAD_MAX_WORDS = 40
 LISTENER_IDLE_S = 60  # a recording whose pieces stopped coming this long ago was given up on: its recogniser is closed
+class NeedRecording(Exception):
+    """Done named a recording heard in pieces and sent no audio, but its pieces could not give the words: the page sends the
+    whole recording (409 {need: "recording"})."""
+
+
 LISTENER_MAX_BYTES = 16000 * 2 * 600  # ten minutes of 16 kHz speech: past this a recording's pieces are refused
 STATUS_SPOKEN_CHARS = 120  # a status line is said as shown, never longer
 STREAM_TELL_S = 0.25  # while an answer streams, its growing words reach the page at most this often
@@ -5107,7 +5112,7 @@ class Call:
     def name(self) -> str:
         """What the note is called on the page: its topic, or for an item started as "New session" its first words once there
         are some, as the Notes list calls it (12 December 2026: every row of the Sessions popover said "New session")."""
-        if self.topic == DEFAULT_TOPIC:
+        if self.topic in talk_notes.PLACEHOLDER_TITLES:
             return talk_notes.first_words_of(self.entries) or self.topic
         return self.topic
 
@@ -5897,6 +5902,7 @@ def build_app(server: Server):
         elif row["state"] == "open":
             row.update(state="ended", ended=row["ended"] or "the server stopped")
         row["attach"] = attach_line(row["session"], row.get("folder"))
+        row["name"] = talk_notes.name_of(row)
         return row
 
     async def notes_list(request):
@@ -5940,8 +5946,11 @@ def build_app(server: Server):
         if read is None:
             return await gone(request)
         row = note_row(read["note"])
-        config = page_config(readonly=True, note=row, topic=row["first_words"] or row["title"] or ("Session" if row["kind"] == "talked" else "Note"), kind=row["kind"], notes="/notes")
-        return with_cookie(web.Response(text=page_html(config), content_type="text/html",
+        # The boards of a past session stay on its stage, which outlives the call: the page shows that stage beside the conversation.
+        stage_url = read.get("stage_url")
+        config = page_config(readonly=True, note=row, topic=row["name"] or ("Session" if row["kind"] == "talked" else "Note"), kind=row["kind"], notes="/notes",
+                             stageUrl=stage_url)
+        return with_cookie(web.Response(text=page_html(config, stage_url), content_type="text/html",
                                         headers={"Cache-Control": "no-store"}))
 
     async def start_call(request):
@@ -6333,6 +6342,8 @@ def build_app(server: Server):
                     say(f"speech: the words heard while speaking were lost, so the whole recording is heard again: {err}")
             else:
                 loop.run_in_executor(None, held["rec"].cancel)
+        if not wav:  # Done sent only the rid, the pieces being all heard: the stream broke after all, so the page sends the recording
+            raise NeedRecording()
         return await loop.run_in_executor(call.listen_pool, speech.transcribe_detailed, wav, language)
 
     async def listen(request):
@@ -6346,15 +6357,18 @@ def build_app(server: Server):
         lang = request.query.get("lang", call.args.language)
         language = speech.LANGUAGES.get(lang, speech.LANGUAGES.get(call.args.language))
         wav = await request.read()
+        began = time.monotonic()
         try:
             text, confidence = await heard_meanwhile(call, request.query, wav, language)
+        except NeedRecording:
+            return web.json_response({"need": "recording"}, status=409)
         except Exception as err:  # noqa: BLE001 - whatever the engine raises reaches the page as words
             print(f"listen: {call.id} speech failed: {type(err).__name__}: {err}", flush=True)
             return web.json_response({"error": str(err) or type(err).__name__}, status=502)
         # Every utterance heard, with what was playing when it was said, so a voice cut short can be matched to the words that cut it.
         print(f"listen: {call.id} live={request.query.get('live')} interrupted={request.query.get('interrupted')} "
               f"at={request.query.get('at')} resting={request.query.get('resting')} gate={request.query.get('gate')} "
-              f"bytes={len(wav)} text={text[:160]!r}", flush=True)
+              f"bytes={len(wav)} took={time.monotonic() - began:.1f}s text={text[:160]!r}", flush=True)
         q = request.query
         draft = q.get("draft") == "1"  # dictation into the field: no hands-free decision, so nothing for the listening log
         mode = "only_me" if q.get("hf") == "only_me" else "live"

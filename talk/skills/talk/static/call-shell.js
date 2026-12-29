@@ -54,17 +54,37 @@ function wordSpan(e, i) {
   span.onclick = (ev) => { if (String(getSelection() || "").trim() || (ev && ev.target && ev.target.closest && ev.target.closest("a"))) return; playFrom(e, w[2]); };
   return span;
 }
+// The end of word w without the punctuation after it, so the light on the word being said stops at its last letter
+// ("ledger-model" lit, its comma not). The voice's word times cover the punctuation; only what is lit changes.
+function litEnd(text, w) {
+  let b = w[1];
+  while (b - 1 > w[0] && /[,.;:!?…)\]"'”’»]/.test(text[b - 1])) b--;
+  return b;
+}
+// Plain answer text as paragraphs, one per line of the text: a single line break and a blank line give the same gap,
+// so an answer that breaks after every sentence and one that leaves blank lines read alike.
 function wordSpans(e) {
-  if (!e.words || !e.words.length) return [document.createTextNode(e.text)];
+  const text = e.text, words = e.words || [];
   const out = [];
+  let para = null;
+  const open = () => { para = document.createElement("div"); para.className = "para"; out.push(para); };
+  // put the plain characters [a, b) in, starting a new paragraph at each run of line breaks
+  const plain = (a, b) => {
+    text.slice(a, b).split(/\n+/).forEach((piece, n) => {
+      if (n > 0 || !para) { open(); piece = piece.trimStart(); }
+      if (piece) para.append(piece);
+    });
+  };
   let pos = 0;
-  e.words.forEach((w, i) => {
-    if (w[0] > pos) out.push(document.createTextNode(e.text.slice(pos, w[0])));
-    const span = wordSpan(e, i); span.textContent = e.text.slice(w[0], w[1]);
-    out.push(span); pos = w[1];
+  words.forEach((w, i) => {
+    if (w[0] > pos || !para) plain(pos, w[0]);
+    const span = wordSpan(e, i), lit = litEnd(text, w); span.textContent = text.slice(w[0], lit);
+    para.append(span);
+    if (lit < w[1]) para.append(text.slice(lit, w[1]));
+    pos = w[1];
   });
-  out.push(document.createTextNode(e.text.slice(pos)));
-  return out;
+  plain(pos, text.length);
+  return out.filter((p) => p.textContent.trim() || p.querySelector(".w"));
 }
 // A code block under a slim head: its language and Copy. Both are drawn from data attributes (CSS), so the answer's own text,
 // which the voice reads word by word, holds nothing more than the code.
@@ -85,7 +105,7 @@ function codeBox(block, lang) {
 function richNodes(e) {
   const m = e.marks;
   if (!m || !m.lines || !m.lines.length) return wordSpans(e);
-  const text = e.text, words = e.words || [], inline = m.inline || [];
+  const text = e.text, words = (e.words || []).map((w) => [w[0], litEnd(text, w), ...w.slice(2)]), inline = m.inline || [];
   let wi = 0, placed = -1;   // the next word to place, and the last one given its span
   const styled = (str, st, href) => {
     let node = document.createTextNode(str);

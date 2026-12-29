@@ -43,6 +43,8 @@
 .qt.clamped{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0;border-bottom:8px solid var(--bubble)}   /* the bottom space is a border, outside the clip: as padding it showed the top half of a seventh line */
 .a .at{line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 /* An answer drawn as its markdown (call-shell.js richNodes): paragraphs, headings, lists, code, links */
+.a .at .para{margin:0 0 .7em}
+.a .at .para:last-child{margin-bottom:0}
 .a .at.md{white-space:normal}
 .a .at.md .mdp{margin:0 0 .7em}
 .a .at.md > :last-child{margin-bottom:0}

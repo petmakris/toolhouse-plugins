@@ -388,7 +388,8 @@ function paintNoteBar() {
   const row = {text: ["notecopytext", !!pastNote.text.trim(), "note.notext"], prompt: ["notecopyprompt", !!pastNote.prompt.trim(), "note.noprompt"],
                attach: ["notecopyattach", !!pastNote.note.attach, "note.noattach"]};
   for (const [what, [id, ok, why]] of Object.entries(row)) {
-    const b = $(id); b.disabled = !ok; b.title = ok ? "" : t(why);
+    // a copy this note has nothing for is not offered at all (a greyed button only says "not here")
+    const b = $(id); b.hidden = !ok; b.disabled = !ok; b.title = ok ? "" : t(why);
     b.onclick = () => noteCopy(what);
   }
 }

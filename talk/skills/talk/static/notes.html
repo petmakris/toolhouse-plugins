@@ -27,7 +27,7 @@ h1{font:600 20px/1.3 var(--sans);margin:0 0 4px}
 .btn:focus-visible,.menu button:focus-visible,.more:focus-visible,.row a.open:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 /* One grid for every row: kind, first words, time, state, menu. The same columns on every row at every width. */
-.row{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr) 64px 148px 40px;align-items:center;column-gap:12px;min-height:60px;padding:6px 8px 6px 16px;
+.row{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr) 112px 64px 40px;align-items:center;column-gap:12px;min-height:60px;padding:6px 8px 6px 16px;
   border-radius:12px;border:1px solid var(--line);background:var(--panel)}
 .row:hover,.row:focus-within{border-color:var(--acc-mid)}
 .row.new{border-color:color-mix(in srgb,var(--claude) 45%,transparent);background:var(--claude-soft)}
@@ -88,10 +88,15 @@ li.off .state{color:var(--warn)}
   .more{grid-area:more}
   .when,.state{grid-area:auto}
 }
-@media (min-width:601px){.meta{display:contents}}
+/* Wide: the state, then the time at the row's right edge, so an ended row (no state) keeps its time beside the menu. */
+@media (min-width:601px){.meta{display:contents}.state{order:1;text-align:right}.when{order:2;text-align:right}.more{order:3}}
+/* The Sessions tab holds only talked sessions, so a kind column would say "Talked" on every row: it has none. */
+@media (min-width:601px){[data-tab="sessions"] .row{grid-template-columns:minmax(0,1fr) 112px 64px 40px}}
+@media (max-width:600px){[data-tab="sessions"] .row{grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"words more" "meta more"}}
+[data-tab="sessions"] .kind{display:none}
 </style></head>
 <body class="bd bd-themed"><main>
-<div class="head"><div class="t"><h1>Sessions</h1><p class="sub" id="count"></p></div>
+<div class="head"><div class="t"><h1 id="heading">Sessions</h1></div>
   <a class="btn go" href="/?new=1" id="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><span>New session</span></a></div>
 <div class="bar"><div class="filter" id="tabs" role="group" aria-label="Show"></div>
 <div class="filter" id="filter" role="group" aria-label="Show the items of" hidden></div></div>
@@ -196,8 +201,8 @@ function showMenu(n, btn) {
   const menu = document.createElement("div"); menu.className = "menu"; menu.setAttribute("role", "menu");
   const item = (label, run, why) => {
     const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = label;
-    if (why) { b.disabled = true; b.title = why; } else b.onclick = run;
-    menu.append(b);
+    if (why) return;   // what cannot be done for this row is not listed
+    b.onclick = run; menu.append(b);
   };
   const open = document.createElement("a"); open.href = "/n/" + encodeURIComponent(n.id); open.textContent = "Open"; open.setAttribute("role", "menuitem"); menu.append(open);
   item("Copy text", () => copyFrom(n.id, "text", wordOf(n)), n.first_words ? "" : "Nothing was said in this " + wordOf(n) + ".");
@@ -225,8 +230,10 @@ function rowOf(n) {
   const kind = document.createElement("div"); kind.className = "kind"; kind.title = kindWord; kind.innerHTML = svg(glyph);
   const kw = document.createElement("span"); kw.textContent = kindWord; kind.append(kw);
   const words = document.createElement("div"); words.className = "words";
-  const a = document.createElement("a"); a.className = "open" + (n.first_words ? "" : " none"); a.href = "/n/" + encodeURIComponent(n.id);
-  a.textContent = n.first_words || n.title || "Nothing said yet"; a.title = a.textContent; words.append(a);
+  const name = n.name || n.title || n.first_words || "";
+  const a = document.createElement("a"); a.className = "open" + (name ? "" : " none"); a.href = "/n/" + encodeURIComponent(n.id);
+  a.textContent = name || "Nothing said yet";
+  a.title = n.first_words && n.first_words !== name ? name + "\n" + n.first_words : a.textContent; words.append(a);
   if (twoMachines() && n.machine) { const tag = document.createElement("span"); tag.className = "mtag" + ((machines.find(m => m.name === n.machine) || {}).here ? " here" : ""); tag.textContent = n.machine; tag.title = "On " + n.machine; words.classList.add("by"); words.append(tag); }
   const meta = document.createElement("div"); meta.className = "meta";
   const when = document.createElement("span"); when.className = "when"; when.textContent = clock(n.updated || n.started);
@@ -253,15 +260,15 @@ async function refresh() {
     $("err").textContent = "";
     $("other").hidden = !body.other || twoMachines(); if (body.other) $("otherlink").href = body.other;   // a gateway lists the other computer's notes itself
     if (openMenu) return;   // a menu opened while the list was on its way: the rows stay under it, the next round brings the rest
-    const next = new Date().toDateString() + JSON.stringify([tab, all.map(n => n.kind).join(), notes.map(n => [n.id, n.kind, n.first_words, n.updated, stateOf(n), n.has_prompt, n.attach, n.machine, n.reachable]), only, machines.length]);
+    const next = new Date().toDateString() + JSON.stringify([tab, all.map(n => n.kind).join(), notes.map(n => [n.id, n.kind, n.name, n.first_words, n.updated, stateOf(n), n.has_prompt, n.attach, n.machine, n.reachable]), only, machines.length]);
     if (next === sig) return;
     sig = next;
     paintTabs();
     $("empty").hidden = notes.length > 0;
     $("emptytext").textContent = tab === "sessions" ? "No sessions yet. A session starts the first time you press the microphone or send a message."
       : "No notes yet. A note is words you dictated or typed that nobody answered.";
-    const one = tab === "sessions" ? "session" : "note";
-    $("count").textContent = notes.length ? notes.length + " " + one + (notes.length === 1 ? "" : "s") : "";
+    document.body.dataset.tab = tab;
+    $("heading").textContent = tab === "sessions" ? "Sessions" : "Notes";
     // The row that holds the focus is drawn again: the keyboard stays where it was.
     const at = document.activeElement, held = at && at.closest("#list li"), kind = at && at.classList.contains("more") ? ".more" : ".open";
     $("list").replaceChildren(...notes.map(rowOf));

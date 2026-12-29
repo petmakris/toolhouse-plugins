@@ -46,6 +46,19 @@ def first_words(text: str, limit: int = FIRST_WORDS_MAX) -> str:
     return cut.rstrip(" ,;:.-") + "…"
 
 
+# The titles an item starts with before anyone names it: the page's "New session" (talk.DEFAULT_TOPIC) and the older "New note".
+PLACEHOLDER_TITLES = ("", "New session", "New note")
+
+
+def name_of(note: dict) -> str:
+    """What a note is called in every list and on its page: its title, or its first words while the title is a placeholder.
+    The live call page says the same (Call.name), so a session has one name everywhere."""
+    title = str(note.get("title") or "").strip()
+    if title in PLACEHOLDER_TITLES:
+        return str(note.get("first_words") or "").strip() or title
+    return title
+
+
 def first_words_of(entries: list[dict], field: str = "") -> str:
     """The first thing the user said: their first turn, else the words waiting in the field."""
     for entry in entries or []:
@@ -107,8 +120,10 @@ def read(root: Path, note_id: str) -> dict | None:
         return None
     state = read_json(folder / "state.json") or {}
     prompt = read_text(folder / "prompt.txt")
+    stage = state.get("stage") if isinstance(state.get("stage"), dict) else {}
     return {"note": note, "entries": state.get("entries") or [], "field": state.get("field") or "",
-            "prompt": prompt, "text": plain_text(note.get("title") or "", state.get("entries") or [], state.get("field") or "")}
+            "prompt": prompt, "text": plain_text(note.get("title") or "", state.get("entries") or [], state.get("field") or ""),
+            "stage_url": str(stage.get("url") or "") or None}
 
 
 def read_text(path: Path) -> str:

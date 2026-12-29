@@ -456,13 +456,19 @@ function stopRecording() {
 // hears it as it comes (/api/listen/piece): when they press Done, the words are nearly all heard already. The pieces go one
 // after another. A piece that fails, or a server whose engine takes only a whole recording ({stream: false}), stops the
 // pieces, and Done sends the whole recording to be heard then, as before; Done always sends the whole recording too.
+// One piece is in flight at a time, and the next one takes everything recorded since the last went (29 December 2026): a
+// piece was cut every PIECE_MS and queued behind the one before, so on a slow round trip (the gateway's tunnel to the Mac)
+// the queue grew with the recording and Done waited for all of it, minutes for a long one. Now a slow link sends bigger
+// pieces, and Done waits for at most one piece in flight and the last one.
 const PIECE_MS = 300;
 function sendPieces(r) {
-  if (!r.streaming || r.chunks.length <= r.sent) return;
-  const pcm = toPcm16(r.chunks.slice(r.sent), r.ctx.sampleRate), seq = r.seq++;
-  r.sent = r.chunks.length;
+  if (!r.streaming || r.chunks.length <= r.sent || r.queued) return;
+  r.queued = true;
   r.chain = r.chain.then(async () => {
-    if (!r.streaming) return;
+    r.queued = false;
+    if (!r.streaming || r.chunks.length <= r.sent) return;
+    const upto = r.chunks.length, pcm = toPcm16(r.chunks.slice(r.sent, upto), r.ctx.sampleRate), seq = r.seq++;
+    r.sent = upto;
     try {
       if (!CFG.token) await ensureCall();
       const q = new URLSearchParams({rid: r.rid, seq: String(seq), lang: language, ...(r.over ? r.over() : {})});
@@ -558,7 +564,15 @@ async function sendWav(wav, heard = null, stoppedNote = "") {
   const extra = heard ? "&" + new URLSearchParams({rid: heard.rid, pieces: String(heard.pieces)}) : "";
   for (let wait = 1000; ; wait = Math.min(wait * 2, 8000)) {
     let resp = null, failed = "";
-    try { if (!CFG.token) await ensureCall(); resp = await api("/api/listen?draft=1&lang=" + language + extra, {method: "POST", body: wav, headers: {"Content-Type": "audio/wav"}}); }
+    try {
+      if (!CFG.token) await ensureCall();
+      // Heard in pieces: Done sends only the rid, and the whole recording (megabytes for a long one) goes only when the server's
+      // stream could not give the words (409). A server from before that answers as it always did to a recording with no sound.
+      if (heard && !wav.whole) {
+        resp = await api("/api/listen?draft=1&lang=" + language + extra, {method: "POST", body: new Blob([]), headers: {"Content-Type": "audio/wav"}});
+        if (resp.status === 409) { wav.whole = true; resp = await api("/api/listen?draft=1&lang=" + language, {method: "POST", body: wav, headers: {"Content-Type": "audio/wav"}}); }
+      } else resp = await api("/api/listen?draft=1&lang=" + language + (wav.whole ? "" : extra), {method: "POST", body: wav, headers: {"Content-Type": "audio/wav"}});
+    }
     catch (err) { failed = err.message; }
     if (resp && resp.status !== 503) {
       hideHeard();
