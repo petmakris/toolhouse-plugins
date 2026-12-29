@@ -232,8 +232,11 @@ $("follow").onclick = () => { follow = !follow; pmCall("follow", {on: follow, by
 function readerOn() { return !!document.getElementById("reader"); }
 // Settings > Display > "Subtitles under the stage" (14 December 2026): off, the strip under a board is not drawn and the board
 // has the whole height; an answer read in large type (no board in front) is not a subtitle and still shows. On unless switched off.
-var subtitles = store.get("subtitles", true) !== false;
-$("subtitles").onclick = () => { subtitles = !subtitles; store.set("subtitles", subtitles); paintSettings(); rPaint = ""; paintReader(); };
+// The strip under the stage is off until the person turns it on in Settings (29 December 2026: "I don't think I need that. It's
+// too much."; the panel already lights the sentence being said). Kept under a new name, so a choice saved while it was on by default
+// does not keep it on.
+var subtitles = store.get("subtitles.on", false) === true;
+$("subtitles").onclick = () => { subtitles = !subtitles; store.set("subtitles.on", subtitles); paintSettings(); rPaint = ""; paintReader(); };
 var readerSig = "", rSents = [], rWords = [], rPaint = "";
 function buildReader(e) {
   const rtextEl = $("rtext");
@@ -282,7 +285,7 @@ function paintReader() {
   // (once the stage has listed its boards that list is the truth; before it, a board in the conversation is)
   const holds = !!frontBoard || (stageViews ? stageList.some(v => String(v.name) !== KEY_POINTS_VIEW) : view.entries.some(x => x.who === "board"));
   const keeps = !!e && !!CFG.stageUrl && holds && !(e.cues || []).some(c => c.kind === "front");
-  let mode = !e ? "off" : onBoard || keeps ? (active && subtitles !== false ? "strip" : "off") : "text";
+  let mode = !e ? "off" : onBoard || keeps ? (active && subtitles === true ? "strip" : "off") : "text";
   // following off, the board in front is not one this answer put up (the reader picked it, or an older answer's): the strip's
   // sentence is of another answer than the board over it, so it is named and dimmed until Back to the voice (also while following,
   // when this answer has no board and the stage stays on an earlier one)

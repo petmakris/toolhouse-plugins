@@ -171,7 +171,7 @@ function paintSettings() {
   $("autoplay").setAttribute("aria-pressed", String(autoplay));
   for (const id of ["autoplay", "focusonly"]) $(id).disabled = !!hf;   // hands-free sets both for its call; they are the user's again when it ends
   $("follow").setAttribute("aria-pressed", String(follow)); $("follow").disabled = !CFG.stageUrl;
-  $("subtitles").setAttribute("aria-pressed", String(subtitles !== false)); $("subtitles").disabled = !CFG.stageUrl;
+  $("subtitles").setAttribute("aria-pressed", String(subtitles === true)); $("subtitles").disabled = !CFG.stageUrl;
   on("listenmode", listenMode); for (const b of $("listenmode").children) b.disabled = !!recorder || busy || !!hf;   // a recording ends first; hands-free holds the mode for its call
   on("endmode", endMode); for (const b of $("endmode").children) b.disabled = !!recorder || !!hf;   // a recording ends first; hands-free holds it for its call
   $("delayrow").hidden = endMode === "manual"; $("howrow").hidden = endMode !== "manual";

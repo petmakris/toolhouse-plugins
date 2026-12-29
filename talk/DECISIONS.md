@@ -52,3 +52,12 @@ The note's `kind` (`dictated`, `refined`, `talked`) stays what it was: the recor
 ## D-007: A part no sentence names is on the board before the voice leaves it
 
 On a board stepped by its sentences, a part that no sentence names comes in, not lit, with the last sentence that brings anything in or points at that board. Until 0.4.58 it came in only with the rest frame, which the call page shows 1.5 s after the answer ends or 30 s into a pause, so a flowchart's outcome stayed a dashed ghost, with its arrows and their labels, while the answer was said. Decided on 29 December 2026, from the owner's report of a broken flowchart: every node is revealed when the answer's sentences name it or, failing that, by the end of the answer. The `board:` line still names each such part, so the author can say its words where it belongs.
+
+
+## D-008: A paused answer keeps its line in the slim row, with Play
+
+While an answer plays, the slim row under the conversation is its line, with the player's button. Paused part way, the line stays and says Paused, and the same button plays on. The line goes when the answer ends, or when the user types into the field. Until 0.4.61 a pause gave the row back to the field and the microphone, and the only way on was the Tools menu. Decided on 29 December 2026, from the owner's report: "if I pause the playback, sometimes the resume button hides, and I don't know how to resume playback".
+
+## D-009: The strip under the stage is off unless switched on
+
+The sentence being said is lit in the conversation; the strip that repeats it under a board ("Subtitles under the stage" in Settings) is off until the person switches it on, kept as `talk.subtitles.on`. An earlier saved choice under `talk.subtitles` no longer counts. Decided on 29 December 2026, in the owner's words: "the strip on the bottom of the stage, I mean, I don't think I need that. It's too much."

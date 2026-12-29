@@ -139,9 +139,12 @@ function paintDrawer() {
   // An answer under way: the slim row is its line, with its pause, until it ends.
   const e = shownAnswer(), making = !!e && (e.speech === "pending" || e.speech === "making");
   // a build-up in front keeps the message field while its step is read: a question can be typed at any time (call-build.js)
-  const speaking = !$("player").hidden && (making || (!!current && !audio.paused)) && !(typeof buildFront === "function" && buildFront());
+  // A paused answer keeps its line too, with Play to resume (29 December 2026: a pause gave the row back to the field and the mic, and
+  // the only way on was the Tools menu). The line goes when the answer ends, or when the user starts typing or speaking.
+  const paused = !!current && audio.paused && !audio.ended && (audio.currentTime || 0) > 0 && !typed;
+  const speaking = !$("player").hidden && (making || (!!current && !audio.paused) || paused) && !(typeof buildFront === "function" && buildFront());
   pill.toggleAttribute("data-speaking", speaking);
-  const line = making && audio.paused ? t("s.st.voice") : t("player.speaking");
+  const line = making && audio.paused ? t("s.st.voice") : paused ? t("player.paused") : t("player.speaking");
   if ($("ppt").textContent !== line) $("ppt").textContent = line;
   $("clear").hidden = !typed || rec;
   $("tools").hidden = ended;

@@ -177,7 +177,7 @@ const I18N = {
     "img.fail": "Could not send the image: {why}", "img.sending": "Sending the image",
     "tools.name": "Tools", "tools.play": "Play the last answer", "tools.camera": "Camera", "tools.copy": "Copy the message",
     "act.clear": "Clear", "act.cleared": "The message was cleared.", "act.undo": "Undo", "rec.discard": "Discard", "hf.stop": "Stop",
-    "player.speaking": "Claude is speaking", "player.hint": "tap a word to jump", "draft": "Draft",
+    "player.speaking": "Claude is speaking", "player.paused": "Paused", "player.hint": "tap a word to jump", "draft": "Draft",
     "drawer.tip": "Swipe up for full screen", "code.copy": "Copy", "code.copied": "Copied",
     "attach.name": "Continue in a terminal", "ask.name": "Claude asks", "act.startwork": "Start work", "act.promptcopy": "Copy",
     "act.started": "Started a session in {folder}.", "act.startfail": "Work did not start: {why}",
