@@ -27,6 +27,7 @@ const I18N = {
     "set.hfcover": "Dark cover while hands-free",
     "trouble.hear": "Your recording was not turned into words: {why}", "trouble.again": "Try again",
     "trouble.voice": "The voice was not made: {why}", "trouble.voice.fix": "Make the voice again",
+    "set.mode": "Mode", "set.mode.talk": "Conversation", "set.mode.dictate": "Dictation",
     "set.end.title": "When I stop talking",
     "set.end.send": "Send on pause",
     "set.end.stop": "Stop on pause",

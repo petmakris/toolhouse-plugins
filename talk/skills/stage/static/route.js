@@ -10,7 +10,7 @@
 //   routeEdges({ mode, nodes, rank, edges, bounds }) -> Map(edge index -> { pts, kind })
 //   nodes: Map(id -> { x, y, hw, hh })  the centre and half size of each part as it is now
 //   rank:  Map(id -> number)            the column (mode "across") or row (mode "down") of each part
-//   edges: [{ i, from, to, back, self }]
+//   edges: [{ i, from, to, back, self, lh? }]   lh: the height of the arrow's label, when it has one
 //   bounds: { width, tall, side, laneBase, laneStep }
 //
 // `pts` are [x, y] corners, the last one where the arrow's head points. A self loop has no points (kind "loop").
@@ -74,14 +74,19 @@ export function routeEdges({ mode, nodes, rank, edges, bounds }) {
     return best.ci;
   };
 
-  // each arrow's level in every rank it crosses: it keeps its height while a corridor holds it
+  // each arrow's level in every rank it crosses: it keeps its height while a corridor holds it. An arrow with a label
+  // (`lh`, the label's height) keeps half that height more from the parts and from its neighbours, so its label can sit
+  // on it in the corridor, clear of the part and of the other arrows there.
+  const half = (e) => (e.lh ? e.lh / 2 + 1 : 0);
+  const apart = (a, b) => (a.lh || b.lh ? Math.max(LANE, half(a) + half(b) + 1) : LANE);
   const crossing = new Map();   // "rank:corridor" -> [{ e, want }]
   for (const e of fwd) {
     e.level = new Map();
     let v = e.pa;
     for (let k = e.ra + 1; k < e.rb; k++) {
       const ci = pick(k, v), c = corridors[k][ci];
-      v = Math.max(c.lo + 3, Math.min(c.hi - 3, v));
+      const m = c.hi - c.lo >= 6 + 2 * half(e) ? half(e) : 0;
+      v = Math.max(c.lo + 3 + m, Math.min(c.hi - 3 - m, v));
       const key = k + ":" + ci;
       (crossing.get(key) || crossing.set(key, []).get(key)).push({ e, k, want: v });
     }
@@ -90,12 +95,12 @@ export function routeEdges({ mode, nodes, rank, edges, bounds }) {
     const [k, ci] = key.split(":").map(Number), c = corridors[k][ci];
     list.sort((a, b) => a.want - b.want || a.e.i - b.e.i);
     const lo = c.lo + 3, hi = c.hi - 3;
-    let prev = -Infinity;
-    for (const it of list) { it.v = Math.max(it.want, prev + LANE); prev = it.v; }
+    let prev = null;
+    for (const it of list) { it.v = prev ? Math.max(it.want, prev.v + apart(prev.e, it.e)) : it.want; prev = it; }
     const over = list[list.length - 1].v - hi;
     if (over > 0) {   // no room below: pushed back up, and spread evenly where they do not fit
-      let next = Infinity;
-      for (let j = list.length - 1; j >= 0; j--) { list[j].v = Math.min(list[j].v, next - LANE, hi); next = list[j].v; }
+      let next = null;
+      for (let j = list.length - 1; j >= 0; j--) { list[j].v = Math.min(list[j].v, next ? next.v - apart(list[j].e, next.e) : hi); next = list[j]; }
       if (list[0].v < lo) list.forEach((it, j) => { it.v = list.length > 1 ? lo + ((hi - lo) * j) / (list.length - 1) : lo; });
     }
     for (const it of list) it.e.level.set(it.k, it.v);

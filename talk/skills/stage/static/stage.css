@@ -665,8 +665,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .map .k-hidden{opacity:.28!important;pointer-events:auto}
 .map .m-node.k-hidden{border-style:dashed;background:none}
 .map .m-node.k-hidden b{color:var(--muted)}
-.map .m-edge.k-hidden{opacity:.16!important}
-.map .m-edge.k-hidden .m-elabel{opacity:0}
+/* an arrow not said yet is faint, its label with it: the label is drawn as faint as a part not said yet, never hidden
+   (29 December 2026: a flowchart's yes and no showed only once their arrows were said, and one never was) */
+.map .m-edge.k-hidden{opacity:1!important}
+.map .m-edge.k-hidden :is(.m-line,.m-tip){opacity:.16}
+.map .m-edge.k-hidden .m-elabel{opacity:.28}
 .map.k-dim .k-key:not(.k-focus):not(.k-hidden):not(.m-cur){opacity:.6}  /* the part being said is never dimmed */
 .map .m-node.k-focus{box-shadow:0 0 0 3px var(--claude)}
 .map .m-node.m-cur.k-focus{box-shadow:0 0 0 3px var(--claude),0 18px 40px -18px rgba(15,23,42,.45)}

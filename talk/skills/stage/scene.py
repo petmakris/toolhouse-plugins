@@ -1290,8 +1290,8 @@ def auto_steps(model: SceneModel, sentences: list[str], pointed: dict[int, list[
 
     Each part arrives with the first sentence that names it (a sequence's steps keep their order), or with
     the sentence that points at it when that comes first. A part no sentence names is never lit by order: it
-    comes in with the rest frame, and is listed in the second result (unnamed_parts says where the order would
-    have put it). Only a sequence's steps and a table's rows, which are ordered by nature, fill the sentences
+    comes in, unlit, with the last sentence that brings anything in, and is listed in the second result
+    (unnamed_parts says where the order would have put it). Only a sequence's steps and a table's rows, which are ordered by nature, fill the sentences
     that name nothing, each after the one named before it. A sentence that names a part is never given to another. A first
     sentence that names nothing is the board's introduction and brings nothing, unless no sentence names
     anything and there are no more sentences than parts. `pointed` holds, per sentence index, the parts the
@@ -1392,6 +1392,14 @@ def _place(model: SceneModel, sentences: list[str], pointed: dict[int, list[str]
         steps = [s for s in ([rides.get(i, [])] + fills.get(i, []) + [own]) if s]
         if steps:
             plan[i] = steps
+    # A part no sentence names comes in, unlit, with the last sentence that brings anything in or points at the board:
+    # the board is whole before the voice leaves it, never only at the rest frame that follows the answer's end or a
+    # long pause (29 December 2026: a flowchart's outcome stayed dashed through the whole answer). On a pointed
+    # sentence the point comes after it, so the point is still what is said.
+    unplaced = [p for p in later if not any(p in keys for steps in plan.values() for keys in steps)]
+    if unplaced and plan:
+        last = max([*plan, *(i for i in (pointed or {}) if i < m)])
+        plan[last] = [unplaced] + plan.get(last, [])
     return plan, later, landed
 
 

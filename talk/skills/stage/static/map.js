@@ -132,10 +132,14 @@ function layers(spec) {
   return { cols: cols.filter(Boolean), back, self };
 }
 
-// Half the height of every part at a width, at rest or as the card being said, measured on a copy laid
-// out where the real one is. A board not laid out yet (a hidden pane) measures nothing: then a guess,
-// and the board is placed again when it shows.
-function halves(box, w, cur) {
+// Half the height of every part at a width and a type scale `s` (`--ms`), at rest or as the card being said, measured on a
+// copy laid out where the real one is. The scale is the plan's own: measured at the board's scale of the last placing, a
+// part drawn at a larger one is taller than the router thinks, and an arrow in its column's corridor ran through it
+// (29 December 2026). A board not laid out yet (a hidden pane) measures nothing: then a guess, and the board is placed
+// again when it shows.
+function halves(box, w, cur, s = 1) {
+  const keep = box.style.getPropertyValue("--ms");
+  box.style.setProperty("--ms", String(s));
   const out = new Map();
   for (const el of box.querySelectorAll(":scope > .m-node")) {
     const c = el.cloneNode(true);
@@ -145,8 +149,9 @@ function halves(box, w, cur) {
     box.append(c);
     const h = c.getBoundingClientRect().height;
     c.remove();
-    out.set(el.dataset.node, (h || (cur ? 100 : H)) / 2);
+    out.set(el.dataset.node, (h || (cur ? 100 : H) * s) / 2);
   }
+  if (keep) box.style.setProperty("--ms", keep); else box.style.removeProperty("--ms");
   return out;
 }
 
@@ -163,14 +168,20 @@ function place(box) {
   const others = scroller ? Math.max(0, scroller.scrollHeight - box.offsetHeight) : 32;
   const height = Math.max(320, (scroller ? scroller.clientHeight - others : 480) - (+box.dataset.room || 16));
   const need = wordNeed(box);
+  st.lsize = labelSizes(box, st.spec.edges || []);
+  const gaps = gapNeed(L, st.spec.edges || [], st.lsize);
   // As large as the pane lets it be (up to 1.8 times; type grows with it, --ms), so a map on a TV does not sit as a
-  // small block in an empty pane; one that does not fit even at its own size scrolls, as before.
+  // small block in an empty pane; one that does not fit even at its own size scrolls, as before. A layout whose gaps
+  // hold the labels of the arrows that cross them comes first; only when none fits are the gaps left narrower.
   let plan = null;
-  for (const s of [1.8, 1.6, 1.4, 1.25, 1.12]) {
-    const p = across(box, st, L, width, height, s, need);
-    if (p && p.tall <= height + 1) { plan = p; break; }
+  for (const g of gaps ? [gaps, 0] : [0]) {
+    for (const s of [1.8, 1.6, 1.4, 1.25, 1.12, 1]) {
+      const p = across(box, st, L, width, height, s, need, g);
+      if (p && (p.tall <= height + 1 || (s === 1 && !g))) { plan = p; break; }
+    }
+    if (plan) break;
   }
-  plan = plan || across(box, st, L, width, height, 1, need) || down(box, st, L, width, height, need);
+  plan = plan || down(box, st, L, width, height, need);
   plan.avail = height;
   box.style.setProperty("--ms", plan.s || 1);
   box._mapPane = [box.clientWidth, scroller ? scroller.clientHeight : 0];
@@ -212,6 +223,35 @@ function wordNeed(box) {
   if (keep) box.style.setProperty("--ms", keep); else box.style.removeProperty("--ms");
   return out;
 }
+// The size of each arrow's label (wrapped as placeLabels wraps it, padded 8 by 3), by the arrow's index. A label's type does
+// not grow with the board's scale, so it is measured once per placing.
+function labelSizes(box, edges) {
+  const out = new Map();
+  edges.forEach((e, i) => {
+    if (!e.label) return;
+    const t = box.querySelector(`.m-edge[data-key="${CSS.escape(box._map.ekeys[i])}"] .m-elabel text`);
+    if (!t) return;
+    const rows = wrap(t, e.label, MAXLINE);
+    out.set(i, { w: Math.max(...rows.map((x) => x.w)) + 16, h: rows.length * 15 + 6 });
+  });
+  return out;
+}
+
+// The least gap between two columns that lets the label of an arrow from one column to the next sit on that arrow: the
+// label's width and room at each end for the arrow's start and head. 0 when no arrow between neighbouring columns has a
+// label. A label on a longer arrow sits in a column's corridor.
+function gapNeed(L, edges, sizes) {
+  const rank = new Map();
+  L.cols.forEach((col, r) => col.forEach((id) => rank.set(id, r)));
+  let most = 0;
+  edges.forEach((e, i) => {
+    const a = rank.get(e.from), b = rank.get(e.to), size = sizes.get(i);
+    if (!size || L.back.has(i) || L.self.has(i) || b !== a + 1) return;
+    most = Math.max(most, size.w + 26);   // map_labels.js keeps a label 14 px from its own head, 2 from its start; the head stops 5 short
+  });
+  return most;
+}
+
 // A need at type scale s: the type grows with s, the padding (28 at rest, 36 as the card) does not.
 const needW = (need, s, pad) => Math.min(260 * s, Math.max(0, (need - pad) * s + pad));
 
@@ -237,18 +277,20 @@ const fit = (n, w, room, air, most) => Math.min(most, n > 1 ? (room - (n - 1) * 
 // Left to right while the columns fit, narrowing the parts a little first. In a column the parts are as
 // far apart as either of two neighbours needs when it is the card being said; a column taller than the
 // board makes the board scroll, and the card being said is kept in view (layoutMap).
-function across(box, st, L, width, height, s = 1, need = { rest: 0, cur: 0 }) {
+function across(box, st, L, width, height, s = 1, need = { rest: 0, cur: 0 }, gap = 0) {
   const { cols, back, self } = L, c = cols.length, edges = st.spec.edges || [];
-  const sizes = [[W * s, 260 * s], [150 * s, 240 * s], [130 * s, 220 * s]];
+  // a layout that makes room for labels may narrow its parts one step more than one that does not
+  const sizes = [[W * s, 260 * s], [150 * s, 240 * s], [130 * s, 220 * s], ...(gap ? [[120 * s, 200 * s]] : [])];
   const nr = needW(need.rest, s, 28), nc = needW(need.cur, s, 36);   // no part's name breaks inside a word
   for (const [k, [size, most]] of sizes.entries()) {
     const w = Math.max(size, nr);
-    const cw = fit(c, w, width - 2 * SIDE, AIR_X, most);
+    const cw = fit(c, w, width - 2 * SIDE, Math.max(AIR_X, gap), most);   // the card being said leaves its neighbours' labels room
     if (cw < Math.max(nc, k < sizes.length - 1 ? Math.min(most, w + 60) : w)) continue;
-    const hr = halves(box, w, false), hc = halves(box, cw, true);
+    const hr = halves(box, w, false, s), hc = halves(box, cw, true, s);
     const big = (id) => Math.max(hr.get(id), hc.get(id));
     const looped = new Set([...self].map((i) => edges[i].from));
-    const step = c > 1 ? Math.min(w + GAP_X * 2.2, (width - 2 * SIDE - cw) / (c - 1)) : 0;
+    const step = c > 1 ? Math.min(Math.max(w + GAP_X * 2.2, w + gap), (width - 2 * SIDE - cw) / (c - 1)) : 0;
+    if (c > 1 && step - (w + cw) / 2 < gap) continue;   // the labels between neighbouring columns would not sit on their arrows
     const left = (width - step * (c - 1)) / 2;
     const xy = new Map();
     let lowest = 0, highest = Infinity;
@@ -320,7 +362,7 @@ function draw(box) {
   const svg = box.querySelector(".m-edges"), edges = st.spec.edges || [];
   const half = (id) => (st.cur === "node:" + id ? [P.cw / 2, P.hc.get(id)] : [P.w / 2, P.hr.get(id)]);
   const nodes = new Map([...P.xy].map(([id, [x, y]]) => { const [hw, hh] = half(id); return [id, { x, y, hw, hh }]; }));
-  const list = edges.map((e, i) => ({ i, from: e.from, to: e.to, back: P.back.has(i), self: P.self.has(i) })).filter((e) => P.xy.has(e.from) && P.xy.has(e.to));
+  const list = edges.map((e, i) => ({ i, from: e.from, to: e.to, back: P.back.has(i), self: P.self.has(i), lh: st.lsize?.get(i)?.h || 0 })).filter((e) => P.xy.has(e.from) && P.xy.has(e.to));
   const routes = routeEdges({ mode: P.mode, nodes, rank: P.rank, edges: list,
     bounds: { width: P.width, tall: P.tall, side: SIDE, laneBase: P.mode === "across" ? 22 : 16, laneStep: P.mode === "across" ? 26 : 20 } });
   st.routes = routes;
@@ -350,7 +392,7 @@ function draw(box) {
     g.querySelector(".m-tail")?.setAttribute("d", tip(start, away));
     g.classList.toggle("m-back", P.back.has(i));
     const label = g.querySelector(".m-elabel");
-    if (label) labels.push({ i, label, pts, spots, end, start, text: e.label });
+    if (label) labels.push({ i, label, pts, spots, end, start, text: e.label, tail: e.heads === "both" });
   });
   placeLabels(P, labels, nodes, routes);
 }

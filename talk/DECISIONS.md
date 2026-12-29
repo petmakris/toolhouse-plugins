@@ -38,3 +38,17 @@ The Start page offers the Claude models of the `talk_models` setting as toggle b
 ## D-005: Claude is the only answerer
 
 A turn in Talk is answered by Claude: the session that listens, or the Claude that Talk runs for the note. Decided on 25 December 2026: the persona answerer, a named service that answered a note in Claude's place, is removed, because the service of the only persona was retired and nothing uses the feature. The setting `talk_personas`, its routes and its Start page choice went with it. In a meeting Talk answers to the name "Claude". A stored note that carries persona fields opens as any note: the fields are not read.
+
+
+## D-006: Conversation or Dictation is a setting the person picks
+
+Settings > Listening > Mode has two choices, Conversation and Dictation, kept in the browser (`talk.listenMode`). In Conversation the three ways a turn ends apply (Send on pause, Stop on pause, Manual). In Dictation the microphone is one recording ended by Done, its words go to the field, and nothing is sent by itself. With nothing kept the mode is Conversation. A press changes the page in place.
+
+The page never reads the mode from the note's `kind`. Until 0.4.57 it did: a note made from the page has kind `dictated` until its first full answer, the page read that once at load, and so every new session hid the rows of how a turn ends until a reload. Decided on 28 December 2026, in the owner's words: "It should be a user preference, not something automatic."
+
+The note's `kind` (`dictated`, `refined`, `talked`) stays what it was: the record of how far a note got, which sorts the Sessions and Notes tabs and picks the words of a past note's page.
+
+
+## D-007: A part no sentence names is on the board before the voice leaves it
+
+On a board stepped by its sentences, a part that no sentence names comes in, not lit, with the last sentence that brings anything in or points at that board. Until 0.4.58 it came in only with the rest frame, which the call page shows 1.5 s after the answer ends or 30 s into a pause, so a flowchart's outcome stayed a dashed ghost, with its arrows and their labels, while the answer was said. Decided on 29 December 2026, from the owner's report of a broken flowchart: every node is revealed when the answer's sentences name it or, failing that, by the end of the answer. The `board:` line still names each such part, so the author can say its words where it belongs.

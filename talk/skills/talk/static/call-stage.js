@@ -53,7 +53,7 @@ function paintStageRoom() {
     $("stagewrap").style.display = "none";
     $("nostage").hidden = !room;
     $("app").setAttribute("data-nostage", "");
-    if (room && (DICTATE || IDLE || CFG.readonly || CFG.selfAnswered)) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); }
+    if (room && (CFG.kind === "dictated" || IDLE || CFG.readonly || CFG.selfAnswered)) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); }
     $("follow").disabled = true;
     return;
   }

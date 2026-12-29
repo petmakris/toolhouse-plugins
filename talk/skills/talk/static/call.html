@@ -135,6 +135,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
         </div></div>
         <h3 data-t="set.listen">Listening</h3>
         <div class="group">
+          <div class="row stack" id="listenrow"><span data-t="set.mode">Mode</span><div class="segc wide" id="listenmode" role="group" aria-label="Mode" data-t-aria="set.mode"><button type="button" data-choice="talk" data-t="set.mode.talk">Conversation</button><button type="button" data-choice="dictate" data-t="set.mode.dictate">Dictation</button></div></div><!-- the person's choice, kept (talk.listenMode): Dictation hides the rows of how a turn ends -->
           <button class="row" id="autoplay" type="button" aria-pressed="true"><span data-t="set.autoplay">Play new answers by themselves</span><span class="sw" aria-hidden="true"></span></button>
           <button class="row" id="follow" type="button" aria-pressed="true"><span data-t="set.follow">Stage follows the voice</span><span class="sw" aria-hidden="true"></span></button>
           <div class="row stack" id="endrow"><span data-t="set.end.title">When I stop talking</span><div class="segc wide" id="endmode" role="group" aria-label="When I stop talking" data-t-aria="set.end.title"><button type="button" data-choice="send" data-t="set.end.send">Send on pause</button><button type="button" data-choice="stop" data-t="set.end.stop">Stop on pause</button><button type="button" data-choice="manual" data-t="set.end.manual">Manual</button></div></div>

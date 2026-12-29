@@ -5,7 +5,8 @@
 // or across another arrow if any place avoids that; the least bad place wins only when every place is bad.
 //
 //   placeEdgeLabels({ labels, cards, routes, width, side, across }) -> Map(edge index -> { x, y, rect, off, at })
-//   labels: [{ i, pts, spots, end, start, w, h }]  the label's size is measured by the caller (w, h in px)
+//   labels: [{ i, pts, spots, end, start, w, h, tail? }]  the label's size is measured by the caller (w, h in px); tail:
+//                                                 the arrow has a head at its start too
 //   cards:  [[x0, y0, x1, y1]]                     every part as it is now, with its margin
 //   routes: Map(edge index -> { pts })             every arrow's corners
 //   spots:  [[x, y]] | null                        fixed places for a label (an arrow from a part to itself)
@@ -14,13 +15,25 @@ const area = (r, q) => Math.max(0, Math.min(r[2], q[2]) - Math.max(r[0], q[0])) 
 const cutBy = (r, s) => Math.min(s.a[0], s.b[0]) < r[2] && Math.max(s.a[0], s.b[0]) > r[0] && Math.min(s.a[1], s.b[1]) < r[3] && Math.max(s.a[1], s.b[1]) > r[1];
 const near = (q, r, m) => q && q[0] > r[0] - m && q[0] < r[2] + m && q[1] > r[1] - m && q[1] < r[3] + m;
 
+// The point at distance d along a polyline (its last point when d is longer than the line).
+function walk(pts, d) {
+  for (let k = 1; k < pts.length; k++) {
+    const [x1, y1] = pts[k - 1], [x2, y2] = pts[k], len = Math.hypot(x2 - x1, y2 - y1);
+    if (d <= len && len > 0) return [x1 + ((x2 - x1) * d) / len, y1 + ((y2 - y1) * d) / len];
+    d -= len;
+  }
+  return pts[pts.length - 1].slice();
+}
+// Half a label's extent along the first stretch of a polyline: its width on a stretch across, its height on one down.
+const reach = (pts, w, h) => (pts.length > 1 && Math.abs(pts[1][1] - pts[0][1]) < 0.01 ? w / 2 : h / 2);
+
 export function placeEdgeLabels({ labels, cards, routes, width, side, across }) {
   const lines = [], heads = [];
   for (const [i, r] of routes) {
     for (let k = 1; k < r.pts.length; k++) lines.push({ i, a: r.pts[k - 1], b: r.pts[k] });
-    if (r.pts.length) heads.push({ i, p: r.pts[r.pts.length - 1] }, { i, p: r.pts[0] });
+    if (r.pts.length) heads.push({ i, p: r.pts[r.pts.length - 1] }, { i, p: r.pts[0], start: true });
   }
-  for (const L of labels) for (const q of [L.end, L.start]) if (q && !heads.some((h) => h.i === L.i && h.p === q)) heads.push({ i: L.i, p: q });
+  for (const L of labels) for (const q of [L.end, L.start]) if (q && !heads.some((h) => h.i === L.i && h.p === q)) heads.push({ i: L.i, p: q, start: q === L.start });
   const placed = [], out = new Map();
   // the longest labels first: they have the fewest places to go
   for (const L of labels.slice().sort((a, b) => b.w - a.w)) {
@@ -30,6 +43,10 @@ export function placeEdgeLabels({ labels, cards, routes, width, side, across }) 
       const segs = L.pts.slice(1).map((q, k) => ({ a: L.pts[k], b: q, len: Math.hypot(q[0] - L.pts[k][0], q[1] - L.pts[k][1]) })).sort((x, y) => y.len - x.len);
       // on the arrow: at the middle of each stretch, then along it
       for (const sg of segs) for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) cand.push([sg.a[0] + (sg.b[0] - sg.a[0]) * f, sg.a[1] + (sg.b[1] - sg.a[1]) * f, false]);
+      // just after the start and just before the head, measured along the arrow: on a short arrow with a jog, no
+      // stretch is long enough on its own, but the label still fits on the arrow as a whole
+      const back = L.pts.slice().reverse();
+      cand.push([...walk(L.pts, reach(L.pts, w, h) + 3), false], [...walk(back, reach(back, w, h) + 15), false]);
       // beside it, with a short leader: across the flow from a stretch that runs along it
       for (const sg of segs) {
         const horizontal = Math.abs(sg.a[1] - sg.b[1]) < 0.01;
@@ -47,7 +64,12 @@ export function placeEdgeLabels({ labels, cards, routes, width, side, across }) 
       for (const c of cards) cost += area(r, c) * 4 + (area(r, c) ? 600 : 0);
       for (const q of placed) cost += area(r, q) * 4 + (area(r, q) ? 1000 : 0);
       for (const s of lines) if (s.i !== L.i && cutBy(r, s)) cost += 150;
-      for (const hd of heads) if (near(hd.p, r, hd.i === L.i ? 14 : 10)) cost += hd.i === L.i ? 500 : 300;
+      // a label keeps clear of every head; an arrow's start has no head (unless its own has a tail), so the label may
+      // sit close to it, where arrows leave a decision, as a flowchart's yes and no do
+      for (const hd of heads) {
+        const own = hd.i === L.i, m = hd.start && !(own && L.tail) ? 2 : own ? 14 : 10;
+        if (near(hd.p, r, m)) cost += own ? 500 : 300;
+      }
       if (x !== cx) cost += 30;
       if (!best || cost < best.cost) best = { cost, x, y, rect: r, off, at: anchor || [cx, cy] };
     });

@@ -513,7 +513,8 @@ button{-webkit-user-select:none;user-select:none}
 .notebar .act[hidden]{display:none}
 .app[data-readonly] .notebar{display:flex}
 @media (max-width:760px){.act{min-height:44px}}
-/* A dictated note is one recording ended by Done: the rows that choose how a turn ends do not apply, and are not shown. */
+/* Dictation (Settings > Listening > Mode) is one recording ended by Done: the rows that choose how a turn ends do not apply, and are not shown. */
+.app[data-readonly] #listenrow{display:none}
 .app[data-dictate] :is(#endrow,#delayrow,#howrow,#endhelp){display:none}
 /* The page with no call yet has nothing to end. Its voices stay: the one chosen goes with the first press. */
 .app[data-idle] #end{display:none}

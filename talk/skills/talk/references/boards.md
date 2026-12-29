@@ -78,6 +78,8 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 - A map reads left to right, or top to bottom on a narrow board. A long name wraps inside its card.
 - Loops still read in one direction: every way back runs under the map, or up a lane on the right when it reads top to bottom. An arrow from a part to itself is a small loop over that part.
 - With no verbs, each node comes in with the first sentence that names it, as on a sequence.
+- A node no sentence names comes in, not lit, with the last sentence said about the board, and a `board:` line names it. Say each node's label in the sentence about it instead.
+- Every arrow's `label` (`yes`, `no`) is drawn on its arrow, faint until the arrow comes in.
 
 ## Bars
 

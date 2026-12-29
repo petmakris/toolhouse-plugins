@@ -1780,10 +1780,12 @@ def by_order_problem(title: str, model: stage_scene.SceneModel, by_order: list[s
     """Each part no sentence names, by its label, with the sentence it came in with and the tag that would
     place it. A sequence's outcome box has no sentence of its own to put a tag in: it needs a closing sentence."""
     landed = {}
+    rode = model.kind not in ("sequence", "rows")   # a part of these kinds that no sentence names rides in at the end
     for n, steps in plan.items():
         for keys in steps:
             for k in keys:
-                landed.setdefault(k, n)
+                if not (rode and k in by_order):
+                    landed.setdefault(k, n)
     parts = unnamed_parts(model, by_order)
     groups: dict[int | None, list[str]] = {}
     closing = []
@@ -1799,8 +1801,9 @@ def by_order_problem(title: str, model: stage_scene.SceneModel, by_order: list[s
         lines.append(f"{where}: {', '.join(tags)}")
     lines += closing
     more = f"; and {len(parts) - UNNAMED_SHOWN} more" if len(parts) > UNNAMED_SHOWN else ""
-    return (f'{len(parts)} of {len(model.order)} parts of "{title}" are named by no sentence, so they came in by '
-            f"order, not where they are said. Say each one's words in the sentence about it, or put its tag there, "
+    came = "by order" if not rode else "with the last sentence about the board"
+    return (f'{len(parts)} of {len(model.order)} parts of "{title}" are named by no sentence, so they came in {came}, '
+            f"not where they are said. Say each one's words in the sentence about it, or put its tag there, "
             f"{'; '.join(lines)}{more}")
 
 

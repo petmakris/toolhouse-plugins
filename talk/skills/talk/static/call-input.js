@@ -172,6 +172,7 @@ function paintSettings() {
   for (const id of ["autoplay", "focusonly"]) $(id).disabled = !!hf;   // hands-free sets both for its call; they are the user's again when it ends
   $("follow").setAttribute("aria-pressed", String(follow)); $("follow").disabled = !CFG.stageUrl;
   $("subtitles").setAttribute("aria-pressed", String(subtitles !== false)); $("subtitles").disabled = !CFG.stageUrl;
+  on("listenmode", listenMode); for (const b of $("listenmode").children) b.disabled = !!recorder || busy || !!hf;   // a recording ends first; hands-free holds the mode for its call
   on("endmode", endMode); for (const b of $("endmode").children) b.disabled = !!recorder || !!hf;   // a recording ends first; hands-free holds it for its call
   $("delayrow").hidden = endMode === "manual"; $("howrow").hidden = endMode !== "manual";
   $("delaylabel").dataset.t = endMode === "stop" ? "set.delay.stop" : "set.delay.send"; $("delaylabel").textContent = t($("delaylabel").dataset.t);
@@ -190,6 +191,7 @@ for (const s of SPEEDS) {
 }
 $("autoplay").onclick = () => { autoplay = !autoplay; store.set("autoplay", autoplay); paintSettings(); };
 $("converse").onclick = () => { if (swallowClick) { swallowClick = false; return; } talkPress(); };
+for (const b of $("listenmode").children) b.onclick = () => setListenMode(b.dataset.choice);
 for (const b of $("endmode").children) b.onclick = () => setEndMode(b.dataset.choice);
 $("delay").oninput = () => { const v = Number($("delay").value); endDelay = Math.min(10, Math.max(1, Number.isFinite(v) ? Math.round(v) : DELAY_DEFAULT)); store.set("endDelay", endDelay); paintSettings(); paintAll(); };
 for (const b of $("talkhow").children) b.onclick = () => { talkHow = b.dataset.choice; store.set("talkHow", talkHow); paintAll(); };
@@ -598,6 +600,18 @@ function setEndMode(mode) {
   paintAll();
 }
 
+// Conversation or Dictation, the person's choice. It changes in place: the rows of how a turn ends come and go with it, and an
+// open microphone of Send on pause closes when the choice is Dictation. Choosing one never opens the microphone.
+function setListenMode(mode) {
+  if (!LISTEN_MODES.includes(mode) || mode === listenMode || recorder || busy || hf || CFG.readonly) return;
+  listenMode = mode; store.set("listenMode", mode);
+  DICTATE = mode === "dictate";
+  applyListenMode();
+  if (talkMode !== "live") stopLive();
+  $("app").toggleAttribute("data-dictate", DICTATE);
+  paintAll();
+}
+
 // A turn that is only "slower", "faster" or "say that again slower" is a command to the player, not a question for Claude: typed (or
 // said with Talk and written out) it is acted on here by the same code as Live's spoken commands and never sent. The words are the
 // ones talk.py's COMMANDS holds for these commands (test_call_input.py keeps the two lists together); anything more than the command,
@@ -636,7 +650,9 @@ function liveButton() {
   if (live && (live.suspended || performance.now() - wokeAt < 1000)) { wakeLive(); return; }
   if (live && live.parked) { claimLive(); return; }
   if (live && live.resting) { setResting(false); return; }
-  if (live) setMuted(!live.muted); else startLive();
+  if (live) { setMuted(!live.muted); return; }
+  if (CFG.token) { startLive(); return; }
+  ensureCall().then(() => { if (talkMode === "live") startLive(); }, err => callTrouble(err, liveButton));   // the page with no call: the first press makes it, then listens
 }
 // What the mic button does: the page's one Talk press, for the button and Alt+T.
 function talkPress() {

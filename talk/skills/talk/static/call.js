@@ -34,9 +34,14 @@ const store = {get(k, d){ try { const v = localStorage.getItem("talk." + k); ret
 const api = (path, opts = {}) => fetch(path, {...opts, headers: {"X-Talk-Token": CFG.token, ...(opts.headers || {})}});
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-// A note made from this page: no Claude session starts it, so the microphone fills the field and nothing is sent by itself.
+// How the page listens is the person's choice (Settings > Listening > Mode, kept as talk.listenMode), never read from the note's
+// kind: "talk" is a conversation, where the three ways a turn ends apply; "dictate" fills the field with one recording ended by
+// Done, and nothing is sent by itself. With nothing kept it is a conversation. setListenMode (call-input.js) changes it in place.
 // IDLE is the page before its first press: it has no call yet (call-dictate.js makes it at the first mic press or Send).
-const DICTATE = CFG.kind === "dictated" && !CFG.readonly, IDLE = !!CFG.idle;
+const LISTEN_MODES = ["talk", "dictate"];
+let listenMode = LISTEN_MODES.includes(store.get("listenMode", null)) ? store.get("listenMode", null) : "talk";
+let DICTATE = listenMode === "dictate" && !CFG.readonly;
+const IDLE = !!CFG.idle;
 
 // The page names the machine it runs on, so two machines' pages are told apart.
 function tabName(topic) { return "Talk · " + topic; }
@@ -135,9 +140,15 @@ let endDelay = endDelayFrom(store.get("endDelay", null), store.get("endPause", n
 let talkHow = TALK_HOWS.includes(store.get("talkHow", "tap")) ? store.get("talkHow", "tap") : "tap";   // Manual: how the microphone is held
 let sendKey = store.get("sendKey", "enter") === "cmd" ? "cmd" : "enter";   // Return, or Command+Return, sends
 store.set("endMode", endMode); store.set("endDelay", endDelay);   // the old settings are read once
-if (DICTATE) talkHow = "tap";   // a dictated note is one recording ended by Done, whatever the Settings of a talked call say (never kept)
-let talkMode = endMode === "send" && !DICTATE ? "live" : "manual";   // live: the microphone stays open (Send on pause); a dictated note never is
-if (DICTATE) endMode = "manual";
+let talkMode = "manual";    // live: the microphone stays open (Send on pause); dictation never is
+// Dictation is one recording ended by Done, whatever the kept settings of a conversation say (they stay kept, and are read
+// again when the mode goes back to Conversation).
+function applyListenMode() {
+  endMode = DICTATE ? "manual" : endModeFrom(store.get("endMode", null), null);
+  talkHow = !DICTATE && TALK_HOWS.includes(store.get("talkHow", "tap")) ? store.get("talkHow", "tap") : "tap";
+  talkMode = endMode === "send" ? "live" : "manual";
+}
+applyListenMode();
 let live = null;            // the open microphone of live mode, while it listens
 let held = null;            // the answer the user's speech is over: it plays on until the speech comes back as a turn
 let deferred = null;        // a new answer that came while the user was talking: it plays once they are done
