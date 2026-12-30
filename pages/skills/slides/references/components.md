@@ -477,14 +477,14 @@ private LocalDate dueDate;</pre></div>
 Tokens: `--code-bg --code-ink` (backdrop's code.css, inlined with the framework) `--accent --mono`.
 
 ### `<code>` — short code in a card
-Any `<code>` on a slide is a black chip in the same colours. `<code data-lang="java">@NonCid</code>` gets its words
+Any `<code>` on a slide is a black chip in the same colours. `<code data-lang="java">@Shown</code>` gets its words
 coloured by `bin/deck-code`, as a block does; a chip coloured by a deck's own build uses backdrop's classes
 (`<span class="bd-code-keyword">`, `bd-code-type`, `bd-code-string`, `bd-code-function`, `bd-code-property`,
 `bd-code-number`, `bd-code-constant`, `bd-code-comment`). A `<code>` in `.title` or `.kick` stays plain monospace, and
 the label of a `.defstrip` or a `.cmdcard` keeps its pill shape on black. `.copycmd` (a dark button already) and the
 `.say` caption keep their own look.
 ```html
-<div class="card pad">Mark the field <code data-lang="java">@NonCid("shown on every statement")</code>.</div>
+<div class="card pad">Mark the field <code data-lang="java">@Shown("printed on every invoice")</code>.</div>
 ```
 
 ### `.versus` + `.mult` — two windows with the measure between
