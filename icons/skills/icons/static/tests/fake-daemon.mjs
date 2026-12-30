@@ -27,7 +27,7 @@ export function startFake({ scenario: name = "s1", port = 0, library = true } = 
     const p = url.pathname;
     if (p === "/api/whoami") return json(res, { writable: true });
     if (p === "/_wc/core.js") return send(res, 200, fs.readFileSync(path.join(here, "wc-stub.js")), TYPES[".js"]);
-    if (p === "/s/icons/" || p === "/s/icons") return send(res, 200, fs.readFileSync(path.join(staticDir, "index.html"), "utf8").replace('href="icons.css"', 'href="/s/icons/assets/icons.css"').replace(/src="(icons[^"]*\.js)"/g, 'src="/s/icons/assets/$1"'), TYPES[".html"]);
+    if (p === "/s/icons/" || p === "/s/icons") return send(res, 200, fs.readFileSync(path.join(staticDir, "index.html"), "utf8").replace('href="icons.css"', 'href="/s/icons/assets/icons.css"').replace('href="code-theme.css"', 'href="/s/icons/assets/code-theme.css"').replace(/src="(icons[^"]*\.js)"/g, 'src="/s/icons/assets/$1"'), TYPES[".html"]);
     let m = /^\/s\/icons\/assets\/([\w.-]+)$/.exec(p);
     if (m) { const f = path.join(staticDir, m[1]); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), TYPES[path.extname(f)] || "text/plain") : send(res, 404, "no"); }
     if (p === "/s/icons/items" && req.method === "GET") return json(res, items);

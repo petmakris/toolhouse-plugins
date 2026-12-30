@@ -48,7 +48,8 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .ban .bt{flex:1;min-width:200px}
 .ban.bad{background:var(--bad-bg);color:var(--bad)} .ban.warn{background:var(--warn-bg);color:var(--warn)}
 .ban.info{background:var(--info-bg);color:var(--info)} .ban.grey{background:var(--grey-bg);color:var(--dim)}
-.ban code{background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--ink)}
+/* Short code is a black chip in @petmakris/code-theme's colours (code-theme.css, version in CODE-THEME-VERSION). */
+.ban code,.sent code,.empty-note code{background:var(--code-bg);color:var(--code-ink);border-radius:6px;padding:2px 8px}
 .ban .lines{flex-basis:100%;margin:0;font-family:var(--mono);font-size:12px;color:var(--ink);white-space:pre-wrap}
 .ban .btn{height:30px;padding:0 12px}
 

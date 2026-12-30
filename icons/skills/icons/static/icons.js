@@ -28,6 +28,8 @@
   async function boot() {
     if (!window.IconsCore) await load("script", { src: here + "icons-core.js" });
     const styled = [...document.querySelectorAll("link")].some((l) => /icons\.css/.test(l.getAttribute("href") || ""));
+    // code-theme.css (@petmakris/code-theme, version in CODE-THEME-VERSION) goes first: icons.css draws code chips with its variables.
+    if (!styled) await load("link", { rel: "stylesheet", href: here + "code-theme.css" });
     if (!styled) await load("link", { rel: "stylesheet", href: here + "icons.css" });
     start();
   }

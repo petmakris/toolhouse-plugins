@@ -9,8 +9,8 @@ because the code imports `skills.icons...`.
 - **The pictures are not here.** The library is a separate private git repository, found through
   `~/.config/icons/config.json` (`ICONS_CONFIG`): `library`, `home`, `remote_library`, `remote_cli`. Nothing here
   assumes which machine is home; `forward.py` and `library.py` read it.
-- **One daemon client:** `from webcompanion import api as wc`, run under `uv` (`bin/icons` and the PEP 723 header of
-  `skills/icons/icons.py` both say `webcompanion>=1.16.1`). The tests need `webcompanion>=1.16.1` (`requirements-test.txt`), whose stand-in page (`webcompanion.testing.DOM_SHIM`) they run on; never set that floor below the header's.
+- **One daemon client:** `from webcompanion import api as wc`, run under `uv` (the PEP 723 header of
+  `skills/icons/icons.py` says `webcompanion>=1.16.1`; `bin/icons` runs that file with `uv run --script`). The tests need `webcompanion>=1.16.1` (`requirements-test.txt`), whose stand-in page (`webcompanion.testing.DOM_SHIM`) they run on; never set that floor below the header's.
 - **Stdlib plus the daemon client, Python 3.9+.** Image verbs re-run themselves under
   `uv run --python 3.12 --with pillow==11.3.0 --with numpy==2.0.2`.
 - Three ties keep copies together: `contract/golden-search.json` (the scorer, also run by the page), `contract/samples/`
