@@ -37,7 +37,8 @@ While the session is live:
 
 1. **Every response that meets any Mode A trigger goes to the browser**, and the bar is lowered — when in doubt, route. The state persists across turns because Claude reads its own prior push or arming line in conversation context.
 2. The terminal carries only: the URL announcement, one-line status notes, and answers genuinely too small to annotate (single facts, yes/no, brief acknowledgements). If a reply you are drafting in terminal grows past that, it belongs on the page — compose it as blocks and push.
-3. Disarm when the user says "respond in terminal", "stop annotating", or anything semantically equivalent. Acknowledge briefly and stop routing for the rest of the session.
+3. **A new prompt rewrites the page; it never appends.** When the user asks something new while the page is open (in the terminal, or from the page's chat box), push the whole document again as it should read now: the earlier answer and the new one folded together, each fact where it belongs, finished questions and settled items gone, and parts that no longer matter removed. Never add the new answer at the bottom under a heading like "Still open" or "Reply to X". Keep a part's id when the part carries on (its comments stay with it), and give a new id to a new part. The push keeps the previous document as the snapshot the "what changed" pane diffs against, so the reader sees what moved. A new prompt on an unrelated topic gets a new page (omit `--slug`).
+4. Disarm when the user says "respond in terminal", "stop annotating", or anything semantically equivalent. Acknowledge briefly and stop routing for the rest of the session.
 
 **Token-budget note:** postmortem mode does not produce a new response. The only outputs in your terminal turn are short status lines (creating session, writing files, announcing URL). Keep terminal text minimal.
 
@@ -171,27 +172,20 @@ the default SKILL.md names, from the `annotate_mode` setting) decides how much o
 changes what you concluded — in compact mode the full findings stay in
 conversation context, ready to be folded into a block when a comment asks.
 
-### `compact` — the page IS this shape
+### `compact` — short, in whatever shape fits
 
-At most **5 blocks**, a ~2-minute read:
-
-1. **Triage block** — titled like "The only N things that need you" (N ≤ 4):
-   the decisions, blockers, and questions that require the reader's judgment,
-   one short item each, as a markdown list.
-2. **Digest block** — everything else, **one line per item**, each line a
-   markdown list item, never a table row. An item is a claim plus its
-   consequence, not a summary of a section.
-3. **"What you do NOT need to re-check" block** (only when you verified work) —
-   ≤ 4 bullets naming what was already confirmed, so the reader can skip it
-   with confidence.
-4. **A `choice` block** when the response ends in a decision the user makes.
+At most **5 parts**, a ~2-minute read. The shape is free: no opening strip of
+figures, no fixed headings, no standing "what you do not need to re-check"
+part. Lead with what needs the reader (a question, a blocker, a choice), then
+the rest as short markdown, one line per item where items are separate. A part
+exists only because this answer needs it.
 
 Diagrams, per-finding code quotes, and long evidence are **not** rendered in
-compact mode — they surface later, one block at a time, via the expand path
-below. Glossary entries still apply.
+compact mode unless the answer is about them — they surface later, one part at
+a time, via the expand path below. Glossary entries still apply.
 
-**Expanding on demand:** a comment on a triage item or digest row is a request
-for that item's full detail. Answer it by rewriting *that block* (or appending
+**Expanding on demand:** a comment on an item is a request for that item's full
+detail. Answer it by rewriting *that block* (or appending
 one block for the item) with the full evidence — quoted code, failure scenario,
 fix — per `references/handling-events.md`. Never re-render the whole page to
 detailed because one row was asked about.
@@ -204,7 +198,7 @@ evidence and code quotes inline. Use only when the mode resolved to `detailed`.
 
 ## How to push a response
 
-1. **Split, then capability-check every block.** (In `compact` mode the block list is the compact contract in § Verbosity mode above — the kind menu still applies to the blocks it produces.) Split the response into logical units (a paragraph, a heading + its prose, one bullet, one code block; aim for 3-15 lines — small enough to read one at a time, large enough to carry a self-contained thought). Then walk the kind menu (SKILL.md § Block-kind menu) over each unit and assign the first kind whose trigger matches — `explain`, `compare`, `map`, `sequence`, `flowchart`, `choice`, or `mockup` — with `kind: "markdown"` as the fallback for units no richer kind claims. Before writing the files, re-scan a block list that came out all-markdown against the menu once: a response about a system's architecture, interacting systems, branching logic, or a decision the user must make typically mixes kinds. **Independent of kind, also decide each block's `code` anchors** — see `references/code-anchors.md`.
+1. **Split the response into parts the reader can comment on.** Split it into logical units (a paragraph, a heading + its prose, one bullet, one code block; aim for 3-15 lines — small enough to read one at a time, large enough to carry a self-contained thought). Most parts are `kind: "markdown"`. Give a part a richer kind (SKILL.md § Block-kind menu) only where it shows something words cannot: a system's parts as a `map`, a request over time as a `sequence`, branching as a `flowchart`, code explained in place, a question as `decisions`. Never add a part to fill a kind. **Independent of kind, also decide each block's `code` anchors** — see `references/code-anchors.md`.
 2. Write `blocks.json` anywhere convenient (your scratchpad). It is an input to
    the push, not a file a server reads, so its location no longer matters:
    ```json

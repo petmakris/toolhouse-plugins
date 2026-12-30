@@ -1,3 +1,5 @@
+> **Retired (30 December 2026): never write a new `facts` part.** A strip of figure cards took the top of every page and made each answer look like the same template. A page that already holds one keeps showing it, and a rewrite may keep or drop it. Figures go in a sentence or a markdown table.
+
 # `kind: "facts"` block
 
 Read this when the answer has two to six numbers or short facts the reader should

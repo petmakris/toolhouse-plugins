@@ -273,7 +273,7 @@ The user answered a choice block. `selected_options` holds the picked id(s) — 
    contract exists to end. See "Narrating while you work" above for what
    counts as one step and for the rule that the line comes first.
 4. **Resolve the choice into a decision** — convert the block from `kind: "choice"` to a markdown block whose prose states the decision, folds in the reasoning, AND folds in the note when present (e.g. *"Decision: Koumbaras, lowercased per your note…"*). The options disappear; the answer is final. Use `blocks.convert_block_to_markdown(doc, block_id, markdown)` — it sets the markdown, drops `kind`/`spec`, and is content-hash-safe (a no-op rewrite doesn't bump the version).
-5. **Continue the task** — the pick drives the next step. Append follow-up blocks to `blocks.json` and/or take the implied action, as the decision warrants.
+5. **Continue the task** — the pick drives the next step. Fold what follows into the document where it belongs (a new part only where nothing existing carries it, never a trail at the bottom) and/or take the implied action, as the decision warrants.
 6. Run the coherence sweep (see below — this path is the universal rule's highest-risk case, since it both resolves the block and appends new ones).
 7. Re-push the document: `pages-run push --blocks <blocks> --cwd <repo root> --slug <slug>`.
 8. Close the trail: `pages-run progress --sid <sid> --done`.
