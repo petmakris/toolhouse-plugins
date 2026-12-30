@@ -20,7 +20,7 @@ hence `ide-review`.
 | `bin/ide-review-run` | the runner: `ide-review-run <skill>.<module>`, `root`, `python` |
 | `hooks/` | the settings bridge (a `SessionStart` hook that hands the plugin's settings to commands as variables) |
 | `ide-plugin/` | the IntelliJ half (Gradle, JDK 25); read its `CLAUDE.md` before deploying: it loads through a symlink into the Gradle sandbox, deployed with `./reload` |
-| `vscode-plugin/` | the VS Code extension (`petros-makris.petros-makris-vscode`), built by `build.sh`, installed by `install.sh --build`; its markdown preview themes are in `markdown-themes/` |
+| `vscode-plugin/` | the VS Code extension (`petros-makris.petros-makris-vscode`), built by `build.sh`, installed by `install.sh --build`; its markdown preview themes are in `markdown-themes/`; its editor colour theme holds only window colours and includes `dist/code-theme.json`, the vendored `code-theme/code-theme.json` that `build.sh` copies |
 | `tests/` | the tool's own checks |
 
 Tests: `uv run -q --python 3.12 --with-requirements requirements-test.txt python -m pytest -q` (4 workers, `-n 0` for

@@ -29,3 +29,28 @@ test('no preview theme paints code in a colour of its own', () => {
     }
   }
 });
+
+test('the editor colour theme takes every code colour from the vendored code theme', () => {
+  const theme = JSON.parse(read('themes', 'Petros-Makris-color-theme.json'));
+  assert.strictEqual(theme.include, '../dist/code-theme.json');
+  assert.strictEqual(theme.tokenColors, undefined);
+  assert.strictEqual(theme.semanticTokenColors, undefined);
+  assert.strictEqual(theme.colors['editor.background'], undefined);
+  assert.strictEqual(theme.colors['editor.foreground'], undefined);
+  assert.match(read('build.sh'), /cp code-theme\/code-theme\.json dist\/code-theme\.json/);
+});
+
+test('every code colour of the editor theme is at least 7:1 on its black ground', () => {
+  const code = JSON.parse(read('code-theme', 'code-theme.json'));
+  const lum = hex => {
+    const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const bg = lum(code.colors['editor.background']);
+  const colours = [code.colors['editor.foreground'],
+    ...code.tokenColors.map(r => r.settings.foreground).filter(Boolean),
+    ...Object.values(code.semanticTokenColors)];
+  for (const c of colours) assert.ok((lum(c) + 0.05) / (bg + 0.05) >= 7, c);
+  assert.strictEqual(code.tokenColors.find(r => r.scope === 'comment').settings.foreground, '#76a561');
+});

@@ -52,7 +52,9 @@ Code blocks and inline code are black in the package's Dark+ colours whichever t
 highlight.js classes to the package's variables. `code-theme/code-theme.json` is the same theme as a Shiki/TextMate theme.
 To upgrade: replace the two files and `VERSION` from the package's `dist/`.
 
-The editor colour theme (`themes/Petros-Makris-color-theme.json`) is its own design and does not use the code theme.
+The editor colour theme (`themes/Petros-Makris-color-theme.json`) holds only the window's colours. Its code colours come from the
+same package: the file includes `../dist/code-theme.json`, which `build.sh` copies from `code-theme/code-theme.json`. Comments are
+#76a561 and every code colour is at least 7:1 on the editor's black.
 
 ## Uninstall
 
@@ -72,7 +74,7 @@ vscode-plugin/
   src/reviewComments.js           per-line comment threads on an open diff (CommentController)
   src/webcompanionClient.js       HTTP client for the webcompanion daemon
   src/webcompanionConfig.js       reads webcompanion's bind/port from its config file
-  themes/Petros-Makris-color-theme.json  the editor color theme
+  themes/Petros-Makris-color-theme.json  the editor color theme: window colours, code colours included from dist/code-theme.json
   test/                           mocha unit tests for the src/ modules above
   build.sh                        copy CSS + run vsce package
   install.sh, uninstall.sh        install and remove the built extension
