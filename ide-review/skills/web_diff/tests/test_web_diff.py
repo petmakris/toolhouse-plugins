@@ -132,15 +132,15 @@ def test_every_theme_keeps_its_promised_contrast_on_every_line():
     assert low == []
 
 
-def test_the_black_code_theme_is_backdrops():
+def test_the_black_code_theme_is_code_themes():
     got = node("""
       import { THEMES } from %s;
       import { CODE_THEME, CODE_GROUND } from %s;
       const t = THEMES.black;
       process.stdout.write(JSON.stringify([t.shiki === CODE_THEME, t.code, t.bg === CODE_GROUND, CODE_THEME.bg]));
-    """ % (json.dumps((HERE / "static/themes.js").as_uri()), json.dumps((HERE / "static/backdrop.js").as_uri())))
-    assert got == [True, "backdrop-dark", True, "#000000"]
-    assert "@petmakris/backdrop" in (HERE / "static/backdrop.js").read_text().splitlines()[0]
+    """ % (json.dumps((HERE / "static/themes.js").as_uri()), json.dumps((HERE / "static/code-theme.js").as_uri())))
+    assert got == [True, "code-theme-dark", True, "#000000"]
+    assert "@petmakris/code-theme" in (HERE / "static/code-theme.js").read_text().splitlines()[0]
 
 
 def test_a_word_is_a_class_or_a_constant_by_its_case():

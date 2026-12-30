@@ -1,4 +1,4 @@
-// Copies ../static/marked.js (Markdown, for the conversations), builds ../static/backdrop.js (the code theme of @petmakris/backdrop) and
+// Copies ../static/marked.js (Markdown, for the conversations), builds ../static/code-theme.js (@petmakris/code-theme) and
 // ../static/shiki/: the Shiki highlighter (VS Code's grammars, and the Shiki themes that ../static/themes.js names) as offline ES modules.
 // index.js holds the engine; each grammar and theme is a chunk the page imports the first time it is needed.
 //   npm ci && npm run build
@@ -11,12 +11,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "static", "shiki");
 
 // The page's code colours and their lifting to 7:1 come from the package, never from a copy of its values.
-const backdrop = JSON.parse(readFileSync(join(here, "node_modules/@petmakris/backdrop/package.json"), "utf8")).version;
+const theme = JSON.parse(readFileSync(join(here, "node_modules/@petmakris/code-theme/package.json"), "utf8")).version;
 await build({
-  stdin: { resolveDir: here, loader: "js", contents: `export { CODE_THEME, CODE_GROUND, contrast, readable } from "@petmakris/backdrop";` },
+  stdin: { resolveDir: here, loader: "js", contents: `export { CODE_THEME, CODE_GROUND, contrast, readable } from "@petmakris/code-theme";` },
   bundle: true, format: "esm", minify: false, legalComments: "none", external: ["shiki"],
-  outfile: join(here, "..", "static", "backdrop.js"),
-  banner: { js: `/* @petmakris/backdrop ${backdrop} (MIT), https://petmakris.github.io/backdrop/. Built by web_diff/build/build.mjs; do not edit. */` },
+  outfile: join(here, "..", "static", "code-theme.js"),
+  banner: { js: `/* @petmakris/code-theme ${theme} (MIT), https://www.npmjs.com/package/@petmakris/code-theme. Built by web_diff/build/build.mjs; do not edit. */` },
 });
 
 const { THEMES } = await import("../static/themes.js");

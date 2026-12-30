@@ -38,10 +38,10 @@ heartbeat's age. PAUSED is soft: it shows `DaemonSessionClient.NOT_LISTENING`, s
 ACTIVE when a watcher beats or the listener is alive (`DaemonSessionClient.listening`). Only finished or cancelled is ENDED.
 
 **Web diff.** `/web-diff` (`skills/web_diff`): `push.py` turns a git diff into items of the daemon's `web-diff` kind (each file whole, with
-git's own line ranges) and `static/` is the page, with no framework and no build. Only `static/shiki/` and `static/backdrop.js` are built, by
-`build/build.mjs` (`npm ci && npm run build`); do not edit them. `backdrop.js` is the code theme of `@petmakris/backdrop` (the version pinned in
+git's own line ranges) and `static/` is the page, with no framework and no build. Only `static/shiki/` and `static/code-theme.js` are built, by
+`build/build.mjs` (`npm ci && npm run build`); do not edit them. `code-theme.js` is `@petmakris/code-theme` (the version pinned in
 `build/package.json`): its black, its Dark+ colours lifted to 7:1 as a Shiki theme, and `readable()`, which lifts a colour on a changed line. `themes.js`
-holds no code colour or contrast of its own; a new backdrop version is a pin change and a build. `static/rows.js`, `tree.js` and `themes.js` have no DOM and are tested under node.
+holds no code colour or contrast of its own; a new code-theme version is a pin change and a build. `static/rows.js`, `tree.js` and `themes.js` have no DOM and are tested under node.
 A page of the files on disk has a follower, `live.py` (watchdog, one per page, held by a lock in the temp folder), which sends each
 saved file and writes an edit made on the page (`static/edit.js`) only over the content the page was shown, by its hash; it ends with the session. `--pr` shows a pull request from GitHub without touching the checkout.
 
