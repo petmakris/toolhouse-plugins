@@ -1,6 +1,6 @@
 ---
 name: slides
-description: Use when the user wants to build, extend, audit, review or export one of their single-file HTML presentation decks (a presentation whose subject is a user interface — what a screen, field or dialog shows and how to use it — goes to the spotlight skill instead) — "start a new deck for Thursday's talk", "add two slides to that deck", "does that slide overflow?", "open the deck so I can review it", "/deck <path>", "re-export the deck and its PNGs". Review writes the deck's step-through page (the live deck beside every reveal step, Back and Next) and edits the .html from the user's comments; it is the only place a deck is reviewed. Decks live in one decks folder, set with `$SLIDES_DECKS_DIR` or `~/.config/slides/config.json`, and take their look from a theme the user can swap. Not for Confluence pages, artifacts or generic slide requests.
+description: Use when the user wants to build, extend, audit, review or export one of their single-file HTML presentation decks (a presentation whose subject is a user interface — what a screen, field or dialog shows and how to use it — goes to the spotlight skill instead) — "start a new deck for Thursday's talk", "add two slides to that deck", "does that slide overflow?", "open the deck so I can review it", "/deck <path>", "re-export the deck and its PNGs". Review happens on the deck itself: its steps panel (S, or the Steps button) lists every reveal step beside the slide, and Claude edits the .html from the user's comments. Decks live in one decks folder, set with `$SLIDES_DECKS_DIR` or `~/.config/slides/config.json`, and take their look from a theme the user can swap. Not for Confluence pages, artifacts or generic slide requests.
 how: "Inlines the canonical 1280x720 harness from framework/ and the chosen theme as snapshots the deck owns, writes slides from the existing component vocabulary using the deck the decks folder names as its markup reference, then measures every element against its slide rect in a real browser. Exporting is a separate job that runs only when the user asks for it."
 collections: [none]
 argument-hint: "[create|extend|review|export] <deck folder, slug, date or topic>"
@@ -203,14 +203,18 @@ Components copied from another deck can collide with what is there (`.st` is bot
 
 # Job 3 — Review a deck
 
-"Open the deck", "let me review these slides", `/deck <path>`: write the deck's **step-through page**
-with `bin/deck-steps` and take the comments the user gives per step. It is the only place a deck is
-reviewed: never a canvas, never a sheet of PNG frames. **Read
-[`references/review.md`](references/review.md) and follow it.**
+"Open the deck", "let me review these slides", `/deck <path>`: give the user **the deck's own link**, one link
+per deck (30 December 2026: "why so many different things?"). The deck carries its **steps panel** (framework
+3.13.0): S, or the `☰ Steps` button, presents the deck in the window with every press listed beside the slide, slide
+by slide, each reveal named by its heading with its caption; a click jumps there, and the address holds the step
+(`#slide-5-step-3`), so a link opens on one step with the panel open. Take the comments the user gives per step. Never a
+canvas, never a sheet of PNG frames, never a second page. **Read [`references/review.md`](references/review.md) and follow it.**
+A deck on an older framework is refreshed with `framework/inline.py` first; `bin/deck-steps` (a separate step-through
+page) stays only for a deck that cannot be refreshed.
 
 **Editing text in place.** When the user wants to change a deck's words themselves ("let me edit the
-captions"), run `bin/deck-edit open DECK.html` and give the address it prints: the deck stepped as on the
-step-through page, served by webcompanion, where every text of the slides changes on a double-click (a title, a
+captions"), run `bin/deck-edit open DECK.html` and give the address it prints: the same deck with its steps panel
+open and the panel's **Edit text** switch on, served by webcompanion (the switch exists only there), where every text of the slides changes on a double-click (a title, a
 caption, a table cell, a label in a diagram's box; not source code, words drawn in an SVG, or words that share an element
 with a picture: put those in a `<span>` of their own); Enter saves, Escape puts the old words back. Each save wakes this
 session with a `WEBCOMPANION_EVENT` (kind `deck`): run `bin/deck-edit apply DECK.html`, which writes every saved
@@ -218,22 +222,22 @@ edit into `<deck folder>/edits.json` (key to html) and into the deck, then rebui
 event. The user's words are theirs: never reword them, only report a layout problem they cause.
 `open` gives every text its `data-edit` key. **A generated deck runs `bin/deck-edit mark DECK.html` right after its build**,
 before the theme's adapt step: it sets the same keys on every build and writes the words of `edits.json` back, and names
-the edits whose source words have changed since. The address holds the step on screen (`#slide-5-step-3`), here and on the
-step-through page, so a refresh stays there and a link can point at one step. `bin/deck-edit keys DECK.html` lists the keys: `<slide id>.title`,
+the edits whose source words have changed since. The address holds the step on screen (`#slide-5-step-3`), in the editor as in
+the panel, so a refresh stays there and a link can point at one step. `open` refuses a deck older than framework 3.13.0. `bin/deck-edit keys DECK.html` lists the keys: `<slide id>.title`,
 `<slide id>.say.<step>`, `<slide id>.txt.<hash>` for the rest.
 
 **Captions and narration.** A deck can carry, for each step, the words said there: a caption, `class="say say0"`
 for the slide as it opens and `class="say frag" data-frag="k"` for step `k`, its words in a `<span data-edit="<slide id>.say.<k>">`
 (`references/components.md`, "Captions"). The captions show as a subtitle in present mode only. They are one source for
-three readers: `bin/deck-text` prints each step's caption ("Says:"), the step-through page and the editor list it beside
+three readers: `bin/deck-text` prints each step's caption ("Says:"), the steps panel lists it beside
 the step, and `talk:talk` narrates the deck from it ("Narrating a deck" in its SKILL.md: the stage steps through the deck
 while the voice reads each caption). All three read the deck through `reader.py`, which counts steps as `framework/deck.js`
 does; `pages-run slides.reader DECK.html [--from N] [--json]` prints what a narration says, and `--steps` every step with its
 caption, what it adds and what it removes. A slide with no caption is read from its title and what each step adds, so a deck
 without captions still narrates; write captions where the words matter.
 
-**Moving a deck from outside: the step API (framework 3.10.0).** A page that frames a deck (the step-through page, the
-editor, a narration on a talk stage) moves it with messages, never with fake key events: `{type:'deck:go', slide, step}`
+**Moving a deck from outside: the step API (framework 3.10.0).** A page that frames a deck (a narration on a talk stage, the
+old step-through page) moves it with messages, never with fake key events: `{type:'deck:go', slide, step}`
 puts it in present mode at that slide (from 1) and step (0 is the slide as it opens), `{type:'deck:info'}` answers with
 every slide's step total and captions, and the deck sends its parent `deck:ready` once loaded and `deck:at {slide, step,
 total}` on every change. The same calls are `window.Deck.go/info/at` for a script of the same page. A deck whose framework
@@ -276,7 +280,7 @@ would skew every measurement), then for each slide reports:
 wire or a crop showing the wrong part. In the scrolling view a `.frag` is hidden until scrolled to, so
 before a screenshot inject `.frag,.frag *{opacity:1!important;visibility:visible!important;transform:none!important}`
 and take an element screenshot of `#<slide id>` (`browser_take_screenshot` with `target`), then read
-the PNG. For a review with the user, the step-through page (Job 3) shows every reveal step instead.
+the PNG. For a review with the user, the deck's steps panel (Job 3) shows every reveal step instead.
 
 Stop the server when you are done.
 

@@ -3,9 +3,12 @@
 # requires-python = ">=3.10"
 # dependencies = ["webcompanion>=1.18.0"]
 # ///
-"""Write the step-through page for a deck: the only place a deck is reviewed.
+"""Write the step-through page for a deck whose framework is older than 3.13.0.
 
     deck-steps DECK.html [--out PAGE.html]
+
+A deck on framework 3.13.0 or newer needs no page: it has the same list built in, as its steps panel (S, or the
+Steps button), and is reviewed at its own link. This page stays for older decks.
 
 The page shows the live deck in present mode on the left and every press on the right, slide by slide:
 the slide opening, then each reveal named by the words it brings in. Clicking a step jumps the deck there;

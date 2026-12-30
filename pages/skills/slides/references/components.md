@@ -323,7 +323,7 @@ presenter says there, so the deck is read, narrated (`talk:talk`, "Narrating a d
 - **Look.** Present mode only: a centred line at the slide's foot (`left:150px; right:90px; bottom:16px`, override per
   deck), one caption at a time: a later caption replaces the one before it. The scrolling view and the PDF hide them.
   Inline `<code>` is allowed; markup other than that is read as its words.
-- **Reading.** `bin/deck-text DECK.html` prints each step's caption, `bin/deck-steps` shows it beside the step, and
+- **Reading.** `bin/deck-text DECK.html` prints each step's caption, the steps panel shows it beside the step, and
   `pages-run slides.reader DECK.html` gives every step with its caption as JSON. A slide with no caption at all is read from
   its title and what each step adds (`reader.py`, "Where the words come from").
 - **Not a note.** A caption is on screen, so it follows the house style's rule for what the room reads; what the

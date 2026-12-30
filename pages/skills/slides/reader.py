@@ -4,7 +4,7 @@
     pages-run slides.reader DECK.html [--from N] [--json]    the words a narration says, step by step
     python3 reader.py DECK.html --steps                      every step: caption, what it adds, what it removes
 
-`bin/deck-text`, `bin/deck-steps` and `talk:talk` (narrating a deck) read a deck through this module, so they count
+`bin/deck-text`, the old `bin/deck-steps` page and `talk:talk` (narrating a deck) read a deck through this module, so they count
 steps as `framework/deck.js` does:
 
 - a slide is an element with class `slide`, numbered from 1 in document order;
@@ -41,7 +41,7 @@ INLINE = {"a", "abbr", "b", "code", "em", "i", "kbd", "mark", "small", "strong",
 SKIP = {"script", "style", "title", "defs", "marker", "head", "noscript"}
 CHROME = {"num", "pg", "floatnav", "step-ctl", "sr-rail", "present-bar"}   # numbers and the deck's own controls
 HEADINGS = ("b", "strong", "h1", "h2", "h3")
-TITLE_CLASSES = {"title", "ctitle", "dname"}   # deck.js and the step-through page look for the title in these
+TITLE_CLASSES = {"title", "ctitle", "dname"}   # deck.js (its steps panel too) looks for the title in these
 
 
 class ReadError(ValueError):

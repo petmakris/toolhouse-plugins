@@ -1,10 +1,13 @@
-# Job 3 — Review a deck on its step-through page
+# Job 3 — Review a deck at its own link
 
-A deck is reviewed in one place only: its **step-through page** (decided 14 December 2026; the canvas
-review, the separate `/deck` skill before it, and contact sheets of PNG frames are all retired: "these
-PNG files are very difficult to process"). The page holds the live deck in present mode on the left
-and, on the right, every press of the deck slide by slide: the slide opening, then each reveal, named
-by its heading. Clicking a step jumps the deck there; Back, Next and the arrow keys walk them.
+A deck is reviewed in one place only: **the deck itself**, at one link (30 December 2026: "why so many different
+things?"; the step-through page of 14 December 2026, the canvas review and contact sheets of PNG frames before it are
+retired). The deck carries its **steps panel** (framework 3.13.0): S, or the `☰ Steps` button, presents the deck in the
+window with every press listed beside the slide, slide by slide: the slide opening, then each reveal named by its
+heading, with the caption said there. A click jumps to that step; Back, Next and the arrow keys walk them; Esc
+returns to the scrolling view. The address holds the step (`#slide-5-step-3`), so a reload stays there and a link opens
+on one step with the panel open. Editing words in place is the same panel with its Edit text switch (`bin/deck-edit
+open`, SKILL.md).
 
 ## Opening a deck for review
 
@@ -13,17 +16,11 @@ by its heading. Clicking a step jumps the deck there; Back, Next and the arrow k
    (Job 1). Never answer "I only open existing decks".
 2. **Load the house style** as in *Before anything else* in `SKILL.md`, and tell the user in two or
    three lines which limits will bind the next edit.
-3. **Write the page** next to the deck:
-
-   ```bash
-   "$(pages-run root)/skills/slides/bin/deck-steps" <deck .html or folder>
-   ```
-
-   It writes `<deck folder>/assets/steps.html` and prints its path. The page reads the deck each time
-   it opens, so it is written once per deck and never goes stale: after an edit the user reloads it.
-4. **Give the link** the way the user shares files. The page and the deck must be served from the same
-   place (the deck folder, copied or served whole), because a browser lets the page read the deck only
-   then; opened apart, the page says so.
+3. **Check the framework.** A deck whose snapshot has no steps panel (older than 3.13.0; `grep -c Deck.panel`)
+   is refreshed with `python3 "$(pages-run root)/skills/slides/framework/inline.py" <deck>.html` (a generated deck:
+   its build does this). Only a deck that cannot be refreshed gets the old page, `bin/deck-steps`.
+4. **Give the deck's link** the way the user shares files: one self-contained file, one link. Point at a step with
+   `#slide-N` or `#slide-N-step-K` when the comment is about one.
 
 ## Taking a comment
 

@@ -5,8 +5,9 @@
 # ///
 """Edit a deck's text in place, in the browser, through webcompanion.
 
-    deck-edit open DECK.html      the editor's address: the deck stepped as in the step-through page, where
-                                  every text changes on a double-click (it marks the deck first)
+    deck-edit open DECK.html      the editor's address: the deck itself with its steps panel open and the
+                                  panel's Edit switch on, where every text changes on a double-click (it marks
+                                  the deck first; the deck needs framework 3.13.0 or newer)
     deck-edit mark DECK.html      give every text of the slides a data-edit="<key>", then put the words of
                                   edits.json back: the step a generated deck runs right after its build
     deck-edit apply DECK.html     write the saved edits into the deck: <deck folder>/edits.json and the deck itself
@@ -229,7 +230,16 @@ def cmd_mark(deck: Path) -> int:
     return 0
 
 
+def has_panel(doc: str) -> bool:
+    """The deck's framework snapshot has the steps panel (3.13.0), which the editor runs in."""
+    return 'Deck.panel' in doc
+
+
 def cmd_open(deck: Path) -> int:
+    if not has_panel(deck.read_text()):
+        print(f'deck-edit: {deck.name} has a framework older than 3.13.0, which has no steps panel to edit in. '
+              f'Refresh it first: python3 <slides skill>/framework/inline.py {deck}', file=sys.stderr)
+        return 3
     mark_deck(deck)
     row = session(deck)
     sid = row['sid']

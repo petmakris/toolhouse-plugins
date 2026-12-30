@@ -2,6 +2,9 @@
   const slides = Array.from(document.querySelectorAll('.slide'));
   const deck = document.querySelector('.deck');
   let i = 0, on = false;
+  // the steps panel's state (the panel itself is built further down); fit() reads it
+  const PANEL_W = 360;
+  let panelOn = false, panelItems = null, editOn = false;
 
   slides.forEach((sl, k) => {
     const pg = document.createElement('div');
@@ -13,7 +16,7 @@
   });
 
   function fit() {
-    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    const s = Math.min((window.innerWidth - (panelOn ? PANEL_W : 0)) / 1280, window.innerHeight / 720);
     document.documentElement.style.setProperty('--present-scale', s);
   }
   function applyZoom() {
@@ -419,6 +422,7 @@
   // The same calls are on window.Deck for a script of the same page: Deck.go(slide, step), Deck.info(), Deck.at().
   const API = 1;
   function report() {
+    if (panelOn) markPanel();
     if (window.parent === window || !on) return;
     window.parent.postMessage({ type: 'deck:at', slide: i + 1, step, total: fragSteps[i].total, slides: slides.length }, '*');
   }
@@ -493,6 +497,7 @@
     if (full && el.requestFullscreen) el.requestFullscreen().catch(() => {});
   }
   function exit() {
+    if (panelOn) closePanel();
     on = false;
     document.body.classList.remove('present');
     slides.forEach(sl => sl.classList.remove('current'));
@@ -505,6 +510,15 @@
   window.addEventListener('keydown', (e) => {
     // A key held with Cmd, Ctrl or Alt is the browser's own: find in page, back and forward.
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Space or Enter on a panel control reached with Tab presses that control only
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.closest && e.target.closest('.steps-panel')) return;
+    if (e.key === 's' || e.key === 'S') {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+      panelOn ? closePanel() : openPanel();
+      return;
+    }
     if (e.key === 'f' || e.key === 'F') {
       const f = e.target;
       if (f && (f.tagName === 'INPUT' || f.tagName === 'TEXTAREA' || f.isContentEditable)) return;
@@ -611,6 +625,132 @@
     if (on) show(k); else srScrollTo(k, true);
   };
 
+  // ---- The steps panel (framework 3.13.0). One deck, one link: S, or the Steps button, presents the deck in the window
+  // with a panel beside the slide that lists every press, slide by slide: the slide opening, then each reveal named by
+  // its heading, with the caption said there. A click jumps to that step; Back, Next and the arrow keys walk them. The
+  // address holds the step on screen (#slide-5-step-3), so a refresh or a copied link opens there with the panel open.
+  // It replaces the separate step-through page. When webcompanion serves the deck (bin/deck-edit open), the panel also
+  // has an Edit switch: it loads the session's edit.js, and every text marked data-edit then changes on a double-click.
+  const wcBase = (location.pathname.match(/^(.*\/s\/[^/]+\/)mounts\/[^/]+\//) || [])[1] || null;
+  const panel = document.createElement('aside');
+  panel.className = 'steps-panel';
+  panel.setAttribute('aria-label', 'Steps');
+  function el(tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
+  function plain(n) {
+    if (!n) return '';
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), out = [];
+    while (w.nextNode()) out.push(w.currentNode.nodeValue);
+    return out.join(' ').replace(/\s+/g, ' ').trim();
+  }
+  // #slide-5-step-3 is the panel's address, unless the deck has an element with that id: then it is a plain anchor
+  function stepHash() {
+    const m = location.hash.match(/^#slide-(\d+)(?:-step-(\d+))?$/);
+    return m && !document.getElementById(location.hash.slice(1)) ? m : null;
+  }
+  // the address without the panel's parts: no step, no ?edit=1 (a reload after closing must not reopen it)
+  function plainUrl() {
+    const q = new URLSearchParams(location.search); q.delete('edit');
+    const qs = q.toString();
+    return location.pathname + (qs ? '?' + qs : '');
+  }
+  function revealName(f) { return plain(f.querySelector('b, strong, .bar span, h1, h2, h3') || f); }
+  function buildPanel() {
+    const was = panel.querySelector('.sp-status');   // a rebuild (Deck.refresh after a save) keeps the status line
+    panel.textContent = '';
+    const head = el('div', 'sp-head');
+    head.append(el('b', 'sp-title', document.title || 'Deck'));
+    const close = el('button', 'sp-close', '\u2715'); close.type = 'button'; close.title = 'Close the steps (S)';
+    close.onclick = closePanel; head.append(close);
+    const nav = el('div', 'sp-nav');
+    const prev = el('button', null, '\u25C0 Back'), next = el('button', null, 'Next \u25B6');
+    prev.type = next.type = 'button'; prev.onclick = retreat; next.onclick = advance;
+    nav.append(prev, next);
+    panel.append(head, nav);
+    if (wcBase) {
+      const lab = el('label', 'sp-edit'), box = el('input');
+      box.type = 'checkbox'; box.checked = editOn;
+      box.onchange = () => { box.blur(); setEdit(box.checked); };
+      lab.append(box, document.createTextNode(' Edit text'));
+      lab.title = 'Double-click a text to change it. Enter saves, Escape puts the old words back.';
+      panel.append(lab, was || el('div', 'sp-status', editOn ? 'Double-click a text to change it.' : ''));
+    }
+    const list = el('div', 'sp-list');
+    panelItems = [];
+    const known = info().slides;
+    slides.forEach((sl, s) => {
+      const fs = fragSteps[s];
+      const h = el('div', 'sp-sl'); h.append(el('b', null, String(s + 1)), document.createTextNode(' \u00B7 ' + (known[s].title || 'Slide ' + (s + 1))));
+      list.append(h);
+      const labels = ['Opens'].concat(fs.keys.map(key => {
+        const t = fs.frags.filter(f => f._fragKey === key).map(revealName).filter(Boolean).join(' \u00B7 ');
+        return t.length > 90 ? t.slice(0, 88) + '\u2026' : (t || 'a drawing');
+      }));
+      while (labels.length <= fs.total) labels.push('The whole slide');
+      labels.forEach((lab, k) => {
+        const row = el('div', 'sp-st');
+        row.append(el('i', null, k ? String(k) : '\u00B7'));
+        const words = el('span', null, lab);
+        if (k === 0 || lab === 'The whole slide') words.className = 'sp-mute';
+        const cap = known[s].captions[k];
+        if (cap) words.append(el('small', null, cap));
+        row.append(words);
+        row.onclick = () => go(s + 1, k);
+        list.append(row);
+        panelItems.push({ slide: s, k, row });
+      });
+    });
+    panel.append(list);
+  }
+  function markPanel() {
+    if (!panelItems) return;
+    panelItems.forEach(x => {
+      const here = x.slide === i && x.k === step;
+      x.row.classList.toggle('on', here);
+      if (here) x.row.scrollIntoView({ block: 'nearest' });
+    });
+    history.replaceState(history.state, '', location.pathname + location.search + '#slide-' + (i + 1) + (step ? '-step-' + step : ''));
+  }
+  function openPanel(at) {
+    buildPanel();
+    if (!on) enter(at, false);
+    panelOn = true;
+    document.body.classList.add('steps-open');
+    fit();
+    markPanel();
+  }
+  function closePanel() {
+    if (editOn) setEdit(false);
+    panelOn = false;
+    document.body.classList.remove('steps-open');
+    fit();
+    history.replaceState(history.state, '', plainUrl());
+  }
+  // Editing (served by webcompanion only): the session's edit.js does the work and calls back through Deck.say and
+  // Deck.refresh, which rebuilds the list so a changed caption shows under its step.
+  function setEdit(want) {
+    editOn = want;
+    const box = panel.querySelector('.sp-edit input'); if (box) box.checked = want;
+    if (!want) { if (window.DeckEdit) window.DeckEdit.off(); say(''); return; }
+    const ready = window.DeckEdit ? Promise.resolve() : new Promise((done, fail) => {
+      const sc = document.createElement('script');
+      sc.src = wcBase + 'assets/edit.js'; sc.onload = done; sc.onerror = () => fail(new Error('edit.js did not load'));
+      document.head.appendChild(sc);
+    });
+    ready.then(() => { if (editOn) { window.DeckEdit.on(); say('Double-click a text to change it.'); } },
+               err => { editOn = false; if (box) box.checked = false; say('Editing is not available: ' + err.message, 'bad'); });
+  }
+  function say(text, cls) { const st = panel.querySelector('.sp-status'); if (st) { st.textContent = text; st.className = 'sp-status' + (cls ? ' ' + cls : ''); } }
+  window.Deck.panel = { open: openPanel, close: closePanel, isOpen: () => panelOn };
+  window.Deck.say = say;
+  window.Deck.refresh = () => { if (panelOn) { buildPanel(); markPanel(); } };
+  // a click in the panel never leaves the focus on a button, so Space and the arrows keep moving the deck, once
+  panel.addEventListener('mousedown', e => { if (e.target.closest('button, .sp-st')) e.preventDefault(); });
+  document.body.appendChild(panel);
+  window.addEventListener('hashchange', () => {
+    const m = stepHash();
+    if (m) { go(+m[1], +(m[2] || 0)); if (!panelOn) openPanel(); }
+  });
+
   const bar = document.createElement('div');
   bar.className = 'present-bar';
   const win = document.createElement('button');
@@ -639,7 +779,13 @@
     paintSwitch();
     srScrollTo(k, false);
   };
-  bar.append(sw, win, btn);
+  const stp = document.createElement('button');
+  stp.type = 'button';
+  stp.className = 'present-btn present-steps';
+  stp.textContent = '☰ Steps';
+  stp.title = 'Every step of the deck beside the slide (S). Click a step to jump there.';
+  stp.onclick = () => openPanel();
+  bar.append(stp, sw, win, btn);
   document.body.appendChild(bar);
 
   let srPref = null;
@@ -653,5 +799,14 @@
   // key takes it the rest of the way.
   const start = location.hash.match(/^#present(?:-(\d+))?$/);
   if (start) enter(Math.max(0, Math.min(slides.length - 1, (Number(start[1]) || 1) - 1)));
+  // Opened as deck.html#slide-5 or #slide-5-step-3 (a link copied from the steps panel): that step, with the panel open.
+  // Opened by the editor (?edit=1, served by webcompanion): the panel opens with editing on.
+  const at = stepHash();
+  const wantEdit = !!wcBase && new URLSearchParams(location.search).get('edit') === '1';
+  if (at || wantEdit) {
+    go(at ? +at[1] : (on ? i + 1 : 1), at ? +(at[2] || 0) : 0);
+    openPanel();
+    if (wantEdit) setEdit(true);
+  }
   if (window.parent !== window) window.parent.postMessage({ type: 'deck:ready', api: API }, '*');
 })();

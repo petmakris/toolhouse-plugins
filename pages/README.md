@@ -71,10 +71,11 @@ mind, and the pick travels with the round.
 
 ## Decks
 
-`/slides review <path to a deck .html>` writes the deck's step-through page: the
-live deck in present mode on the left, every press of it on the right, slide by
-slide, each reveal named by its heading. Click a step to jump there, or walk them
-with Back, Next and the arrow keys; tell Claude what to change at which step.
+`/slides review <path to a deck .html>` gives you the deck's own link. Press S
+(or the Steps button) and the deck shows every press in a panel beside the slide,
+slide by slide, each reveal named by its heading. Click a step to jump there, or
+walk them with Back, Next and the arrow keys; tell Claude what to change at which
+step. To change words yourself, Claude opens the same deck with Edit text on.
 
     /slides review ~/decks/2026-quarterly-review
 
