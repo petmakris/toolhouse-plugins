@@ -147,10 +147,7 @@ class SynthesisHtmlRendererTest {
             "#1e1f22", "#bcbec4", "#e8eaed", "#7a7e85",
             "'Inter'", 14,
             "'Source Code Pro'", 13,
-            "#548af7", "#232427", "#393b40",
-            new SynthesisHtmlRenderer.Tokens(
-                "#cf8e6d", "#6aab73", "#2aacb8", "#5f826b", "#b3ae60",
-                "#56a8f5", "#b5b6e3", "#c77dbb", "#bcbec4", "#c77dbb"));
+            "#548af7", "#232427", "#393b40");
     }
 
     // ---- link affordances --------------------------------------------------
@@ -193,24 +190,27 @@ class SynthesisHtmlRendererTest {
     }
 
     @Test
-    void documentDefinesEveryTokenColourAsACssVariable() {
+    void documentCarriesTheCodeThemeVariables() {
         String doc = SynthesisHtmlRenderer.toDocument("hi", theme(), null);
-        assertTrue(doc.contains("--tk-keyword:#cf8e6d"), doc);
-        assertTrue(doc.contains("--tk-string:#6aab73"), doc);
-        assertTrue(doc.contains("--tk-number:#2aacb8"), doc);
-        assertTrue(doc.contains("--tk-comment:#5f826b"), doc);
-        assertTrue(doc.contains("--tk-metadata:#b3ae60"), doc);
-        assertTrue(doc.contains("--tk-function:#56a8f5"), doc);
-        assertTrue(doc.contains("--tk-type:#b5b6e3"), doc);
-        assertTrue(doc.contains("--tk-field:#c77dbb"), doc);
+        assertTrue(doc.contains("--code-bg: #000000"), doc);
+        assertTrue(doc.contains("--code-keyword: #569cd6"), doc);
+        assertTrue(doc.contains("--code-comment: #76a561"), doc);
     }
 
     @Test
-    void hljsTokenClassesAreBoundToTheThemeVariables() {
+    void hljsTokenClassesAreBoundToTheCodeThemeVariables() {
         String doc = SynthesisHtmlRenderer.toDocument("hi", theme(), null);
         assertTrue(doc.contains(".hljs-keyword"), doc);
-        assertTrue(doc.contains("var(--tk-keyword)"), doc);
+        assertTrue(doc.contains("var(--code-keyword)"), doc);
         assertTrue(doc.contains(".hljs-comment"), doc);
+        assertFalse(doc.contains("--tk-"), "the old hljs theme colours are gone");
+    }
+
+    @Test
+    void blocksAndInlineCodeAreBlack() {
+        String doc = SynthesisHtmlRenderer.toDocument("hi", theme(), null);
+        assertTrue(doc.contains("pre{background:var(--code-bg)"), doc);
+        assertTrue(doc.contains("font-size:.885em;background:var(--code-bg)"), doc);
     }
 
     @Test
@@ -218,15 +218,6 @@ class SynthesisHtmlRendererTest {
         // A chip that wraps at a hyphen loses its right-hand border without this.
         String doc = SynthesisHtmlRenderer.toDocument("hi", theme(), null);
         assertTrue(doc.contains("box-decoration-break:clone"), doc);
-    }
-
-    @Test
-    void hljsDefaultBackgroundIsNeutralisedSoTheCardKeepsItsOwn() {
-        // No hljs stylesheet is bundled, but highlightElement still stamps the
-        // .hljs class; without this rule a future hljs theme could repaint the
-        // block behind our own background.
-        String doc = SynthesisHtmlRenderer.toDocument("hi", theme(), null);
-        assertTrue(doc.contains(".hljs{background:none"), doc);
     }
 
     // ---- typography --------------------------------------------------------

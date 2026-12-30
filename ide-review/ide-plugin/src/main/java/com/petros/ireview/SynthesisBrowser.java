@@ -1,11 +1,8 @@
 package com.petros.ireview;
 
 import com.intellij.openapi.Disposable;
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
-import com.intellij.openapi.editor.colors.TextAttributesKey;
-import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.project.Project;
 import com.intellij.ui.jcef.JBCefBrowser;
@@ -116,8 +113,7 @@ public final class SynthesisBrowser implements Disposable {
             monoFont, monoSize,
             "#4f83ed",
             hex(shift(bg, 12)),
-            hex(shift(bg, 36)),
-            tokens(scheme, fg));
+            hex(shift(bg, 36)));
     }
 
     /**
@@ -138,43 +134,7 @@ public final class SynthesisBrowser implements Disposable {
             monoFont, monoSize,
             "#6ea8fe",              // accent — bright, high-contrast link blue
             "#252a33",              // codeBackground — one step up from the surface
-            "#3a4150",              // border
-            new SynthesisHtmlRenderer.Tokens(
-                "#c792ea",          // keyword — violet
-                "#a2e57b",          // string — green
-                "#f78c6c",          // number — orange
-                "#7b8496",          // comment — blue-grey, italic
-                "#ffcb6b",          // metadata — amber
-                "#82aaff",          // function — blue
-                "#ffcb6b",          // type — amber
-                "#f07178",          // field — coral
-                "#eceff4",          // variable — prose foreground
-                "#89ddff"));        // constant — cyan
-    }
-
-    /**
-     * One {@code DefaultLanguageHighlighterColors} key per token class. The
-     * fallbacks are IntelliJ's own Dark scheme values, used only when a scheme
-     * leaves a key without an explicit foreground.
-     */
-    private static SynthesisHtmlRenderer.Tokens tokens(EditorColorsScheme scheme, Color fg) {
-        return new SynthesisHtmlRenderer.Tokens(
-            token(scheme, DefaultLanguageHighlighterColors.KEYWORD,        "#cf8e6d"),
-            token(scheme, DefaultLanguageHighlighterColors.STRING,         "#6aab73"),
-            token(scheme, DefaultLanguageHighlighterColors.NUMBER,         "#2aacb8"),
-            token(scheme, DefaultLanguageHighlighterColors.LINE_COMMENT,   "#7a7e85"),
-            token(scheme, DefaultLanguageHighlighterColors.METADATA,       "#b3ae60"),
-            token(scheme, DefaultLanguageHighlighterColors.FUNCTION_CALL,  "#56a8f5"),
-            token(scheme, DefaultLanguageHighlighterColors.CLASS_NAME,     hex(fg)),
-            token(scheme, DefaultLanguageHighlighterColors.INSTANCE_FIELD, "#c77dbb"),
-            token(scheme, DefaultLanguageHighlighterColors.LOCAL_VARIABLE, hex(fg)),
-            token(scheme, DefaultLanguageHighlighterColors.STATIC_FIELD,   "#c77dbb"));
-    }
-
-    private static String token(EditorColorsScheme scheme, TextAttributesKey key, String fallback) {
-        TextAttributes attrs = scheme.getAttributes(key);
-        Color c = attrs == null ? null : attrs.getForegroundColor();
-        return c == null ? fallback : hex(c);
+            "#3a4150");             // border
     }
 
     /** Single-quote for CSS, escaping any apostrophe in the family name. */

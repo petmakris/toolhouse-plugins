@@ -2,7 +2,8 @@
 # Build the Petros Makris VS Code extension into a single .vsix file.
 #
 # - Copies the markdown preview CSS files from markdown-themes/ into
-#   dist/markdown-themes/ so they ship inside the .vsix.
+#   dist/markdown-themes/ so they ship inside the .vsix, each followed by the
+#   code theme (code-theme/code.css + markdown-themes/code-theme-map.css).
 # - Runs vsce via npx (no global install required).
 # - Output overwrites petros-makris-vscode.vsix in place; that file is
 #   gitignored, so install.sh builds it on a fresh checkout (needs Node).
@@ -25,8 +26,11 @@ THEMES=(
   slate-light
   slate-dark
 )
+# Each theme ships with the code theme after it: the vendored @petmakris/code-theme
+# (code-theme/code.css, version in code-theme/VERSION) and markdown-themes/code-theme-map.css,
+# which makes every code block black and binds the preview's highlight.js classes to its variables.
 for t in "${THEMES[@]}"; do
-  cp "$CSS_SRC_DIR/$t.css" "$DIST_CSS_DIR/$t.css"
+  cat "$CSS_SRC_DIR/$t.css" code-theme/code.css "$CSS_SRC_DIR/code-theme-map.css" > "$DIST_CSS_DIR/$t.css"
 done
 
 # Seed the slot that contributes.markdown.previewStyles points at.

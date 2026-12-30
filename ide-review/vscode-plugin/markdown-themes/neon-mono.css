@@ -34,16 +34,11 @@ html body strong { font-weight: 700; color: #F2F4F6; }
 html body em { font-style: italic; }
 
 html body code {
-  background-color: #23262C;
-  color: #FFCB6B;
-  border: 1px solid #353B48;
   padding: 1px 6px;
   border-radius: 4px;
   font-size: 0.9em;
 }
 html body pre {
-  background-color: #1B1E23;
-  color: #D0D2D5;
   border-left: 3px solid #7FD858;
   padding: 14px 16px;
   border-radius: 4px;

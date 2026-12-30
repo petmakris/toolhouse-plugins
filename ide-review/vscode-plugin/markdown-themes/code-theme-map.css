@@ -1,0 +1,26 @@
+/* Code in the Markdown preview, in @petmakris/code-theme's colours (../code-theme/code.css, copied in front of this file by build.sh).
+   Appended after a theme's own CSS, so a block is black whichever theme is chosen. highlight.js classes -> the package's variables;
+   !important because VS Code's preview paints .hljs-* itself from the editor's colour theme. */
+html body pre {
+  background-color: var(--code-bg);
+  color: var(--code-ink);
+  border-color: var(--code-edge);
+}
+html body pre code { background: none !important; border: none; color: var(--code-ink); }
+html body :not(pre) > code {
+  background-color: var(--code-bg);
+  color: var(--code-ink);
+  border: none;
+}
+html body .hljs { background: none !important; color: var(--code-ink) !important; }
+html body .hljs-keyword, html body .hljs-selector-tag, html body .hljs-doctag, html body .hljs-name { color: var(--code-keyword) !important; }
+html body .hljs-literal, html body .hljs-symbol, html body .hljs-bullet, html body .hljs-link { color: var(--code-constant) !important; }
+html body .hljs-string, html body .hljs-char, html body .hljs-quote { color: var(--code-string) !important; }
+html body .hljs-regexp, html body .hljs-deletion { color: var(--code-regexp) !important; }
+html body .hljs-number, html body .hljs-addition { color: var(--code-number) !important; }
+html body .hljs-comment { color: var(--code-comment) !important; }
+html body .hljs-meta, html body .hljs-meta .hljs-string { color: var(--code-type) !important; }
+html body .hljs-title, html body .hljs-title.function_, html body .hljs-built_in, html body .hljs-section { color: var(--code-function) !important; }
+html body .hljs-title.class_, html body .hljs-type, html body .hljs-class .hljs-title { color: var(--code-type) !important; }
+html body .hljs-attr, html body .hljs-attribute, html body .hljs-property, html body .hljs-variable, html body .hljs-params, html body .hljs-template-variable { color: var(--code-property) !important; }
+html body .hljs-tag { color: var(--code-tag) !important; }

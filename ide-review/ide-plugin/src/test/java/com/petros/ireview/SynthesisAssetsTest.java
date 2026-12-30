@@ -34,4 +34,20 @@ class SynthesisAssetsTest {
         assertFalse(SynthesisAssets.highlighterScript().contains("</script"),
                     "bundled JS must be safe to inline");
     }
+
+    @Test
+    void codeThemeIsVendoredWithItsVersion() {
+        assertEquals("0.1.0", SynthesisAssets.codeThemeVersion());
+        assertTrue(SynthesisAssets.codeThemeCss().contains("@petmakris/code-theme@0.1.0"));
+        assertEquals("#000000", SynthesisAssets.codeVar("--code-bg"));
+        assertEquals("#ce9178", SynthesisAssets.codeVar("--code-string"));
+        assertEquals("", SynthesisAssets.codeVar("--code-nope"));
+    }
+
+    @Test
+    void everyHljsRuleColoursFromACodeThemeVariable() {
+        for (String line : SynthesisAssets.highlightMapCss().split("\\n")) {
+            if (line.startsWith(".hljs-")) assertTrue(line.contains("var(--code-"), line);
+        }
+    }
 }

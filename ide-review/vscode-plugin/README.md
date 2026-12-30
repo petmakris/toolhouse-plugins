@@ -44,6 +44,16 @@ After editing `src/extension.js`, `package.json`, or any CSS file in `markdown-t
 
 Bump the `version` in `package.json` if you want VS Code to detect it as a new version (otherwise `--force` overwrites in place).
 
+## Code in the Markdown preview
+
+Every preview theme ends with the code theme: `build.sh` writes `dist/markdown-themes/<theme>.css` as the theme's CSS, then the
+vendored `@petmakris/code-theme` (`code-theme/code.css`, version in `code-theme/VERSION`), then `markdown-themes/code-theme-map.css`.
+Code blocks and inline code are black in the package's Dark+ colours whichever theme is chosen; the map binds the preview's
+highlight.js classes to the package's variables. `code-theme/code-theme.json` is the same theme as a Shiki/TextMate theme.
+To upgrade: replace the two files and `VERSION` from the package's `dist/`.
+
+The editor colour theme (`themes/Petros-Makris-color-theme.json`) is its own design and does not use the code theme.
+
 ## Uninstall
 
 ```bash

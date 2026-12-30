@@ -11,12 +11,10 @@
   --bg:       #F5F8F8;
   --surface:  #EAEFEF;
   --rule:     #DCE4E4;
-  --codeline: #D1DBDB;
   --ink:      #14181B;
   --head:     #080B0D;
   --dim:      #4E585F;
   --accent:   #0F766E;
-  --codefg:   #9A3412;
 
   --prose: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
   /* Inter ships a second optical size, Inter Display, cut for large text: tighter
@@ -72,17 +70,11 @@ html body em { font-style: italic; }
 html body code {
   font-family: var(--code);
   font-size: 0.875em;
-  background-color: var(--surface);
-  color: var(--codefg);
-  border: 1px solid var(--codeline);
   border-radius: 4px;
   padding: 0.5px 5px;
 }
 html body pre {
   font-family: var(--code);
-  background-color: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--codeline);
   border-left: 3px solid var(--accent);
   border-radius: 5px;
   padding: 13px 15px;

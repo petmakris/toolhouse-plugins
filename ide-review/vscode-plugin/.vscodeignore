@@ -8,3 +8,4 @@ node_modules/**
 test/**
 **/.DS_Store
 markdown-themes/**
+code-theme/**

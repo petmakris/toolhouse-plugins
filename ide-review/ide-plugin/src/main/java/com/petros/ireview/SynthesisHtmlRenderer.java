@@ -38,7 +38,7 @@ import java.util.Set;
  *
  * Fenced blocks keep commonmark's {@code language-*} class; the bundled
  * highlight.js (see {@link SynthesisAssets}) colours them in the browser using
- * CSS variables the caller derives from the IDE's editor colour scheme. Nothing
+ * the code-theme CSS variables (a vendored copy of @petmakris/code-theme). Nothing
  * here knows about IntelliJ, so the class stays fully unit-testable.
  */
 public final class SynthesisHtmlRenderer {
@@ -56,17 +56,7 @@ public final class SynthesisHtmlRenderer {
                         String mutedForeground,
                         String proseFont, int proseSize,
                         String monoFont, int monoSize,
-                        String accent, String codeBackground, String border,
-                        Tokens tokens) {}
-
-    /**
-     * Syntax token colours, each read from one
-     * {@code DefaultLanguageHighlighterColors} key by the caller, so the popup
-     * tracks whatever editor scheme is active.
-     */
-    public record Tokens(String keyword, String string, String number, String comment,
-                         String metadata, String function, String type, String field,
-                         String variable, String constant) {}
+                        String accent, String codeBackground, String border) {}
 
     private static final List<Extension> EXTENSIONS = List.of(TablesExtension.create());
 
@@ -102,6 +92,8 @@ public final class SynthesisHtmlRenderer {
         String body = toBodyHtml(markdown);
         StringBuilder sb = new StringBuilder();
         sb.append("<!doctype html><html><head><meta charset=\"utf-8\"><style>");
+        sb.append(SynthesisAssets.codeThemeCss());
+        sb.append(SynthesisAssets.highlightMapCss());
         sb.append(css(theme));
         sb.append("</style></head><body>");
         sb.append(body);
@@ -130,17 +122,8 @@ public final class SynthesisHtmlRenderer {
     }
 
     private static String css(Theme t) {
-        Tokens k = t.tokens();
         return
-          // Token colours as variables: one place to read them, and the rules
-          // below stay legible.
-            ":root{"
-          +   "--tk-keyword:" + k.keyword() + ";--tk-string:" + k.string() + ";"
-          +   "--tk-number:" + k.number() + ";--tk-comment:" + k.comment() + ";"
-          +   "--tk-metadata:" + k.metadata() + ";--tk-function:" + k.function() + ";"
-          +   "--tk-type:" + k.type() + ";--tk-field:" + k.field() + ";"
-          +   "--tk-variable:" + k.variable() + ";--tk-constant:" + k.constant() + ";"
-          +   "--accent:" + t.accent() + ";}"
+          ":root{--accent:" + t.accent() + ";}"
 
           + "html,body{margin:0;padding:0;}"
           + "body{background:" + t.background() + ";color:" + t.foreground() + ";"
@@ -180,38 +163,25 @@ public final class SynthesisHtmlRenderer {
           // and a hyphen is a break opportunity) paints a complete background and
           // border on BOTH fragments instead of losing the right-hand edge.
           + "code{font-family:" + t.monoFont() + ",ui-monospace,SFMono-Regular,Menlo,monospace;"
-          +   "font-size:.885em;background:" + t.codeBackground() + ";"
-          +   "border:1px solid " + t.border() + ";border-radius:4px;padding:.1em .38em;"
+          +   "font-size:.885em;background:var(--code-bg);color:var(--code-ink);"
+          +   "border:1px solid var(--code-edge);border-radius:4px;padding:.1em .38em;"
           +   "-webkit-box-decoration-break:clone;box-decoration-break:clone;}"
 
           // Chromium's UA stylesheet sets pre{font-family:monospace} directly on
           // the element, and a direct declaration beats an inherited one — so
           // the font has to be restated here or the block ignores monoFont.
-          + "pre{background:" + t.codeBackground() + ";border:1px solid " + t.border() + ";"
+          + "pre{background:var(--code-bg);color:var(--code-ink);border:1px solid var(--code-edge);"
           +   "border-radius:7px;padding:12px 14px;margin:0 0 14px;overflow-x:auto;}"
           + "pre code{font-family:" + t.monoFont() + ",ui-monospace,SFMono-Regular,Menlo,monospace;"
           +   "font-size:" + t.monoSize() + "px;line-height:1.58;display:block;"
-          +   "background:none;border:0;padding:0;color:" + t.foreground() + ";"
+          +   "background:none;border:0;padding:0;color:var(--code-ink);"
           // Wrap rather than clip: a long assertion string scrolled out of view
           // is the one thing the reader came to check. break-word, not anywhere:
           // anywhere lets a line split inside `mockMvc.perform(`, while break-word
           // takes an existing space first and only splits a token that cannot fit.
           +   "white-space:pre-wrap;overflow-wrap:break-word;}"
 
-          // highlightElement stamps .hljs on the block; neutralise its own
-          // background so the card keeps the one set above.
-          + ".hljs{background:none;color:inherit;}"
-          + ".hljs-keyword,.hljs-literal,.hljs-selector-tag,.hljs-doctag{color:var(--tk-keyword);}"
-          + ".hljs-string,.hljs-regexp,.hljs-char,.hljs-quote{color:var(--tk-string);}"
-          + ".hljs-number{color:var(--tk-number);}"
-          + ".hljs-comment{color:var(--tk-comment);font-style:italic;}"
-          + ".hljs-meta,.hljs-meta .hljs-string{color:var(--tk-metadata);}"
-          + ".hljs-title,.hljs-title.function_,.hljs-built_in,.hljs-section{color:var(--tk-function);}"
-          + ".hljs-title.class_,.hljs-type,.hljs-class .hljs-title{color:var(--tk-type);}"
-          + ".hljs-attr,.hljs-attribute,.hljs-property,.hljs-name,.hljs-tag{color:var(--tk-field);}"
-          + ".hljs-variable,.hljs-params,.hljs-template-variable{color:var(--tk-variable);}"
-          + ".hljs-symbol,.hljs-bullet,.hljs-link,.hljs-addition{color:var(--tk-constant);}"
-          + ".hljs-deletion{color:var(--tk-comment);}"
+          // Token colours: SynthesisAssets.highlightMapCss(), ahead of this sheet.
 
           + "table{border-collapse:collapse;margin:0 0 14px;font-size:.95em;}"
           + "th,td{border:1px solid " + t.border() + ";padding:6px 10px;text-align:left;}"

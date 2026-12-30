@@ -1,0 +1,13 @@
+/* highlight.js classes bound to @petmakris/code-theme's variables (code.css next to this file). The one place a token class gets a colour. */
+.hljs{background:none;color:inherit;}
+.hljs-keyword,.hljs-selector-tag,.hljs-doctag,.hljs-name{color:var(--code-keyword);}
+.hljs-literal,.hljs-symbol,.hljs-bullet,.hljs-link{color:var(--code-constant);}
+.hljs-string,.hljs-char,.hljs-quote{color:var(--code-string);}
+.hljs-regexp,.hljs-deletion{color:var(--code-regexp);}
+.hljs-number,.hljs-addition{color:var(--code-number);}
+.hljs-comment{color:var(--code-comment);}
+.hljs-meta,.hljs-meta .hljs-string{color:var(--code-type);}
+.hljs-title,.hljs-title.function_,.hljs-built_in,.hljs-section{color:var(--code-function);}
+.hljs-title.class_,.hljs-type,.hljs-class .hljs-title{color:var(--code-type);}
+.hljs-attr,.hljs-attribute,.hljs-property,.hljs-variable,.hljs-params,.hljs-template-variable{color:var(--code-property);}
+.hljs-tag{color:var(--code-tag);}

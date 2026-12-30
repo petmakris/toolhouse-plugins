@@ -370,12 +370,13 @@ final class ThreadConversationView implements Disposable {
              +        "; color: #d8d8d8; font-size: " + editorFontSize + "px;"
              +        " line-height: 1.45; margin: 0; padding: 4px 6px; }"
              + "b { color: #e4e4e4; }"
-             + "a.ref-code { color: #ce9178; text-decoration: none; }"
+             + "a.ref-code { color: " + SynthesisAssets.codeVar("--code-string") + "; text-decoration: none; }"
              + "a.ref-ticket { color: #b5b6e3; text-decoration: none; }"
-             + "a.ref-sym { color: #ce9178; text-decoration: none; }"
+             + "a.ref-sym { color: " + SynthesisAssets.codeVar("--code-string") + "; text-decoration: none; }"
              + "a.ref-sym:hover { text-decoration: underline dashed; }"
-             + "pre.code-block { background: #1e1f22; color: #d8d8d8; padding: 6px 10px;"
-             +                 " margin: 4px 0; border: 1px solid #393b40;"
+             + "pre.code-block { background: " + SynthesisAssets.codeVar("--code-bg")
+             +                 "; color: " + SynthesisAssets.codeVar("--code-ink") + "; padding: 6px 10px;"
+             +                 " margin: 4px 0; border: 1px solid " + SynthesisAssets.codeVar("--code-edge") + ";"
              +                 " font-size: " + (editorFontSize - 1) + "px; }"
              + "</style></head><body>"
              + body + "</body></html>";
