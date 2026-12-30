@@ -123,13 +123,24 @@ def test_every_theme_keeps_its_promised_contrast_on_every_line():
       const low = [];
       for (const [id, t] of Object.entries(THEMES))
         for (const bg of ["bg", "add", "del", "addWord", "delWord"])
-          for (const c of [t.ink, "#6a9955", "#808080", "#0000ff", "#fff"])
-            if (contrast(readable(c, t, bg), t[bg]) < t.least) low.push([id, bg, c]);
+          for (const c of [t.ink, "#6a9955", "#808080", "#0000ff", "#fff", undefined])
+            if (contrast(readable(c, t, bg), t[bg]) < 7) low.push([id, bg, c]);
       for (const [id, t] of Object.entries(THEMES))
         for (const bg of ["bg", "lift"]) if (contrast(t.dim, t[bg]) < 4.5) low.push([id, "dim", bg]);
       process.stdout.write(JSON.stringify(low));
     """ % json.dumps((HERE / "static/themes.js").as_uri()))
     assert low == []
+
+
+def test_the_black_code_theme_is_backdrops():
+    got = node("""
+      import { THEMES } from %s;
+      import { CODE_THEME, CODE_GROUND } from %s;
+      const t = THEMES.black;
+      process.stdout.write(JSON.stringify([t.shiki === CODE_THEME, t.code, t.bg === CODE_GROUND, CODE_THEME.bg]));
+    """ % (json.dumps((HERE / "static/themes.js").as_uri()), json.dumps((HERE / "static/backdrop.js").as_uri())))
+    assert got == [True, "backdrop-dark", True, "#000000"]
+    assert "@petmakris/backdrop" in (HERE / "static/backdrop.js").read_text().splitlines()[0]
 
 
 def test_a_word_is_a_class_or_a_constant_by_its_case():

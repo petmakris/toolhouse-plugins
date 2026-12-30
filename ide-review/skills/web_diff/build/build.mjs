@@ -1,15 +1,26 @@
-// Copies ../static/marked.js (Markdown, for the conversations) and builds ../static/shiki/: the Shiki highlighter (VS Code's grammars, and the themes that ../static/themes.js names) as offline ES modules.
+// Copies ../static/marked.js (Markdown, for the conversations), builds ../static/backdrop.js (the code theme of @petmakris/backdrop) and
+// ../static/shiki/: the Shiki highlighter (VS Code's grammars, and the Shiki themes that ../static/themes.js names) as offline ES modules.
 // index.js holds the engine; each grammar and theme is a chunk the page imports the first time it is needed.
 //   npm ci && npm run build
 import { build } from "esbuild";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { THEMES } from "../static/themes.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "static", "shiki");
-const names = [...new Set(Object.values(THEMES).filter((t) => !t.words).map((t) => t.code))];
+
+// The page's code colours and their lifting to 7:1 come from the package, never from a copy of its values.
+const backdrop = JSON.parse(readFileSync(join(here, "node_modules/@petmakris/backdrop/package.json"), "utf8")).version;
+await build({
+  stdin: { resolveDir: here, loader: "js", contents: `export { CODE_THEME, CODE_GROUND, contrast, readable } from "@petmakris/backdrop";` },
+  bundle: true, format: "esm", minify: false, legalComments: "none", external: ["shiki"],
+  outfile: join(here, "..", "static", "backdrop.js"),
+  banner: { js: `/* @petmakris/backdrop ${backdrop} (MIT), https://petmakris.github.io/backdrop/. Built by web_diff/build/build.mjs; do not edit. */` },
+});
+
+const { THEMES } = await import("../static/themes.js");
+const names = [...new Set(Object.values(THEMES).filter((t) => !t.words && !t.shiki).map((t) => t.code))];
 const LANGS = ["java", "kotlin", "groovy", "scala", "typescript", "tsx", "javascript", "jsx", "vue", "python", "yaml",
   "json", "sql", "shellscript", "xml", "html", "css", "scss", "properties", "docker", "markdown", "go", "rust", "toml",
   "make", "c", "cpp", "csharp", "swift", "ruby", "php", "graphql", "proto", "hcl"];

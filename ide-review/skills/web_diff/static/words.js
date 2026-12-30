@@ -14,7 +14,7 @@ const KINDS = {
 };
 const made = new Map();
 export function codeTheme(t) {
-  if (!t.words) return t.code;
+  if (!t.words) return t.shiki || t.code;
   if (!made.has(t.code)) made.set(t.code, {
     name: t.code, type: t.scheme, colors: { "editor.background": t.bg, "editor.foreground": t.ink },
     tokenColors: Object.entries(KINDS).map(([kind, scope]) => ({ scope, settings: { foreground: t.words[kind] || t.ink } })),

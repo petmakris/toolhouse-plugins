@@ -1,10 +1,11 @@
 {
   "name": "web-diff-shiki-bundle",
   "private": true,
-  "description": "Builds skills/web_diff/static/shiki/. Run: npm ci && npm run build",
+  "description": "Builds skills/web_diff/static/shiki/ and static/backdrop.js. Run: npm ci && npm run build",
   "type": "module",
   "scripts": { "build": "node build.mjs" },
   "devDependencies": {
+    "@petmakris/backdrop": "0.4.0",
     "esbuild": "0.25.12",
     "marked": "18.4.4",
     "shiki": "4.4.3"
