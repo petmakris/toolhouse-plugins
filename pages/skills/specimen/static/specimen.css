@@ -434,6 +434,10 @@ td.specimen-group-null {
 .specimen-answer-head { font-size: .8rem; font-weight: 600; color: var(--accent); }
 .specimen-answer-text > :first-child { margin-top: .2rem; }
 .specimen-answer-text > :last-child { margin-bottom: 0; }
-.specimen-answer code { font: .92em var(--mono); }
-.specimen-answer pre { overflow-x: auto; }
+/* All code is dark (@petmakris/backdrop's code theme; the fallbacks are its code.css values): a block is black, short
+   code a black chip. */
+.specimen-answer code { font: .92em var(--mono); background: var(--code-bg, #000000); color: var(--code-ink, #d4d4d4); padding: .1em .4em; border-radius: 4px; }
+.specimen-answer pre { overflow-x: auto; background: var(--code-bg, #000000); color: var(--code-ink, #d4d4d4); padding: .6rem .8rem; border-radius: 6px; }
+.specimen-answer pre code { background: none; padding: 0; }
+.specimen-answer :is(h1, h2, h3, h4) code { background: none; color: inherit; padding: 0; }
 .specimen-record-block > .specimen-answer { margin-left: 0; margin-top: .6rem; }

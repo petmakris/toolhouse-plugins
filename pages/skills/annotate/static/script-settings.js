@@ -75,9 +75,9 @@ function sliderToWidth(v) { return snapPercent(Number(v)); }
 // with; the others redeclare its variables. An unknown stored value falls
 // back rather than painting an undefined theme.
 //
-// Midnight is the default, not Daylight: the pane is a quotation from a
-// file, and a dark ground is what separates it at a glance from the prose
-// it sits under. The order of PANE_THEMES is the popover's order and says
+// Midnight is the default, not Daylight: all code is drawn dark (house
+// style), black with Dark+ colours at 7:1, the backdrop code theme. The other
+// three are the reader's explicit choice. The order of PANE_THEMES is the popover's order and says
 // nothing about which one is default — hence the named constant.
 const PANE_THEMES = ["daylight", "midnight", "contrast", "contrast-dark"];
 const DEFAULT_PANE_THEME = "midnight";
@@ -121,7 +121,7 @@ const SETTINGS = [
     section: "code", kind: "preview", read: effectivePaneTheme,
     // Each is a standard editor theme, used as it ships (code-paint.js).
     options: [["daylight", "Light (VS Code Light+)", "#ffffff", "#000000"],
-              ["midnight", "Dark (GitHub Dark)", "#0d1117", "#e6edf3"],
+              ["midnight", "Black (house style)", "#000000", "#d4d4d4"],
               ["contrast", "High contrast light", "#ffffff", "#0e1116"],
               ["contrast-dark", "High contrast dark", "#0a0c10", "#f0f3f6"]] },
   { key: "codefont", attr: "codeFont", label: "Code font", scope: "global",

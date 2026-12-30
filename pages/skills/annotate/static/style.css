@@ -73,7 +73,7 @@ main.prose blockquote p:hover { background: transparent; }
    neutralize the hover tint, and the useful hover affordance lives on the
    diagram's own steps (diagram.css thickens the hovered arrow). */
 /* The <pre> is a bare, corner-clipping wrapper; the visible surface is the
-   inner code element (dark theme via code-theme.css, light fallback below). */
+   inner code element (black via code-theme.css; plain code below is black too). */
 main.prose pre {
   margin: 1em 0;
   padding: 0;
@@ -96,46 +96,41 @@ main.prose pre code.sk-fence {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
-/* Fallback when the highlighter is unavailable (failed to load): plain code
-   keeps the original light card so it stays readable on the light page. */
+/* Code shown plain (no grammar, or the highlighter has not loaded yet) is
+   drawn dark as well: the same black ground and ink, so a fence never flashes
+   light and then dark. */
 main.prose pre code:not(.sk-fence) {
   display: block;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--code-bg);
+  border: 1px solid var(--code-edge);
   border-radius: 8px;
   padding: 12px 14px;
-  color: var(--text);
+  color: var(--code-ink);
   white-space: pre;
   overflow-x: auto;
   font-family: var(--font-code);
   font-size: 13.5px;
 }
-/* Inline code: blue ink on a faint blue-white tint with a hairline, picked
-   with the user in a colour picker. The ink clears 7:1 on its ground in both
-   themes. The ground barely lifts off the card (0.2 L* light, 3.1 dark), on
-   purpose: the hairline and the ink mark the code, not a filled box. The old
-   rule painted var(--surface), the card's own colour, so the box was
-   invisible and its 6px padding read as stray spaces round every name. */
-:root {
-  --code-inline-bg: #f6f8ff;
-  --code-inline-fg: #1a4fac;
-  --code-inline-line: #dee1e9;
-}
-:root:has(body[data-page-theme="dark"]) {
-  --code-inline-bg: #2e3137;
-  --code-inline-fg: #9fc2fe;
-  --code-inline-line: #42454d;
-}
-/* Inline code only — must not match <code> inside <pre>. */
+/* Inline code is a black chip in the house code colours (backdrop/code.css:
+   --code-bg, --code-ink, 7:1 or better), on the light page and the dark one.
+   Code inside a heading stays plain monospace in the heading's own ink. The
+   chip carries no hairline: a black box is already its own edge on a light
+   card, and on a dark card it would only add a second outline. */
 main.prose :not(pre) > code {
-  background: var(--code-inline-bg);
-  color: var(--code-inline-fg);
-  box-shadow: inset 0 0 0 1px var(--code-inline-line);
+  background: var(--code-bg);
+  color: var(--code-ink);
   padding: 0.1em 0.5em; border-radius: 4px;
   font-family: var(--font-code);
   font-size: 0.86em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+main.prose :is(h1, h2, h3, h4, h5, h6) :not(pre) > code {
+  background: none;
+  color: inherit;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.9em;
 }
 /* A click on inline code copies it (script-blocks.js). */
 main.prose .block-content :not(pre):not(a) > code { cursor: copy; }

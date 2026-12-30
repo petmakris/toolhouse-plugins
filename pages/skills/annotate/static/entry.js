@@ -29,6 +29,9 @@ const { asset, fail, loadStylesheet, loadScript, loadScripts } = loader(import.m
 const CSS = [
   // The page's ground and grain: the backdrop library (webcompanion/shared/static/backdrop.min.css), first so the page's own rules win.
   "backdrop.min.css",
+  // @petmakris/backdrop's code theme as variables and classes (--code-bg, --code-ink, ...; backdrop/VERSION says which
+  // release): the one place the house code colours are written. The panes, fences and inline code read them.
+  "backdrop/code.css",
   "core.css",
   "style.css",
   "style-search.css",
@@ -415,6 +418,8 @@ async function boot() {
   // The registry first: kinds.js reads it when it runs, and every script after
   // it asks kinds.js.
   window.__annotateKindData = await kindData;
+  // The same release's theme for Shiki (backdrop/code-theme.json); code-paint.js fetches and registers it.
+  window.CodeThemeUrl = asset("backdrop/code-theme.json");
   const loaded = loadScripts(JS);
   // The highlighter downloads alongside them but runs only once the page has
   // painted its blocks: its 0.8 MB parse would otherwise sit between the

@@ -1,5 +1,6 @@
 // Tokens for the code blocks of a depth document: stdin is JSON [{"lang": "java", "text": "..."}], stdout the
-// same list as lines of [text, colour] pairs, painted by Shiki with GitHub Dark Default (the house code look).
+// same list as lines of [text, colour] pairs, painted by Shiki with @petmakris/backdrop's code theme (VS Code's Dark+ on
+// black, the house code look), vendored in skills/annotate/static/backdrop/code-theme.json.
 // Usage: node tools/depth_highlight.mjs [SHIKI_DIR]   (default: tools/shiki beside this file)
 // Shiki comes from this tool's own pinned copy, so nothing is fetched. Exit 3 when it is not installed
 // (run `npm ci` in tools/shiki), so depth_code.py can say so plainly.
@@ -15,13 +16,14 @@ if (!fs.existsSync(path.join(root, "node_modules", "shiki"))) {
   process.exit(3);
 }
 const require = createRequire(path.join(root, "package.json"));
+const theme = JSON.parse(fs.readFileSync(path.join(here, "..", "skills", "annotate", "static", "backdrop", "code-theme.json"), "utf8"));
 const { codeToTokensBase } = await import(pathToFileURL(require.resolve("shiki")).href);
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
 const out = [];
 for (const { lang, text } of JSON.parse(input)) {
-  const lines = await codeToTokensBase(text, { lang, theme: "github-dark-default" });
-  out.push(lines.map((line) => line.map((t) => [t.content, (t.color || "#e6edf3").toLowerCase()])));
+  const lines = await codeToTokensBase(text, { lang, theme });
+  out.push(lines.map((line) => line.map((t) => [t.content, (t.color || theme.fg).toLowerCase()])));
 }
 process.stdout.write(JSON.stringify(out));

@@ -332,7 +332,9 @@ main.prose .ex-lbl code {
    at 4.5:1. Light+ has no room at all (its type colour is 4.59:1 on white),
    so Daylight marks the current row with the rail alone.
 
-   Midnight — GitHub Dark. */
+   Midnight — the house code theme (@petmakris/backdrop, backdrop/code.css): black,
+   Dark+ colours, every token at 7:1 on the black ground. It is the default. Its
+   colours are that file's variables, not a second copy. */
 body[data-pane-theme="midnight"] .codepane {
   /* The one dark pane: the label goes 16 L* LIGHTER, and keeps a trace of
      the page's blue in its text so it still belongs to this pane. */
@@ -340,23 +342,23 @@ body[data-pane-theme="midnight"] .codepane {
   --cp-pill-s:    42%;
   --cp-pill-bg-l: 26%;
   --cp-pill-fg-l: 80%;
-  --cp-ground:    #0d1117;
-  --cp-chrome:    #161b22;
-  --cp-divider:   #30363d;
-  --cp-anchor-bg: #17253c;
-  --cp-accent:    #58a6ff;
-  --cp-text:      #e6edf3;
-  --cp-dim:       #9da7b3;
-  --cp-muted:     #8b949e;
-  --cp-punct:     #e6edf3;
-  --cp-number:    #ff9e64;
-  --cp-keyword:   #bb9af7;
-  --cp-string:    #9ece6a;
-  --cp-comment:   #8f99c4;
-  --cp-moved-fg:  #e0af68;
-  --cp-moved-bg:  #3a2f1c;
-  --cp-bad-fg:    #f7768e;
-  --cp-bad-bg:    #3d2029;
+  --cp-ground:    var(--code-bg);
+  --cp-chrome:    color-mix(in srgb, var(--code-ink) 8%, var(--code-bg));
+  --cp-divider:   var(--code-edge);
+  --cp-anchor-bg: var(--code-mark);
+  --cp-accent:    var(--code-mark-edge);
+  --cp-text:      var(--code-ink);
+  --cp-dim:       var(--code-label);
+  --cp-muted:     var(--code-tag);
+  --cp-punct:     var(--code-ink);
+  --cp-number:    var(--code-number);
+  --cp-keyword:   var(--code-keyword);
+  --cp-string:    var(--code-string);
+  --cp-comment:   var(--code-comment);
+  --cp-moved-fg:  var(--code-escape);
+  --cp-moved-bg:  color-mix(in srgb, var(--code-escape) 18%, var(--code-bg));
+  --cp-bad-fg:    var(--code-invalid);
+  --cp-bad-bg:    color-mix(in srgb, var(--code-invalid) 18%, var(--code-bg));
   /* The one dark pane: the ink lightens, the hue does not move. */
   --ex-ink:        #ada89f;
   --ex-ink-strong: #ffc978;

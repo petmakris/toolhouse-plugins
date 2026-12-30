@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>__BACKDROP_CSS__</style>
+<style>__CODE_CSS__</style>
 <style>__SPOTLIGHT_CSS__</style>
 <style>
 /* The spotlight page: one screen at a time, as large as the page allows. The screen, its rings and its balloons are
@@ -29,7 +30,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 body { font: 15px/1.5 var(--body); color: var(--ink); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; }
 button { font: inherit; cursor: pointer; }
 a { color: var(--accent); }
-code { font: .92em/1.4 var(--mono); }
+/* Short code is a black chip in Dark+ colours (backdrop's code.css); code in a heading stays plain monospace. */
+code { font: .92em/1.4 var(--mono); background: var(--code-bg); color: var(--code-ink); padding: .1em .4em; border-radius: 4px; }
+h1 code, h2 code, h3 code, .kicker code { background: none; color: inherit; padding: 0; }
 button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Top bar: the deck's name and the part's own title and line, in one band. */

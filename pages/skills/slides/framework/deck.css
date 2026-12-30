@@ -362,6 +362,17 @@
   .dtable.zebra td{border-bottom:0}
   .dtable.zebra tbody tr:nth-child(odd) td{background:var(--panel)}
   .dtable.zebra td:first-child{padding-left:12px}
+  /* Short code inside a card is a black chip in the same colours: plain, coloured by deck-code (<code data-lang>, each
+     token's --cd) or by hand with backdrop's bd-code-<kind> classes. Code in a title or kicker stays plain monospace.
+     A .defstrip or .cmdcard label keeps its pill shape on black. .copycmd (a dark button already) and the .say caption keep
+     their own look. */
+  :where(.slide code){border-radius:5px;padding:2px 7px;font-family:var(--mono);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .slide code:not(.title code):not(.kick code):not(.copycmd code):not(.say code):not(pre code){background:var(--code-bg);color:var(--code-ink);border:0}
+  .slide code:not(.title code):not(.kick code):not(.copycmd code):not(.say code):not(pre code) span{
+    display:inline;font:inherit;margin:0;padding:0;background:none;border:0;letter-spacing:normal;text-transform:none}
+  .slide code:not(.title code):not(.kick code):not(.copycmd code):not(.say code):not(pre code) span[style]{color:var(--cd)}
+  .title code,.kick code{font-family:var(--mono);background:none;color:inherit;padding:0}
+  .title code span,.kick code span{color:inherit}
 /* a map or lane sequence from webcompanion draw deck: as wide as the content area, never taller than the slide */
 .vz-slide{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
 .vz-slide svg.vz{width:auto;max-width:100%;height:auto;max-height:100%}
@@ -396,19 +407,19 @@
   .defstrip{display:flex;align-items:center;gap:16px;min-height:62px;box-sizing:border-box;border:1.5px solid var(--rule);background:var(--panel);border-radius:999px;padding:0 26px 0 11px}
   .defstrip code{flex:none;font:700 15px var(--mono);color:#fff;background:var(--accent);border-radius:999px;padding:9px 18px}
   .defstrip span{font:600 18px/1.3 var(--head);color:var(--ink)}
-  .defstrip.k2 code{background:var(--wrong)} .defstrip.k3 code{background:var(--settled)} .defstrip.k4 code{background:var(--neutral)}
 
   /* .time — a timing badge: "12.5 s", "2 min". Free-standing, inside a .termwin bar or a card head */
   .time{display:inline-block;flex:none;font:700 12px/1.5 var(--mono);color:#fff;background:var(--accent);border-radius:5px;padding:1px 7px;white-space:nowrap;font-style:normal}
   .time.soft{color:var(--ink);background:var(--panel);border:1px solid var(--rule)}
   .time.pill{font:600 15px/1 var(--head);border-radius:999px;padding:7px 13px}
 
-  /* .termwin — a terminal window: a title bar with dots, a title and an optional .time, then the output.
-     .hl lights it (the one to look at), .light paints it as a paper window. Output spans:
-     .ok .warn .err .head .dim .prompt */
+  /* .termwin — a terminal window: a title bar with dots, a title and an optional .time, then the output on black
+     (all code is dark: --code-bg of @petmakris/backdrop's code.css, inlined before this file).
+     .hl lights it (the one to look at). .light is an opt-out for a window that holds a prose answer and no code: a paper
+     window; code inside it still draws black. Output spans: .ok .warn .err .head .dim .prompt */
   .termwin,.cmdcard{--t-ok:color-mix(in srgb,var(--positive) 50%,#fff);--t-warn:color-mix(in srgb,var(--accent) 45%,#fff);--t-err:color-mix(in srgb,var(--wrong) 45%,#fff);
     --t-dim:color-mix(in srgb,var(--on-dark) 50%,transparent)}
-  .termwin{background:var(--dark);color:var(--on-dark);border-radius:10px;overflow:hidden;box-shadow:0 14px 30px -16px rgba(0,0,0,.6);font-size:14px;line-height:1.45;display:flex;flex-direction:column;min-width:0}
+  .termwin{background:var(--code-bg);color:var(--on-dark);border-radius:10px;overflow:hidden;box-shadow:0 14px 30px -16px rgba(0,0,0,.6);font-size:14px;line-height:1.45;display:flex;flex-direction:column;min-width:0}
   .termwin .bar{height:30px;flex:none;display:flex;align-items:center;gap:7px;padding:0 12px;background:color-mix(in srgb,var(--dark) 82%,#fff)}
   .termwin .bar i{width:11px;height:11px;border-radius:50%;display:block;background:color-mix(in srgb,var(--on-dark) 38%,transparent)}
   .termwin .bar span{margin-left:8px;font:12px var(--mono);color:var(--on-dark-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -428,13 +439,17 @@
   /* an answer inside a window: .ans the line, .quote the evidence, .srcs the sources read */
   .ans{margin:0;font:600 20px/1.3 var(--head)}
   .quote{margin:0;font-size:15px;line-height:1.4;border-left:3px solid var(--accent);padding-left:12px;color:var(--settled)}
-  /* .code — source code coloured by bin/deck-code (Shiki, VS Code's grammars): each token carries --cd for a dark window
-     and --cl for a paper one. .ln.lit is a line to point at: a tint and a rule, its colours kept */
-  .code{--cd:var(--on-dark);--cl:var(--ink);margin:0;padding:0 16px;font:400 14px/1.6 var(--mono);white-space:pre;overflow:hidden;tab-size:4;color:var(--ink)}
-  .termwin .body .code{margin:0 -16px} .termwin:not(.light) .code{color:var(--on-dark)}
-  .code .ln{display:block;white-space:pre;min-height:1.6em} .code .ln span{color:var(--cl)} .termwin:not(.light) .code .ln span{color:var(--cd)}
-  .code .ln.lit{margin:0 -16px;padding:0 16px 0 13px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
-  .termwin:not(.light) .code .ln.lit{background:color-mix(in srgb,var(--accent) 26%,transparent)}
+  /* .code — source code coloured by bin/deck-code (Shiki, @petmakris/backdrop's Dark+ theme): each token carries its
+     colour as --cd. Every block is black, in a window or on its own: the ground and the colours are !important, so a
+     deck's own rule for a block's box (its padding, size or border) never paints it light. .ln.lit is a line to point at: a tint and a rule,
+     its colours kept. The side padding is !important too: a deck's padding written for paper (0 at the sides) leaves
+     code touching the black edge */
+  .code{--cd:var(--code-ink);margin:0;padding:8px 10px;font:400 14px/1.6 var(--mono);white-space:pre;overflow:hidden;tab-size:4;
+    background:var(--code-bg)!important;color:var(--code-ink);border-radius:6px;padding-left:10px!important;padding-right:10px!important}
+  .termwin .body .code{margin:0 -16px;padding-top:0;padding-bottom:0;padding-left:16px!important;padding-right:16px!important;border-radius:0}
+  .termwin .body .code .ln.lit{margin:0 -16px;padding:0 16px 0 13px}
+  .code .ln{display:block;white-space:pre;min-height:1.6em} .code .ln span{color:var(--cd)!important}
+  .code .ln.lit{margin:0 -10px;padding:0 10px 0 7px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 26%,transparent)}
   .termwin:not(.light) .quote{color:color-mix(in srgb,var(--accent) 45%,#fff)}
   .srcs{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;opacity:.9}
   .srcs code,.srcs b{font:500 11.5px var(--mono);border-radius:5px;padding:2px 7px;background:color-mix(in srgb,currentColor 12%,transparent)}

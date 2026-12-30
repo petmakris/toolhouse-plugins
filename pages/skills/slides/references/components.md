@@ -448,7 +448,8 @@ What they have in common:
 
 ### `.termwin` — a terminal window
 A title bar (three dots, a title, an optional `.time`) over the output. `.hl` lights the one to look at (accent ring);
-`.light` makes it a paper window with a dark bar (for an answer rather than output). Inside: `pre`, or `.ans`
+The window is black, as all code is. `.light` is an opt-out for a window that holds a prose answer and no code: a paper
+window with a dark bar; code inside it still draws black. Inside: `pre`, or `.ans`
 (the answer line), `.quote` (the evidence, rule on its left), `.srcs` (sources read, `<code>` and `<b>` chips).
 Tokens: `--dark --dark-raised --on-dark --on-dark-mute --accent --positive --wrong --panel --rule --ink --settled --neutral --mono`.
 ```html
@@ -461,7 +462,9 @@ Tokens: `--dark --dark-raised --on-dark --on-dark-mute --accent --positive --wro
 ### `.code` — source code
 Real syntax colours, the ones of an editor. Write the code as plain text (its `<`, `>` and `&` escaped) with `data-lang`,
 then run `bin/deck-code DECK.html`: it writes the coloured tokens into the deck, so nothing is loaded while presenting.
-Put it in the `.body` of a `.termwin` (dark), a `.termwin light` (paper) or on the slide itself. `data-lit="2-3"` points at
+The colours are `@petmakris/backdrop`'s code theme (VS Code's Dark+ on black, each colour reading at 7:1; vendored in
+`annotate/static/backdrop/`, its version in `VERSION` there), and every block is black: in the `.body` of a `.termwin` or
+on the slide itself. `data-lit="2-3"` points at
 lines: a tint and a rule at the left, the colours kept. Never colour code by hand with `.ok` or `.head`; those are for a
 program's output. Change the text or the size (`style="font-size:16px"`) and run the command again.
 ```html
@@ -471,7 +474,18 @@ program's output. Change the text or the size (`style="font-size:16px"`) and run
 private LocalDate dueDate;</pre></div>
 </div>
 ```
-Tokens: `--ink --on-dark --accent --mono`.
+Tokens: `--code-bg --code-ink` (backdrop's code.css, inlined with the framework) `--accent --mono`.
+
+### `<code>` — short code in a card
+Any `<code>` on a slide is a black chip in the same colours. `<code data-lang="java">@NonCid</code>` gets its words
+coloured by `bin/deck-code`, as a block does; a chip coloured by a deck's own build uses backdrop's classes
+(`<span class="bd-code-keyword">`, `bd-code-type`, `bd-code-string`, `bd-code-function`, `bd-code-property`,
+`bd-code-number`, `bd-code-constant`, `bd-code-comment`). A `<code>` in `.title` or `.kick` stays plain monospace, and
+the label of a `.defstrip` or a `.cmdcard` keeps its pill shape on black. `.copycmd` (a dark button already) and the
+`.say` caption keep their own look.
+```html
+<div class="card pad">Mark the field <code data-lang="java">@NonCid("shown on every statement")</code>.</div>
+```
 
 ### `.versus` + `.mult` — two windows with the measure between
 `.versus` is a three-column grid: window, `.mid`, window. Put the number in `.mult`, its unit as the text after it.
@@ -504,7 +518,7 @@ Tokens: `--panel --rule --faint --mute --ink --accent --wrong --settled --neutra
 `<a class="toplink" href="https://…" target="_blank" rel="noopener">Open the reference</a>`: an underlined line in the top-right corner (`--head`, `--ink`, `--accent`).
 
 ### `.defstrip` — a definition strip
-A pill-shaped strip: a label chip (`<code>`) and the sentence that defines the thing. `k2`…`k4` recolour the chip.
+A pill-shaped strip: a label chip (`<code>`, black as all code) and the sentence that defines the thing.
 Tokens: `--panel --rule --accent --head --ink --mono`.
 ```html
 <div class="defstrip"><code>Definition</code><span>One sentence that says what the thing is.</span></div>

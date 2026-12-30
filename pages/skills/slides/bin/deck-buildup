@@ -52,8 +52,9 @@ PART = {"board": 2, "head": 46, "why": 22, "why_line": 26.6, "then_line": 21, "t
         "row": 19.5, "same": 30, "foot": 51, "rest": 8, "rest_row": 34.2}
 WHY_CHARS, THEN_CHARS = 90, 115
 
-# The deck's own look for the board: the theme's tokens instead of the stage's, a dark board with .dark, Shiki's
-# colours (--cl on paper, --cd on dark), and the lines that come in growing on a step forward while presenting.
+# The deck's own look for the board: the theme's tokens instead of the stage's, a dark board with .dark, the code always
+# on black in @petmakris/backdrop's colours (each token's --cd), and the lines that come in growing on a step forward
+# while presenting.
 DECK_CSS = """
 .slide>.buildup{position:absolute;inset:16px;display:grid;z-index:1}
 .buildup>.bu-frame{grid-area:1/1;min-height:0;display:flex;flex-direction:column}
@@ -73,12 +74,15 @@ DECK_CSS = """
 .buildup .bu-foot{margin-top:auto}
 .buildup .bu-rest{columns:2;column-gap:32px}
 .buildup .bu-rest li{break-inside:avoid}
-.buildup .bu-tx span[style]{color:var(--cl)}
+.buildup .bu-code,.buildup .bu-tab.on{--bu-code:var(--code-bg,#000);--bu-code-ink:var(--code-ink,#d4d4d4);
+  --bu-faint:color-mix(in srgb,var(--code-ink,#d4d4d4) 60%,transparent);--bu-code-line:var(--code-edge,#2a2a2a);
+  --bu-add:color-mix(in srgb,var(--positive) 30%,var(--code-bg,#000));--bu-del:color-mix(in srgb,var(--wrong) 34%,var(--code-bg,#000))}
+.buildup .bu-tab.on{color:var(--code-ink,#d4d4d4)}
+.buildup .bu-tx span[style]{color:var(--cd)}
 .buildup.dark .bu-board,:root[data-theme="dark"] .buildup .bu-board{--bu-panel:var(--dark);--bu-ink:var(--on-dark);
   --bu-muted:var(--on-dark-mute);--bu-line:var(--dark-rule);--bu-alt:var(--dark-ghost);--bu-code:var(--dark-raised);
   --bu-code-ink:var(--on-dark);--bu-faint:var(--on-dark-mute);--bu-code-line:var(--dark-rule);--bu-good:var(--positive);
   --bu-add:color-mix(in srgb,var(--positive) 22%,var(--dark-raised));--bu-del:color-mix(in srgb,var(--wrong) 34%,var(--dark-raised))}
-.buildup.dark .bu-tx span[style],:root[data-theme="dark"] .buildup .bu-tx span[style]{color:var(--cd)}
 body.present .buildup .frag-current .bu-add{animation:bu-grow .55s ease-out both}
 body.present .buildup .frag-current .bu-del .bu-tx{animation:bu-leave 1.1s ease-in 1.4s both}
 @media (prefers-reduced-motion:reduce){body.present .buildup .frag-current .bu-add,

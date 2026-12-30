@@ -21,6 +21,9 @@ from webcompanion.spotlight import (ASK_KINDS, SpecError, check_ask, check_crop,
                                     normalize, slug)
 
 HERE = pathlib.Path(__file__).resolve().parent
+# @petmakris/backdrop's code.css (black ground, Dark+ colours), vendored with its version in annotate's static/backdrop:
+# all code on a page of this plugin is dark.
+CODE_CSS = HERE.parent / 'annotate' / 'static' / 'backdrop' / 'code.css'
 
 
 # The backdrop looks the bundled backdrop.min.css carries as bd-<look>: the same list as the plugin's `backdrop` setting,
@@ -43,7 +46,7 @@ def render(spec, extra_css=''):
     css = f'<style>\n{extra_css}\n</style>' if extra_css else ''
     backdrop = read_static('backdrop.min.css')
     return (html.replace('__TITLE__', esc).replace('__EXTRA_CSS__', css).replace('__BACKDROP_CSS__', backdrop)
-            .replace('__BACKDROP__', backdrop_look())
+            .replace('__CODE_CSS__', CODE_CSS.read_text()).replace('__BACKDROP__', backdrop_look())
             .replace('__SPOTLIGHT_CSS__', read_static('spotlight.css')).replace('__SPOTLIGHT_JS__', read_static('spotlight.js'))
             .replace('__SPEC__', data))
 

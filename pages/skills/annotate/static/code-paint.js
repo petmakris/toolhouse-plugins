@@ -15,8 +15,12 @@
 //
 // Pane rows carry every pane theme's colour at once as CSS variables
 // (--shiki-midnight, --shiki-daylight, …) — Shiki's own multi-theme output —
-// and style.css picks one by body[data-pane-theme]. Fences are GitHub Dark,
-// the default pane theme, so code looks the same wherever it sits.
+// and style.css picks one by body[data-pane-theme]. Fences and the default
+// pane theme (midnight) are the backdrop code theme, @petmakris/backdrop's
+// Dark+ on black lifted to 7:1 (static/backdrop/code-theme.json), so code looks
+// the same wherever it sits. That theme is not in the bundle: it is fetched
+// once from window.CodeThemeUrl (entry.js) and registered with loadTheme, and
+// nothing is coloured before it is there (`codepaint:ready` follows).
 //
 // Everything below is synchronous, and nothing waits for Shiki. The engine
 // (shiki.min.js) loads off the page's critical path, and each grammar loads
@@ -32,17 +36,17 @@
 
   // Pane theme (the reader's "Code theme" setting) → the Shiki theme that
   // paints it. The four are bundled by tools/shiki/build.mjs.
-  // Only themes whose every token reads at 4.5:1 (WCAG AA) on their own
-  // ground made the cut, used exactly as they ship; test_browser_explain.py
-  // measures it. Tokyo Night, Solarized and VS Code Dark+ were dropped for
-  // failing that (comments or tag brackets below 4.5:1).
+  // midnight is the house code theme, the default: black with Dark+ colours,
+  // every token at 7:1. The other three are the reader's explicit choice, used
+  // exactly as they ship, each token at 4.5:1 (WCAG AA) on its own ground.
+  const BACKDROP_THEME = "backdrop-dark";
   const PANE_THEMES = {
     daylight: "light-plus",                       // VS Code Light+
-    midnight: "github-dark-default",              // GitHub Dark
+    midnight: BACKDROP_THEME,                     // backdrop: Dark+ on black
     contrast: "github-light-high-contrast",       // GitHub Light High Contrast
     "contrast-dark": "github-dark-high-contrast", // GitHub Dark High Contrast
   };
-  const FENCE_THEME = "github-dark-default";
+  const FENCE_THEME = BACKDROP_THEME;
 
   // A single line this long is a minified or generated file: tokenising it
   // stalls the tab. Shown plain instead.
@@ -51,8 +55,29 @@
   // File names that are the language on their own.
   const BY_BASENAME = { dockerfile: "dockerfile", makefile: "makefile" };
 
+  // The engine, once the backdrop theme is registered on it (or failed to be).
+  let themed = false;
   function shiki() {
-    return window.Shiki || null;
+    return themed && window.Shiki || null;
+  }
+
+  // The backdrop theme, fetched from CodeThemeUrl and registered. A Java
+  // annotation (its @ too) takes the colour of a function name, as the house
+  // rule has it; Dark+'s grammar alone colours the name as a type.
+  function loadBackdrop(h) {
+    const url = window.CodeThemeUrl;
+    if (!url || typeof fetch !== "function") return Promise.resolve();
+    return fetch(url).then((r) => {
+      if (!r.ok) throw new Error(url + ": " + r.status);
+      return r.json();
+    }).then((theme) => {
+      const scopes = (rule) => [].concat(rule.scope || []);
+      const fn = theme.tokenColors.find((r) => scopes(r).includes("entity.name.function"));
+      const extra = fn ? [{ scope: ["storage.type.annotation.java", "punctuation.definition.annotation.java"],
+                            settings: { foreground: fn.settings.foreground } }] : [];
+      return h.loadTheme(Object.assign({}, theme, { name: BACKDROP_THEME, settings: undefined,
+                                                    tokenColors: theme.tokenColors.concat(extra) }));
+    }).catch((e) => console.error("code theme failed to load", e));
   }
 
   // ── Loading ──────────────────────────────────────────────────────────────
@@ -67,7 +92,7 @@
 
   function attach() {
     if (engine || !window.ShikiReady) return;
-    engine = window.ShikiReady.then((h) => h, (e) => {
+    engine = window.ShikiReady.then((h) => loadBackdrop(h).then(() => { themed = true; return h; }), (e) => {
       console.error("highlighter failed to load", e);
       return null;
     });

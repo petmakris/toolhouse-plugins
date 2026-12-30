@@ -8,9 +8,13 @@ A code block is written as plain text with its language, inside a terminal windo
 
     <pre class="code" data-lang="java" data-lit="2-3">String id = &quot;A-1&quot;;</pre>
 
+Short code inside a card is a chip: `<code data-lang="java">@NonCid</code>` is coloured the same way, on one black chip.
+A `<code>` with no data-lang is a chip in the plain code colour; deck-code leaves it alone.
+
 data-lang is a language name or alias (java, yaml, json, ts, sql, bash ...). data-lit names the lines to point at
-(1 is the first): they get a tint and a rule at the left, and keep their colours. The colours are written into the
-deck, so it needs nothing when it is presented. Run it again after any change: a coloured block is read back to its
+(1 is the first): they get a tint and a rule at the left, and keep their colours. All code is dark: the colours are
+@petmakris/backdrop's code theme (VS Code's Dark+ on black, vendored in annotate/static/backdrop/), each token's as --cd, and deck.css
+draws every block on black. The colours are written into the deck, so it needs nothing when it is presented. Run it again after any change: a coloured block is read back to its
 plain text and coloured afresh. Run it after a theme's adapt step too. Needs node on PATH.
 """
 import argparse
@@ -26,6 +30,7 @@ SKILL = Path(__file__).resolve().parent.parent
 NODE = SKILL / "framework" / "code.mjs"
 LANGS = SKILL.parent / "annotate" / "static" / "code-languages.json"
 PRE = re.compile(r'(<pre\b[^>]*\bclass="(?:[^"]*\s)?code(?:\s[^"]*)?"[^>]*>)(.*?)</pre>', re.S)
+CHIP = re.compile(r'(<code\b[^>]*\bdata-lang="[^"]*"[^>]*>)(.*?)</code>', re.S)
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
@@ -65,25 +70,27 @@ def rgb(colour):
     return f"rgb({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)})"
 
 
-def token(text, dark, light, font):
+def token(text, colour, font):
     body = html.escape(text, quote=False)
     if not text.strip():
         return body
-    style = f"--cd:{rgb(dark)};--cl:{rgb(light)}" + (";font-style:italic" if font == "italic" else "")
+    style = f"--cd:{rgb(colour)}" + (";font-style:italic" if font == "italic" else "")
     return f'<span style="{style}">{body}</span>'
 
 
 def paint(page):
-    """The page with its code blocks coloured, and how many there are."""
+    """The page with its code blocks and coloured chips painted, and how many there are."""
     hidden = [m.span() for m in COMMENT.finditer(page)]
-    found = [m for m in PRE.finditer(page) if not any(a <= m.start() < b for a, b in hidden)]
+    found = sorted((m for pat in (PRE, CHIP) for m in pat.finditer(page)
+                    if not any(a <= m.start() < b for a, b in hidden)), key=lambda m: m.start())
     if not found:
         return page, 0
     known = set(json.loads(LANGS.read_text())["languages"])
     blocks = []
     for n, m in enumerate(found, 1):
+        chip = m.re is CHIP
         lang = attr(m.group(1), "data-lang").lower()
-        where = f"code block {n}"
+        where = f"{'code chip' if chip else 'code block'} {n}"
         if not lang:
             raise CodeError(f"{where}: no data-lang")
         if lang not in known:
@@ -91,18 +98,23 @@ def paint(page):
         other = re.search(r"<(?!/?span\b)/?[a-zA-Z][^>]*>", m.group(2))
         if other:
             raise CodeError(f"{where}: {other.group(0)} is a tag; write the code's own < as &lt;")
-        blocks.append({"lang": lang, "text": plain(m.group(2)), "where": where})
+        blocks.append({"lang": lang, "text": plain(m.group(2)), "where": where, "chip": chip})
     if shutil.which("node") is None:
         raise CodeError("node is not on PATH, and it colours the code")
-    ran = subprocess.run(["node", str(NODE)], input=json.dumps(blocks), capture_output=True, text=True)
+    ran = subprocess.run(["node", str(NODE)], input=json.dumps([{"lang": b["lang"], "text": b["text"]} for b in blocks]),
+                         capture_output=True, text=True)
     if ran.returncode:
         raise CodeError(f"the highlighter failed: {ran.stderr.strip()}")
     out, at = [], 0
     for m, block, lines in zip(found, blocks, json.loads(ran.stdout)):
-        lit = lines_of(attr(m.group(1), "data-lit"), len(lines), block["where"])
-        body = "".join(f'<span class="ln{" lit" if i in lit else ""}">' + "".join(token(*t) for t in line) + "</span>"
-                       for i, line in enumerate(lines, 1))
-        out += [page[at:m.start()], m.group(1), body, "</pre>"]
+        if block["chip"]:
+            body = "\n".join("".join(token(*t) for t in line) for line in lines)
+            out += [page[at:m.start()], m.group(1), body, "</code>"]
+        else:
+            lit = lines_of(attr(m.group(1), "data-lit"), len(lines), block["where"])
+            body = "".join(f'<span class="ln{" lit" if i in lit else ""}">' + "".join(token(*t) for t in line) + "</span>"
+                           for i, line in enumerate(lines, 1))
+            out += [page[at:m.start()], m.group(1), body, "</pre>"]
         at = m.end()
     return "".join(out) + page[at:], len(found)
 
@@ -124,7 +136,7 @@ def main(argv=None):
         return int(painted != page)
     if painted != page:
         a.deck.write_text(painted, encoding="utf-8")
-    print(f"{a.deck}: {count} code block{'' if count == 1 else 's'} coloured")
+    print(f"{a.deck}: {count} piece{'' if count == 1 else 's'} of code coloured (blocks and chips)")
     return 0
 
 

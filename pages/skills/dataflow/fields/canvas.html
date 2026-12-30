@@ -20,7 +20,8 @@
   * { box-sizing:border-box; }
   html,body { margin:0; height:100%; overflow:hidden; }
   body { background:var(--paper); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.5; }
-  code { font-family:var(--mono); font-size:.88em; }
+  code { font-family:var(--mono); font-size:.88em; background:var(--code-bg, #000000); color:var(--code-ink, #d4d4d4); padding:1px 5px; border-radius:4px; }
+  :is(h1,h2,h3,h4) code { background:none; color:inherit; padding:0; }
 
   /* the canvas */
   #stage { position:fixed; inset:0; cursor:grab; touch-action:none;

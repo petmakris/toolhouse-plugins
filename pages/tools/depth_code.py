@@ -12,7 +12,7 @@ A `code` block in a depth manifest (in a leaf's `plate.blocks`) may carry `from`
     {"repo": "<path to a checkout>", "ref": "<commit>", "path": "<file in the repo>",
      "start": 1, "end": 10, "hl": [5] or ["12-13"]}      (line numbers are the file's own)
 `fill` turns each `from` block that has no `lines` into the baked token lines the page draws: it reads
-`git show ref:path`, cuts start..end, paints it with Shiki (tools/depth_highlight.mjs, GitHub Dark Default),
+`git show ref:path`, cuts start..end, paints it with Shiki (tools/depth_highlight.mjs, @petmakris/backdrop's Dark+ on black),
 marks the `hl` lines, sets `start` and, when `href` is unset, derives the remote's https blob URL with the
 line range. It fails when the file or the range is not at that ref. `--force` refills a block that has lines.
 `verify` re-reads every `from` and checks that the baked text equals the file's lines: the grounding gate,
