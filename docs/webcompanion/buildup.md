@@ -230,7 +230,7 @@ The files after step k are `before` with the moves of steps 1 to k applied in or
 | `Buildup.langOf(path)` | The highlight.js language name of a file. |
 | `Buildup.keyOf(built, step, tab)` | The key of step 3, tab B (`step:3b`), or null. |
 
-A frame shows the title with a dot for each step and "Step 3 of 6", the cause and its `then` line, the tabs A, B, C with the file's name, its place, "change 2 of 3 here" and its counts, the code, and on the last frame the end line. The first frame, `before`, shows the first file as it was, with nothing lit. `rest` lists the files at the end with their class and line count. `buildup.css` reads the stage's colour tokens (`--panel`, `--ink`, `--add-bg`, ...) and falls back to their light values. The code and the tab of its file are black in both themes, in the colours of `@petmakris/backdrop`'s code theme: a page loads `vendor/backdrop-code.css` (the package carries it) before `buildup.css` and `buildup-editor.css`.
+A frame shows the title with a dot for each step and "Step 3 of 6", the cause and its `then` line, the tabs A, B, C with the file's name, its place, "change 2 of 3 here" and its counts, the code, and on the last frame the end line. The first frame, `before`, shows the first file as it was, with nothing lit. `rest` lists the files at the end with their class and line count. `buildup.css` reads the stage's colour tokens (`--panel`, `--ink`, `--add-bg`, ...) and falls back to their light values. The code and the tab of its file are black in both themes, in the colours of `@petmakris/code-theme`: a page loads `vendor/code-theme.css` (the package carries it) before `buildup.css` and `buildup-editor.css`.
 
 ## The editor
 
