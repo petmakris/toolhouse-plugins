@@ -90,7 +90,7 @@ def written(home):
 def test_the_page_and_its_files_are_served_and_nothing_else(server):
     code, body = server("/", raw=True)
     assert code == 200 and b"<title>Fleet</title>" in body and b'id="view-clusters"' in body
-    for name in ("/app.js", "/app.css", "/backdrop.css"):
+    for name in ("/app.js", "/app.css", "/backdrop.css", "/code-theme.css"):
         assert server(name, raw=True)[0] == 200, name
     for gone in ("/../fleet.py", "/%2e%2e/fleet.py", "/nope.html", "/machine-main.webp", "/sessions-find.js",
                  "/fixtures/clusters.json"):
@@ -140,7 +140,7 @@ def test_the_server_takes_its_port_from_ui_json_and_binds_loopback(home):
 def ui_texts():
     for name in sorted(os.listdir(UI)):
         path = os.path.join(UI, name)
-        if os.path.isfile(path) and name != "backdrop.css":
+        if os.path.isfile(path) and name not in ("backdrop.css", "code-theme.css"):
             yield name, open(path).read()
 
 

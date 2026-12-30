@@ -734,7 +734,7 @@ function detailsBox(facts, extra) {
 function detailNodes(n) {
   const r = readTag(n);
   const text = n.k === "skill" ? (stagedText(n) ?? n.x) || "(no description)" : n.x;
-  const body = text ? (n.k === "code" || n.k === "table" ? el("pre", { class: "sk-body code" }, text) : el("div", { class: "sk-body" }, ...inline(text))) : null;
+  const body = text ? (n.k === "code" || n.k === "table" ? el("pre", { class: n.k === "code" ? "sk-body code" : "sk-body table" }, text) : el("div", { class: "sk-body" }, ...inline(text))) : null;
   const kids = n.c.length
     ? el("div", { class: "sk-kids" }, el("h4", {}, "Inside, " + n.c.length),
       ...n.c.slice(0, 200).map((c) => el("button", { type: "button", class: "sk-kid", "data-id": c.id }, sicon(KIND[c.k][0], "sk-ic"), el("span", { class: "sk-kt" }, c.t), el("span", { class: "sk-kk dim" }, c.c.length ? String(total(c)) : ""))),
