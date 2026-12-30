@@ -1795,10 +1795,19 @@ let voiceSpoke = false;   // the call page has fronted or played something: from
 function voiceLeads() {
   return embedded && live && voiceSpoke && !!selectedName();
 }
+// The board a layout change or a removal fronts when nothing else says which: the layout's front, else the newest board. Never the
+// call's Key points board, which opens only from the board list (30 December 2026: Key points took the stage during an answer's
+// first sentence, being the newest board when the answer's boards arrived).
+const KEY_POINTS = "key-points";
+function fallbackFront(names) {
+  if (views.has(layout.front) && layout.front !== KEY_POINTS) return layout.front;
+  const boards = names.filter((n) => n !== KEY_POINTS);
+  return boards.length ? boards[boards.length - 1] : names[names.length - 1];
+}
 function applyLayout() {
   const names = reorderTabs();
   if (voiceLeads()) { pm("layout.held", { view: layout.front, front: selectedName(), why: "inside a call the voice fronts boards" }); postViews(); return; }
-  select(views.has(layout.front) ? layout.front : names[names.length - 1], true);
+  select(fallbackFront(names), true);
   postViews();
 }
 
@@ -1808,7 +1817,7 @@ function applyLayout() {
 function afterViewChange(removedName) {
   const names = reorderTabs();
   const sel = selectedName();
-  if (!sel || sel === removedName) select(views.has(layout.front) ? layout.front : names[names.length - 1], true);
+  if (!sel || sel === removedName) select(fallbackFront(names), true);
   postViews();
 }
 
@@ -1839,7 +1848,7 @@ function upsert(body) {
     const late = lateFront && lateFront.name === body.name && (answerKey(body.answer) === null || lateFront.answer === null || lateFront.answer === answerKey(body.answer));
     if (lateFront && lateFront.name === body.name && !late) lateFront = null;
     if (late) { const { answer } = lateFront; lateFront = null; front(body.name, false, answer); }
-    else if (body.name === layout.front && !voiceLeads()) select(body.name, true);
+    else if (body.name === layout.front && body.name !== KEY_POINTS && !voiceLeads()) select(body.name, true);
     if (live) post({ type: "stage:changed", name: body.name, title: body.title, isNew: true });
     return;
   }
@@ -2381,6 +2390,7 @@ function setFrame(name, n, animate, answer = null) {
 
 function toRest(v) {
   if (!v || !hasScene(v) || v.frame === null) return;
+  pm("frame.rest", { view: v.body.name, from: v.frame });   // the whole board, its last step: logged so a log never shows a board left short
   v.frame = null;
   if (v.filled && !v.stale) paintFrame(v);
 }
