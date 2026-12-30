@@ -54,15 +54,18 @@
 .a .at.md .mdl{margin:0 0 .7em;padding-left:1.3em}
 .a .at.md .mdl li{margin:.2em 0}
 .a .at.md .mdl.ol{list-style:none;padding-left:.4em}
-.a .at.md code{font-family:var(--mono);font-size:.9em;padding:.05em .3em;border-radius:.3em;background:var(--bubble)}
-.a .at.md pre{margin:0;padding:10px 14px 12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+/* All code is dark (house-style, 30 December 2026): a short code in an answer is a black chip, a code block black, in Dark+'s text colour */
+.a .at.md code{font-family:var(--mono);font-size:.9em;padding:.05em .3em;border-radius:.3em;background:#000000;color:#d4d4d4}
+.a .at.md pre{margin:0;padding:10px 14px 12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;color:#d4d4d4}
 .a .at.md pre code{padding:0;background:none;font-size:.82em}
 /* a code block: a slim head with its language and Copy (call-shell.js codeBox), the code wrapped, never scrolled sideways */
-.a .at.md .mdcode{margin:0 0 .8em;border-radius:12px;background:color-mix(in srgb,var(--bubble) 55%,var(--panel));box-shadow:0 0 0 1px var(--line);overflow:hidden}
-.a .at.md .mdch{display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:0 6px 0 14px;border-bottom:1px solid var(--line);font:500 .76em var(--mono);color:var(--muted)}
+.a .at.md .mdcode{margin:0 0 .8em;border-radius:12px;background:#000000;color-scheme:dark;overflow:hidden}
+.a .at.md .mdch{display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:0 6px 0 14px;border-bottom:1px solid #2e2e2e;font:500 .76em var(--mono);color:#a0a0a0}
 .a .at.md .mdch::before{content:attr(data-lang)}
 .mdcopy{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 8px;border-radius:8px;color:var(--muted);font:500 1em var(--sans)}
 .mdcopy:hover{background:var(--shade);color:var(--ink)}
+.mdcode .mdcopy{color:#a0a0a0}
+.mdcode .mdcopy:hover{background:#1f1f1f;color:#ffffff}
 .mdcopy::before{content:"";width:14px;height:14px;background:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -529,7 +532,7 @@ button{-webkit-user-select:none;user-select:none}
 /* ---- Claude answers this note: the attach line, a question card, the refined prompt ---- */
 .attach{display:flex;align-items:center;gap:8px;min-width:0}
 .attach[hidden]{display:none}
-.attach code{flex:1 1 auto;min-width:0;padding:8px 12px;border-radius:12px;background:var(--bubble);color:var(--ink);font:400 .78em/1.4 var(--mono);
+.attach code{flex:1 1 auto;min-width:0;padding:8px 12px;border-radius:12px;background:#000000;color:#d4d4d4;font:400 .78em/1.4 var(--mono);
   white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 .attach code::-webkit-scrollbar{display:none}
 .attach code:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
