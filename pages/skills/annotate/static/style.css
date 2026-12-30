@@ -111,7 +111,7 @@ main.prose pre code:not(.sk-fence) {
   font-family: var(--font-code);
   font-size: 13.5px;
 }
-/* Inline code is a black chip in the house code colours (backdrop/code.css:
+/* Inline code is a black chip in the house code colours (code-theme/code.css:
    --code-bg, --code-ink, 7:1 or better), on the light page and the dark one.
    Code inside a heading stays plain monospace in the heading's own ink. The
    chip carries no hairline: a black box is already its own edge on a light

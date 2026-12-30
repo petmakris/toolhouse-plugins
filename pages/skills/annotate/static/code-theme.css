@@ -1,5 +1,5 @@
 /* The ground for fenced code and the pflow source pane: black, with the
-   backdrop code theme (backdrop/code.css, backdrop/code-theme.json) that
+   house code theme (code-theme/code.css, code-theme/code-theme.json) that
    code-paint.js asks Shiki to colour fences in (FENCE_THEME). Every token
    carries its own colour inline, so this file only paints what sits behind
    them. Layout (radius/padding/font) lives in style.css. */

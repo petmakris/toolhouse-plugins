@@ -16,8 +16,8 @@
 // Pane rows carry every pane theme's colour at once as CSS variables
 // (--shiki-midnight, --shiki-daylight, …) — Shiki's own multi-theme output —
 // and style.css picks one by body[data-pane-theme]. Fences and the default
-// pane theme (midnight) are the backdrop code theme, @petmakris/backdrop's
-// Dark+ on black lifted to 7:1 (static/backdrop/code-theme.json), so code looks
+// pane theme (midnight) are the house code theme, @petmakris/code-theme's
+// Dark+ on black lifted to 7:1 (static/code-theme/code-theme.json), so code looks
 // the same wherever it sits. That theme is not in the bundle: it is fetched
 // once from window.CodeThemeUrl (entry.js) and registered with loadTheme, and
 // nothing is coloured before it is there (`codepaint:ready` follows).
@@ -39,14 +39,14 @@
   // midnight is the house code theme, the default: black with Dark+ colours,
   // every token at 7:1. The other three are the reader's explicit choice, used
   // exactly as they ship, each token at 4.5:1 (WCAG AA) on its own ground.
-  const BACKDROP_THEME = "backdrop-dark";
+  const CODE_THEME_NAME = "code-theme-dark";
   const PANE_THEMES = {
     daylight: "light-plus",                       // VS Code Light+
-    midnight: BACKDROP_THEME,                     // backdrop: Dark+ on black
+    midnight: CODE_THEME_NAME,                    // code-theme: Dark+ on black
     contrast: "github-light-high-contrast",       // GitHub Light High Contrast
     "contrast-dark": "github-dark-high-contrast", // GitHub Dark High Contrast
   };
-  const FENCE_THEME = BACKDROP_THEME;
+  const FENCE_THEME = CODE_THEME_NAME;
 
   // A single line this long is a minified or generated file: tokenising it
   // stalls the tab. Shown plain instead.
@@ -55,16 +55,16 @@
   // File names that are the language on their own.
   const BY_BASENAME = { dockerfile: "dockerfile", makefile: "makefile" };
 
-  // The engine, once the backdrop theme is registered on it (or failed to be).
+  // The engine, once the code theme is registered on it (or failed to be).
   let themed = false;
   function shiki() {
     return themed && window.Shiki || null;
   }
 
-  // The backdrop theme, fetched from CodeThemeUrl and registered. A Java
+  // The code theme, fetched from CodeThemeUrl and registered. A Java
   // annotation (its @ too) takes the colour of a function name, as the house
   // rule has it; Dark+'s grammar alone colours the name as a type.
-  function loadBackdrop(h) {
+  function loadCodeTheme(h) {
     const url = window.CodeThemeUrl;
     if (!url || typeof fetch !== "function") return Promise.resolve();
     return fetch(url).then((r) => {
@@ -75,7 +75,7 @@
       const fn = theme.tokenColors.find((r) => scopes(r).includes("entity.name.function"));
       const extra = fn ? [{ scope: ["storage.type.annotation.java", "punctuation.definition.annotation.java"],
                             settings: { foreground: fn.settings.foreground } }] : [];
-      return h.loadTheme(Object.assign({}, theme, { name: BACKDROP_THEME, settings: undefined,
+      return h.loadTheme(Object.assign({}, theme, { name: CODE_THEME_NAME, settings: undefined,
                                                     tokenColors: theme.tokenColors.concat(extra) }));
     }).catch((e) => console.error("code theme failed to load", e));
   }
@@ -92,7 +92,7 @@
 
   function attach() {
     if (engine || !window.ShikiReady) return;
-    engine = window.ShikiReady.then((h) => loadBackdrop(h).then(() => { themed = true; return h; }), (e) => {
+    engine = window.ShikiReady.then((h) => loadCodeTheme(h).then(() => { themed = true; return h; }), (e) => {
       console.error("highlighter failed to load", e);
       return null;
     });

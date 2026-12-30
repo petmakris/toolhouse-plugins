@@ -9,7 +9,7 @@
 
 The deck carries these marker pairs (the skeleton has all of them):
 
-    <!-- framework:css -->...<!-- /framework:css -->   annotate/static/backdrop/code.css, then framework/deck.css
+    <!-- framework:css -->...<!-- /framework:css -->   annotate/static/code-theme/code.css, then framework/deck.css
     <!-- theme:css -->...<!-- /theme:css -->           <theme>/theme.css
     <!-- theme:logo -->...<!-- /theme:logo -->         <theme>/logo.svg, if the theme has one
     <!-- framework:js -->...<!-- /framework:js -->     framework/deck.js
@@ -46,7 +46,7 @@ import sys
 from slides_config import config_dir, config_path, load_config
 
 HERE = pathlib.Path(__file__).resolve().parent
-BACKDROP = HERE.parent.parent / "annotate" / "static" / "backdrop"
+CODE_THEME = HERE.parent.parent / "annotate" / "static" / "code-theme"
 SHIPPED = HERE.parent / "themes"
 VZ_FONTS = ("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800"
             "&family=JetBrains+Mono:wght@400;500;600&display=swap")
@@ -74,19 +74,19 @@ def find_theme(requested: str | None) -> tuple[pathlib.Path, str]:
 
 
 def code_css() -> str:
-    """@petmakris/backdrop's code.css, the colours of all code in a deck (black, Dark+), vendored with its version in
-    annotate's static/backdrop, which every skill of the plugin that draws code reads. Its colours go in as rgb(): a theme's adapt step maps hex colours onto its palette, and code keeps
+    """@petmakris/code-theme's code.css, the colours of all code in a deck (black, Dark+), vendored with its version in
+    annotate's static/code-theme, which every skill of the plugin that draws code reads. Its colours go in as rgb(): a theme's adapt step maps hex colours onto its palette, and code keeps
     its own."""
     def rgb(m: re.Match) -> str:
         h = m.group(1)
         return f"rgb({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)})"
-    css = re.sub(r"#([0-9a-fA-F]{6})\b", rgb, (BACKDROP / "code.css").read_text())
-    version = (BACKDROP / "VERSION").read_text().strip()
+    css = re.sub(r"#([0-9a-fA-F]{6})\b", rgb, (CODE_THEME / "code.css").read_text())
+    version = (CODE_THEME / "VERSION").read_text().strip()
     # A word of a chip keeps its kind's colour against a deck's own `.card span` rule: each kind once more, weighted
     # by the slide and the chip.
     kinds = re.findall(r"^\.(bd-code-[a-z-]+) \{ (color: var\(--code-[a-z-]+\);) \}$", css, re.M)
     chip = "".join(f".slide code .{name} {{ {rule} }}\n" for name, rule in kinds)
-    return f"/* @petmakris/backdrop {version} code.css */\n{css.rstrip()}\n{chip}\n"
+    return f"/* @petmakris/code-theme {version} code.css */\n{css.rstrip()}\n{chip}\n"
 
 
 def framework_block(kind: str, version: str) -> str:

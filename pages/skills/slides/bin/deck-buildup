@@ -53,7 +53,7 @@ PART = {"board": 2, "head": 46, "why": 22, "why_line": 26.6, "then_line": 21, "t
 WHY_CHARS, THEN_CHARS = 90, 115
 
 # The deck's own look for the board: the theme's tokens instead of the stage's, a dark board with .dark, the code always
-# on black in @petmakris/backdrop's colours (each token's --cd), and the lines that come in growing on a step forward
+# on black in @petmakris/code-theme's colours (each token's --cd), and the lines that come in growing on a step forward
 # while presenting.
 DECK_CSS = """
 .slide>.buildup{position:absolute;inset:16px;display:grid;z-index:1}

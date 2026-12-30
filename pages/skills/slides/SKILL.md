@@ -161,7 +161,7 @@ Then:
   `<pre class="code" data-lang="java">…</pre>` in plain text and run the command after the theme's adapt step and
   after every change; never colour code by hand. `data-lit="2-3"` points at lines. See `.code` in `references/components.md`.
 - **All code is dark.** Every `pre.code` and every `.termwin` draws on black in VS Code's Dark+ colours, the code theme
-  of `@petmakris/backdrop` (vendored with its version in `annotate/static/backdrop/`, which every skill of the plugin that draws code reads). Short code inside a card is a `<code>`
+  of `@petmakris/code-theme` (vendored with its version in `annotate/static/code-theme/`, which every skill of the plugin that draws code reads). Short code inside a card is a `<code>`
   black chip; `<code data-lang="java">` gets its words coloured by `bin/deck-code` too. Code in a title stays plain
   monospace. A deck never paints its own code paper-coloured; `.termwin.light` is only for a window of prose.
 - Per-deck content is exactly: the `<title>`, the cover slide, the content slides, the

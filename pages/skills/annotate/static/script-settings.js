@@ -76,7 +76,7 @@ function sliderToWidth(v) { return snapPercent(Number(v)); }
 // back rather than painting an undefined theme.
 //
 // Midnight is the default, not Daylight: all code is drawn dark (house
-// style), black with Dark+ colours at 7:1, the backdrop code theme. The other
+// style), black with Dark+ colours at 7:1, the house code theme. The other
 // three are the reader's explicit choice. The order of PANE_THEMES is the popover's order and says
 // nothing about which one is default — hence the named constant.
 const PANE_THEMES = ["daylight", "midnight", "contrast", "contrast-dark"];

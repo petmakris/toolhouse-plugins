@@ -13,7 +13,7 @@ A `<code>` with no data-lang is a chip in the plain code colour; deck-code leave
 
 data-lang is a language name or alias (java, yaml, json, ts, sql, bash ...). data-lit names the lines to point at
 (1 is the first): they get a tint and a rule at the left, and keep their colours. All code is dark: the colours are
-@petmakris/backdrop's code theme (VS Code's Dark+ on black, vendored in annotate/static/backdrop/), each token's as --cd, and deck.css
+@petmakris/code-theme (VS Code's Dark+ on black, vendored in annotate/static/code-theme/), each token's as --cd, and deck.css
 draws every block on black. The colours are written into the deck, so it needs nothing when it is presented. Run it again after any change: a coloured block is read back to its
 plain text and coloured afresh. Run it after a theme's adapt step too. Needs node on PATH.
 """

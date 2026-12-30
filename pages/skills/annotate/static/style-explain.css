@@ -332,7 +332,7 @@ main.prose .ex-lbl code {
    at 4.5:1. Light+ has no room at all (its type colour is 4.59:1 on white),
    so Daylight marks the current row with the rail alone.
 
-   Midnight — the house code theme (@petmakris/backdrop, backdrop/code.css): black,
+   Midnight — the house code theme (@petmakris/code-theme, code-theme/code.css): black,
    Dark+ colours, every token at 7:1 on the black ground. It is the default. Its
    colours are that file's variables, not a second copy. */
 body[data-pane-theme="midnight"] .codepane {

@@ -462,8 +462,8 @@ Tokens: `--dark --dark-raised --on-dark --on-dark-mute --accent --positive --wro
 ### `.code` — source code
 Real syntax colours, the ones of an editor. Write the code as plain text (its `<`, `>` and `&` escaped) with `data-lang`,
 then run `bin/deck-code DECK.html`: it writes the coloured tokens into the deck, so nothing is loaded while presenting.
-The colours are `@petmakris/backdrop`'s code theme (VS Code's Dark+ on black, each colour reading at 7:1; vendored in
-`annotate/static/backdrop/`, its version in `VERSION` there), and every block is black: in the `.body` of a `.termwin` or
+The colours are `@petmakris/code-theme` (VS Code's Dark+ on black, each colour reading at 7:1; vendored in
+`annotate/static/code-theme/`, its version in `VERSION` there), and every block is black: in the `.body` of a `.termwin` or
 on the slide itself. `data-lit="2-3"` points at
 lines: a tint and a rule at the left, the colours kept. Never colour code by hand with `.ok` or `.head`; those are for a
 program's output. Change the text or the size (`style="font-size:16px"`) and run the command again.
@@ -474,11 +474,11 @@ program's output. Change the text or the size (`style="font-size:16px"`) and run
 private LocalDate dueDate;</pre></div>
 </div>
 ```
-Tokens: `--code-bg --code-ink` (backdrop's code.css, inlined with the framework) `--accent --mono`.
+Tokens: `--code-bg --code-ink` (code-theme's code.css, inlined with the framework) `--accent --mono`.
 
 ### `<code>` — short code in a card
 Any `<code>` on a slide is a black chip in the same colours. `<code data-lang="java">@Shown</code>` gets its words
-coloured by `bin/deck-code`, as a block does; a chip coloured by a deck's own build uses backdrop's classes
+coloured by `bin/deck-code`, as a block does; a chip coloured by a deck's own build uses code-theme's classes
 (`<span class="bd-code-keyword">`, `bd-code-type`, `bd-code-string`, `bd-code-function`, `bd-code-property`,
 `bd-code-number`, `bd-code-constant`, `bd-code-comment`). A `<code>` in `.title` or `.kick` stays plain monospace, and
 the label of a `.defstrip` or a `.cmdcard` keeps its pill shape on black. `.copycmd` (a dark button already) and the

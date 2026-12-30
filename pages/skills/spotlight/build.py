@@ -21,9 +21,9 @@ from webcompanion.spotlight import (ASK_KINDS, SpecError, check_ask, check_crop,
                                     normalize, slug)
 
 HERE = pathlib.Path(__file__).resolve().parent
-# @petmakris/backdrop's code.css (black ground, Dark+ colours), vendored with its version in annotate's static/backdrop:
+# @petmakris/code-theme's code.css (black ground, Dark+ colours), vendored with its version in annotate's static/code-theme:
 # all code on a page of this plugin is dark.
-CODE_CSS = HERE.parent / 'annotate' / 'static' / 'backdrop' / 'code.css'
+CODE_CSS = HERE.parent / 'annotate' / 'static' / 'code-theme' / 'code.css'
 
 
 # The backdrop looks the bundled backdrop.min.css carries as bd-<look>: the same list as the plugin's `backdrop` setting,
