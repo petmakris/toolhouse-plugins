@@ -71,6 +71,32 @@ function narrNext() {
   const steps = narrSteps(), k = narrNow(steps);
   if (k >= 0 && k + 1 < steps.length) narrGo(steps[k + 1]);
 }
+// The next part: the first step of the part after the one being said. A part not made yet is reached by ending this one, since a
+// part's end plays the part after it as soon as it is there.
+function narrNextPart() {
+  const steps = narrSteps(), k = narrNow(steps);
+  if (k < 0) return;
+  const i = steps.findIndex((s, j) => j > k && s.e.id !== steps[k].e.id);
+  if (i >= 0) { narrGo(steps[i]); return; }
+  if (current && current.narrate && !current.narrate.last && isFinite(audio.duration)) { audio.currentTime = audio.duration; audio.play().catch(() => {}); }
+}
+// During a narration, "next", "skip" or "go on" typed or sent is the strip's work, never a turn: a turn stops the narration
+// (30 December 2026: "Next" typed to move on stopped it and woke the session).
+const NARR_WORDS = {"next": "next", "next part": "next", "next one": "next", "skip": "next", "skip it": "next", "skip this": "next",
+  "επόμενο": "next", "go on": "on", "continue": "on", "carry on": "on", "keep going": "on", "resume": "on", "play": "on", "συνέχισε": "on"};
+document.addEventListener("talk:send", ev => {
+  if (!view.narration || view.ended) return;
+  const words = String(ev.detail && ev.detail.text || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  while (words.length && COURTESY_WORDS.has(words[0])) words.shift();
+  while (words.length && COURTESY_WORDS.has(words[words.length - 1])) words.pop();
+  const cmd = NARR_WORDS[words.join(" ")];
+  if (!cmd) return;
+  ev.preventDefault();
+  $("text").value = ""; spoken = false; fitText();
+  if (cmd === "next") narrNextPart();
+  else if (current && current.narrate && audio.paused) audio.play().catch(() => {});
+  paintAll();
+});
 function narrStop() {
   narrPost({stop: true, why: "stopped on the page"});
   view.narration = null;   // the strip goes at once; the next poll says the same
