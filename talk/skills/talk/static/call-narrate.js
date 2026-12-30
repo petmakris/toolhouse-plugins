@@ -23,6 +23,15 @@ audio.addEventListener("play", () => {
 audio.addEventListener("ended", () => {
   const e = current;
   if (e && e.narrate && e.narrate.last && !narrationOver(e)) narrPost({stop: true, why: "the narration ended"});
+  // A part played to its end goes on with the part after it, in the narration's order, whatever waits in the queue: a part
+  // that came while the reader was further on would else play next, and going back to part 4 jumped to part 6 after it
+  // (29 December 2026). When the next part is not made yet, the server makes it and it plays when it comes.
+  if (e && e.narrate && !e.narrate.last && !narrationOver(e)) {
+    const parts = view.entries.filter(x => x.who === "claude" && x.narrate && x.narrate.id === e.narrate.id);
+    const next = parts[parts.findIndex(x => x.id === e.id) + 1];
+    const ownPart = queued && queued.narrate && queued.narrate.id === e.narrate.id;   // another answer in the queue (a question's) keeps its place
+    if (next && playable(next)) queued = next; else if (ownPart) queued = null;
+  }
 });
 
 // The steps of the narration made so far, in order: {e, cue, t}, t the second the step's first word starts.
