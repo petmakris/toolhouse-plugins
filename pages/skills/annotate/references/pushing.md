@@ -37,7 +37,7 @@ While the session is live:
 
 1. **Every response that meets any Mode A trigger goes to the browser**, and the bar is lowered — when in doubt, route. The state persists across turns because Claude reads its own prior push or arming line in conversation context.
 2. The terminal carries only: the URL announcement, one-line status notes, and answers genuinely too small to annotate (single facts, yes/no, brief acknowledgements). If a reply you are drafting in terminal grows past that, it belongs on the page — compose it as blocks and push.
-3. **A new prompt rewrites the page; it never appends.** When the user asks something new while the page is open (in the terminal, or from the page's chat box), push the whole document again as it should read now: the earlier answer and the new one folded together, each fact where it belongs, finished questions and settled items gone, and parts that no longer matter removed. Never add the new answer at the bottom under a heading like "Still open" or "Reply to X". Keep a part's id when the part carries on (its comments stay with it), and give a new id to a new part. The push keeps the previous document as the snapshot the "what changed" pane diffs against, so the reader sees what moved. A new prompt on an unrelated topic gets a new page (omit `--slug`).
+3. **A new prompt is a new turn.** The page is a session, as a Claude Code terminal is: one line per earlier prompt, oldest first, then the prompt that made the answer on screen, then that answer. When the user asks something new (in the terminal, or in the prompt box at the foot of the page), compose the answer to **that prompt only** and push it with `--turn "<the prompt, in the user's words>"`. The push stores the answer on the page as an earlier turn, frozen as it stood, and the page folds it to one line. Never fold the old answer into the new one, never carry a part forward because it was there, and never add the new answer below the old one. Restate an earlier fact in the sentence that uses it. When the prompt asks to revise the answer on screen ("shorter", "redo that table"), push the whole revised answer with `--turn` and the same part ids. A comment round is not a prompt: it rewrites the current answer in place, without `--turn`. To read an earlier answer again (after a compaction), run `pages-run pull --sid <sid> --turn <n> --out <path>`. A prompt on an unrelated topic gets a new page (omit `--slug`).
 4. Disarm when the user says "respond in terminal", "stop annotating", or anything semantically equivalent. Acknowledge briefly and stop routing for the rest of the session.
 
 **Token-budget note:** postmortem mode does not produce a new response. The only outputs in your terminal turn are short status lines (creating session, writing files, announcing URL). Keep terminal text minimal.
@@ -102,6 +102,7 @@ pages-run push \
   --blocks <path/to/blocks.json> \
   --cwd "$PWD" \
   --title "<short title>" \
+  --turn "<the prompt this answers, in the user's words>" \
   --eval
 ```
 
@@ -117,6 +118,7 @@ WC_SID=<session id>          # what `webcompanion ack` and `webcompanion watch` 
 WC_SLUG=<short name>         # what the URL is built from, and what `/annotate resume` takes
 WC_URL=<localhost url>       # what you announce
 WC_SHARE_URL=<url>           # only when another machine can reach the daemon
+WC_TURN=<n>                  # the number of the answer now on the page
 ```
 
 **First push of a conversation**: omit `--slug`; a session is created and its

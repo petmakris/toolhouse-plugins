@@ -69,11 +69,38 @@ def pull(sid: str) -> tuple[blocks_model.BlocksDoc, dict, list]:
     return doc, doc_item, sorted(held_blocks(prev, int(time.time())))
 
 
+def pull_turn(sid: str, n: int) -> blocks_model.BlocksDoc:
+    """The answer to earlier prompt n, as stored when the next prompt came.
+
+    For reading only: an earlier turn is history, and a push never writes it."""
+    items = wc.get_items(sid, kind=KIND)
+    body = (items.get("__turn-%d__" % n) or {}).get("body")
+    if not isinstance(body, dict):
+        raise ValueError("session %s has no earlier turn %d" % (sid, n))
+    stored = body.get("blocks") or {}
+    return blocks_model.BlocksDoc(
+        response_id="turn-%d" % n,
+        title=body.get("title", ""),
+        blocks=[block_from_body(stored[b]) for b in body.get("order") or []
+                if isinstance(stored.get(b), dict)],
+        glossary=list(body.get("glossary") or []),
+    )
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="skills.annotate.pull")
     ap.add_argument("--sid", required=True, help="the session's sid or slug")
     ap.add_argument("--out", required=True, help="where to write blocks.json")
+    ap.add_argument("--turn", type=int, metavar="N",
+                    help="read the answer to earlier prompt N instead; the marker is left alone")
     a = ap.parse_args(argv)
+    if a.turn is not None:
+        turn, rc = wc.run_cli("annotate pull", pull_turn, a.sid, a.turn, also=(ValueError,))
+        if rc:
+            return rc
+        blocks_model.save_atomic(Path(a.out), turn)
+        print("annotate pull: wrote turn %d (%d blocks) to %s" % (a.turn, len(turn.blocks), a.out))
+        return 0
     pulled, rc = wc.run_cli("annotate pull", pull, a.sid)
     if rc:
         return rc

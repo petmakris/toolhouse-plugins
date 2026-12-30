@@ -13,10 +13,19 @@ compat.js:
                       pushed: {block id: sha256 of the markdown this push wrote}}
     <block id>       one rendered block body (see render.render_block)
     __prev__         the previous __doc__ + blocks, for the "what changed" pane
+    __turns__        {turns: [{n, prompt}]}, the earlier prompts in order
+    __turn-<n>__     {n, prompt, title, glossary, order, blocks: {id: body}},
+                     the answer to an earlier prompt, frozen as it stood
+
+A push with --turn "<prompt>" starts a new turn: the answer on the page is
+stored as the next __turn-<n>__ under the prompt that made it, and the pushed
+document becomes the answer to <prompt> (`prompt` in __doc__). A push without
+--turn rewrites the current answer, as a comment round does.
 
 Usage:
     python3 -m skills.annotate.push --blocks <blocks.json> --cwd <repo root>
                                     [--slug <slug>] [--title <title>]
+                                    [--turn <prompt>]
                                     [--eval | --json]
 
 Without --slug a new session is created. With it, the push lands on that
@@ -49,6 +58,17 @@ PREV_ANCHOR = "__prev__"
 # The sections the reader has open in the editor (edit.js), as
 # {block_id: {opened_at, heartbeat_at, tab}} in epoch seconds.
 HOLDS_ANCHOR = "__holds__"
+# The earlier turns: an index, and one frozen answer per earlier prompt.
+TURNS_ANCHOR = "__turns__"
+TURN_PREFIX = "__turn-"
+
+
+def turn_anchor(n: int) -> str:
+    return "%s%d__" % (TURN_PREFIX, n)
+
+
+def is_turn_anchor(anchor: str) -> bool:
+    return anchor == TURNS_ANCHOR or anchor.startswith(TURN_PREFIX)
 # A hold whose heartbeat is older than this is a tab that died without
 # releasing it, and everyone ignores it.
 HELD_STALE_S = 1800
@@ -362,8 +382,8 @@ def _validate(blocks_path: Path, slug: str | None) -> blocks_model.BlocksDoc:
     return doc
 
 
-def _snapshot_prev(cfg: dict, sid: str) -> tuple[dict, object, object]:
-    """The stored item bodies, as `(prev, trail, holds)`.
+def _snapshot_prev(cfg: dict, sid: str) -> tuple[dict, object, object, dict]:
+    """The stored item bodies, as `(prev, trail, holds, turns)`.
 
     `prev` is the pre-round snapshot the diff pane reads as `__prev__`.
     Written from what is currently stored, BEFORE the replace lands — the old
@@ -375,7 +395,44 @@ def _snapshot_prev(cfg: dict, sid: str) -> tuple[dict, object, object]:
     trail = prev.pop(PROGRESS_ANCHOR, None)
     prev.pop(PREV_ANCHOR, None)
     holds = prev.pop(HOLDS_ANCHOR, None)
-    return prev, trail, holds
+    # The earlier turns are history, never part of the current answer: the
+    # diff pane must not see them, and a push never rewrites them.
+    turns = {a: prev.pop(a) for a in [a for a in prev if is_turn_anchor(a)]}
+    return prev, trail, holds, turns
+
+
+def _turn_index(turns: dict) -> list:
+    body = turns.get(TURNS_ANCHOR)
+    rows = body.get("turns") if isinstance(body, dict) else None
+    return [r for r in rows if isinstance(r, dict) and isinstance(r.get("n"), int)] \
+        if isinstance(rows, list) else []
+
+
+def _close_turn(items: dict, prev: dict, turns: dict) -> int | None:
+    """Store the answer on the page as the next earlier turn; return its n.
+
+    Only an answer that exists is stored: the first push of a page has none.
+    The turn holds the bodies as they were drawn, so it reads the same however
+    the current answer changes later."""
+    doc = prev.get(DOC_ANCHOR)
+    if not isinstance(doc, dict):
+        return None
+    order = [b for b in (doc.get("order") or []) if isinstance(prev.get(b), dict)]
+    if not order:
+        return None
+    index = _turn_index(turns)
+    n = max([r["n"] for r in index] + [0]) + 1
+    prompt = doc.get("prompt") if isinstance(doc.get("prompt"), str) else ""
+    items[turn_anchor(n)] = {
+        "n": n,
+        "prompt": prompt,
+        "title": doc.get("title") or "",
+        "glossary": doc.get("glossary") if isinstance(doc.get("glossary"), list) else [],
+        "order": order,
+        "blocks": {b: prev[b] for b in order},
+    }
+    items[TURNS_ANCHOR] = {"turns": index + [{"n": n, "prompt": prompt}]}
+    return n
 
 
 def _old_order(prev: dict) -> list:
@@ -456,7 +513,7 @@ def _push_hashes(items: dict, prev: dict, kept_theirs: set) -> dict:
     return pushed
 
 
-def _patch(sid: str, items: dict, kept_theirs: set) -> None:
+def _patch(sid: str, items: dict, kept_theirs: set, turns: dict | None = None) -> None:
     """Replace the stored page with `items`.
 
     `keep`: the daemon leaves these alone, decided under its write lock, so
@@ -465,7 +522,10 @@ def _patch(sid: str, items: dict, kept_theirs: set) -> None:
     daemon that predates `keep` ignores it, and then at least writes the
     reader's version back rather than deleting the section.
     __holds__ always: a tab may create it after the read."""
-    keep = sorted(kept_theirs | {HOLDS_ANCHOR})
+    # The earlier turns stay as stored: a push never resends them, and an
+    # anchor this push writes (a new turn, the grown index) is not kept.
+    stored_turns = {a for a in (turns or {}) if a not in items}
+    keep = sorted(kept_theirs | {HOLDS_ANCHOR} | stored_turns)
     wc.put_items(sid, items, kind=KIND, replace=True, keep=keep)
 
 
@@ -509,7 +569,7 @@ def _result(cfg: dict, sid: str, slug: str, created: bool, blocks: int) -> dict:
 
 
 def push(blocks_path: Path, cwd: str, slug: str | None = None,
-         title: str | None = None) -> dict:
+         title: str | None = None, prompt: str | None = None) -> dict:
     doc = _validate(blocks_path, slug)
     cfg = wc.load_config()
     title = title or doc.title or "Response"
@@ -522,9 +582,24 @@ def push(blocks_path: Path, cwd: str, slug: str | None = None,
         sid, slug, created = res["sid"], res["slug"], True
 
     items = items_for(doc, cwd)
-    prev, trail, holds = _snapshot_prev(cfg, sid)
-    held = _merge_held(items, prev, holds)
-    edited = _merge_edited(items, prev, doc, cfg, sid, held)
+    prev, trail, holds, turns = _snapshot_prev(cfg, sid)
+    if prompt is not None:
+        # A new turn: the answer on the page becomes history as it stands,
+        # the reader's edits and held parts with it, and nothing of it is
+        # carried into the new answer or diffed against it.
+        closed = _close_turn(items, prev, turns)
+        items[DOC_ANCHOR]["prompt"] = prompt
+        if holds is not None:
+            items[HOLDS_ANCHOR] = holds
+        held = edited = set()
+        if closed is not None:
+            prev = {}
+    else:
+        old = prev.get(DOC_ANCHOR)
+        if isinstance(old, dict) and isinstance(old.get("prompt"), str):
+            items[DOC_ANCHOR]["prompt"] = old["prompt"]
+        held = _merge_held(items, prev, holds)
+        edited = _merge_edited(items, prev, doc, cfg, sid, held)
     kept_theirs = held | edited
     items[DOC_ANCHOR]["pushed"] = _push_hashes(items, prev, kept_theirs)
 
@@ -545,9 +620,12 @@ def push(blocks_path: Path, cwd: str, slug: str | None = None,
     if trail is not None:
         items[PROGRESS_ANCHOR] = trail
 
-    _patch(sid, items, kept_theirs)
+    _patch(sid, items, kept_theirs, turns)
     _register_assets(sid)
     result = _result(cfg, sid, slug, created, len(doc.blocks))
+    # The number of the answer now on the page: one after every earlier turn.
+    index = items[TURNS_ANCHOR] if TURNS_ANCHOR in items else turns.get(TURNS_ANCHOR)
+    result["turn"] = len(_turn_index({TURNS_ANCHOR: index})) + 1
     _write_marker(sid, slug, cwd, title, blocks_path)
     return result
 
@@ -558,6 +636,9 @@ def main(argv=None) -> int:
     ap.add_argument("--cwd", required=True, help="repo root the session belongs to")
     ap.add_argument("--slug", help="attach to this slug instead of creating a session")
     ap.add_argument("--title")
+    ap.add_argument("--turn", metavar="PROMPT",
+                    help="start a new turn: store the answer on the page as an "
+                         "earlier turn and push this document as the answer to PROMPT")
     out = ap.add_mutually_exclusive_group()
     out.add_argument("--eval", action="store_true",
                      help="print WC_SID=, WC_SLUG=, WC_URL= and, when the daemon "
@@ -568,7 +649,7 @@ def main(argv=None) -> int:
     # ValueError covers every refusal blocks.load raises: a missing or
     # unparseable file, an unknown kind, content under the wrong key.
     res, rc = wc.run_cli("annotate push", push, Path(a.blocks), a.cwd, a.slug, a.title,
-                         also=(ValueError,))
+                         a.turn, also=(ValueError,))
     if rc:
         print("annotate push: nothing was changed on the page.", file=sys.stderr)
         return rc
@@ -576,6 +657,7 @@ def main(argv=None) -> int:
         print("WC_SID=%s" % res["sid"])
         print("WC_SLUG=%s" % res["slug"])
         print("WC_URL=%s" % res["localhost_url"])
+        print("WC_TURN=%s" % res["turn"])
         if res["url"]:
             print("WC_SHARE_URL=%s" % res["url"])
     else:

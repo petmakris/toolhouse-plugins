@@ -55,6 +55,7 @@ const CSS = [
   "popover.css",
   "code-theme.css",
   "drawpad.css",
+  "style-turns.css",
 ];
 
 // Same order the old server's <head> had, and for the same reasons: the
@@ -146,6 +147,9 @@ const JS = [
   "voice.js",
   "maximize.js",
   "fullscreen.js",
+  // The session as turns and the foot prompt box; after script-chrome.js has
+  // wired the composer it holds open.
+  "turns.js",
 ];
 
 async function boot() {

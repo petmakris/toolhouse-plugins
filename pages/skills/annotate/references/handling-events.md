@@ -580,12 +580,12 @@ When you rewrite a section, keep its format. A markdown section stays markdown. 
 
 Persist each changed markdown block via `blocks.update_block(doc, block_id, new_markdown)` (content-hash-safe — returns `False`, a true no-op, if identical), then `save_atomic` and re-push. (Use `blocks.update_spec_block` for `sequence`/`diagram` spec blocks instead — see "Diagram block-rewrite contract".)
 
-When `block_id` is absent or `null` (a general comment from the page's chat box — the envelope has no `block_id` key at all, and the outer `anchor` is `__general__`):
+When `block_id` is absent or `null` (the envelope has no `block_id` key at all, and the outer `anchor` is `__general__`), the reader wrote in the **prompt box at the foot of the page**: it is the next prompt of the session, exactly as if typed in the terminal.
 
-1. Read the comment text.  It will be a directive that applies across blocks ("make this shorter", "more casual tone", "remove the second paragraph", etc.).
-2. Update *only the blocks that actually need updating* to apply the directive. Don't re-emit untouched blocks.
-3. Run the coherence sweep (see "The coherence sweep" above — a cross-document directive is exactly the kind of change that can orphan a reference elsewhere).
-4. Save, re-push (`pages-run push --blocks <blocks> --cwd <repo root> --slug <slug>`), close the trail, and ack — steps 6 to 9 of the `WEBCOMPANION_EVENT` list above. A general comment that only asks a question and changes no block still gets the ack, and a one-line answer in the terminal.
+1. Read the text. It may open with quoted lines (`> ...`): words the reader selected in an earlier answer and pressed Ask on. Answer about those words.
+2. Do the work the prompt asks for, as you would for a terminal prompt.
+3. Compose the answer to this prompt only, as a fresh `blocks.json` (ids from `section-1`), and push it as a new turn: `pages-run push --blocks <blocks> --cwd <repo root> --slug <slug> --turn "<the prompt text>"` (`references/pushing.md` § The live-session rule, rule 3). A prompt that asks to revise the answer on screen pushes the whole revised answer, same ids, also with `--turn`.
+4. Close the trail and ack — steps 9 and 10 of the `WEBCOMPANION_EVENT` list above. No coherence sweep: a new turn replaces the answer, it does not patch it.
 
 ## Diagram block-rewrite contract
 

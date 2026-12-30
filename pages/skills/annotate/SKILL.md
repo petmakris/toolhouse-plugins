@@ -47,6 +47,10 @@ When in doubt, prefer the annotation view. Once you've decided to route, follow 
 
 While the session is live, the browser is the output channel: route every response that meets any trigger above, and the terminal carries only the URL announcement, one-line status notes, and answers genuinely too small to annotate — see `references/pushing.md` § The live-session rule.
 
+## Turns — the page is a session
+
+The page works like a Claude Code terminal. Each prompt is one line, oldest first, and only the answer to the latest prompt is open; an earlier line opens its answer frozen as it stood. A new prompt (terminal, or the prompt box at the foot of the page) is pushed with `--turn "<prompt>"` and answers that prompt only. A comment round rewrites the current answer in place. Words selected in an earlier answer come back as a quote in the next prompt. `references/pushing.md` § The live-session rule has the rule.
+
 ## Verbosity mode — the default is a setting
 
 Every push carries a verbosity mode: **`compact`** or **`detailed`**. The default is **`${user_config.annotate_mode}`**, the plugin's `annotate_mode` setting (`/config`); if it reads as a placeholder, it is `compact`.
