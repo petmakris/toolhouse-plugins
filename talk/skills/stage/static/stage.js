@@ -1226,8 +1226,10 @@ function fontFaces() {
 }
 let sheetP = null;
 function stageSheet() {
-  sheetP ||= fetch(new URL("stage.css", import.meta.url)).then((r) => (r.ok ? r.text() : ""))
-    .then((t) => t.replace(/@font-face\{[^}]*\}/g, ""), () => "");
+  // the code theme first, as entry.js loads it: a scene's code takes its colours
+  const text = (name) => fetch(new URL(name, import.meta.url)).then((r) => (r.ok ? r.text() : ""), () => "");
+  sheetP ||= Promise.all([text("vendor/backdrop-code.css"), text("stage.css")])
+    .then(([code, stage]) => code + "\n" + stage.replace(/@font-face\{[^}]*\}/g, ""), () => "");
   return withTimeout(sheetP, 4000).catch(() => "");
 }
 function paintSandbox(v, box, src) {

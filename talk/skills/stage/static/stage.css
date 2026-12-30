@@ -25,12 +25,16 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--mark-bg:rgba(138,180,248,.12);--spot-bg:rgba(138,180,248,.20);--mark-bar:#8AB4F8}}
 :root[data-theme="dark"]{--mark-bg:rgba(138,180,248,.12);--spot-bg:rgba(138,180,248,.20);--mark-bar:#8AB4F8}
 /* All code is dark, on a light page too (house-style, 30 December 2026: "when it is dark theme it is always clear that it is code
-   and draws attention"): black with VS Code's Dark+ colours, as the ide-review diff page draws it, each lifted to 7:1 on black.
-   Every code element takes these values, so its lines, marks and syntax colours are the same in the light and the dark theme. */
-:root{--syn-kw:#569cd6;--syn-type:#4ec9b0;--syn-str:#ce9178;--syn-fn:#dcdcaa;--syn-attr:#9cdcfe;--syn-num:#b5cea8;--syn-const:#4fc1ff;--syn-com:#76a561}
-.code,.srcframe,.scene pre,.ln-src,.md pre,.edboard .bue-view{--code-bg:#000000;--code-ink:#d4d4d4;--code-faint:#858585;--code-line:#2e2e2e;
-  --bue-code:#000000;--bue-code-ink:#d4d4d4;--bue-faint:#858585;
-  --mark-bg:rgba(38,79,120,.62);--spot-bg:rgba(38,79,120,.95);--mark-bar:#4fc1ff;--claude:#4fc1ff;
+   and draws attention"): black with VS Code's Dark+ colours lifted to 7:1, from the code theme of @petmakris/backdrop
+   (vendor/backdrop-code.css, which webcompanion carries and entry.js loads before this file). Every code element takes its
+   ground, ink, edge, mark and word colours from it, so a code board reads the same in the light and the dark theme.
+   Gap in @petmakris/backdrop 0.4.0: the theme's ground and ink are --code-bg and --code-ink, the names the token block above
+   gives the page's own code colours, and the token block's dark rules win over the theme's :root. Until the package gives
+   them names of their own, its two values are set again here. It also has no colour for line numbers, for a line the voice
+   points at (the strong spot) or for added and removed lines, so those stay here too. */
+.code,.srcframe,.scene pre,.ln-src,.md pre,.bue,.bu-board,.tablewrap code,.md code,.scene code{--code-bg:#000000;--code-ink:#d4d4d4}
+.code,.srcframe,.scene pre,.ln-src,.md pre{--code-faint:#858585;--code-line:var(--code-edge);
+  --mark-bg:var(--code-mark);--mark-bar:var(--code-mark-edge);--claude:var(--code-mark-edge);--spot-bg:rgba(38,79,120,.95);
   --add-bg:rgba(46,160,67,.17);--del-bg:rgba(248,81,73,.15);--good:#56D364;--bad:#F97066;color-scheme:dark}
 
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
@@ -148,14 +152,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .code .ln.marked>i{color:var(--mark-bar)}
 .code .ln.changed{animation:changed 1.5s ease-out}
 @keyframes changed{from{background-color:rgba(255,175,95,.28)}}
-.hljs-keyword,.hljs-selector-tag{color:var(--syn-kw)}
-.hljs-string,.hljs-regexp,.hljs-addition{color:var(--syn-str)}
-.hljs-comment,.hljs-quote{color:var(--syn-com);font-style:italic}
-.hljs-type,.hljs-class,.hljs-title.class_,.hljs-title.class_.inherited__,.hljs-section{color:var(--syn-type)}
-.hljs-title,.hljs-title.function_,.hljs-function .hljs-title,.hljs-meta,.hljs-doctag{color:var(--syn-fn)}
-.hljs-number{color:var(--syn-num)}
-.hljs-literal,.hljs-built_in,.hljs-symbol{color:var(--syn-const)}
-.hljs-attr,.hljs-attribute,.hljs-variable,.hljs-template-variable,.hljs-params,.hljs-property{color:var(--syn-attr)}
+.hljs-keyword,.hljs-selector-tag{color:var(--code-keyword)}
+.hljs-string,.hljs-addition{color:var(--code-string)}
+.hljs-regexp{color:var(--code-regexp)}
+.hljs-comment,.hljs-quote{color:var(--code-comment);font-style:italic}
+.hljs-type,.hljs-class,.hljs-title.class_,.hljs-title.class_.inherited__,.hljs-section{color:var(--code-type)}
+.hljs-title,.hljs-title.function_,.hljs-function .hljs-title,.hljs-meta,.hljs-doctag{color:var(--code-function)}
+.hljs-number{color:var(--code-number)}
+.hljs-literal,.hljs-built_in,.hljs-symbol{color:var(--code-constant)}
+.hljs-attr,.hljs-attribute,.hljs-variable,.hljs-template-variable,.hljs-params,.hljs-property{color:var(--code-property)}
 .hljs-deletion{color:#F97066}
 .srcframe{margin:0;padding:12px 16px;font:12.5px/1.6 var(--mono);font-variant-ligatures:none;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--code-ink);
   background:var(--code-bg);border:1px solid var(--code-line);border-radius:12px;align-self:stretch}
@@ -232,7 +237,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .tablewrap .num{text-align:right}
 .tablewrap [align="center"]{text-align:center}
 .tablewrap [align="right"]{text-align:right}
-.tablewrap code,.md code{font:0.92em var(--mono);background:#000000;color:#d4d4d4;border:0;border-radius:4px;padding:1px 5px}
+.tablewrap code,.md code{font:0.92em var(--mono);background:var(--code-bg);color:var(--code-ink);border:0;border-radius:4px;padding:1px 5px}
 .md pre code{background:none;padding:0}
 .tablewrap a,.md a{color:var(--acc)}
 
@@ -708,7 +713,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .scene .cap{font:600 12px/1.3 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .scene .big{font-size:20px;font-weight:600;line-height:1.35}
 .scene .mono,.scene code{font-family:var(--mono);font-size:.92em}
-.scene code:not(pre code):not(h1 code):not(.title code){background:#000000;color:#d4d4d4;border-radius:4px;padding:1px 5px}   /* a short code in a card is a black chip; in a title it stays plain */
+.scene code:not(pre code):not(h1 code):not(.title code){background:var(--code-bg);color:var(--code-ink);border-radius:4px;padding:1px 5px}   /* a short code in a card is a black chip; in a title it stays plain */
 .scene .good{color:var(--good);font-weight:600}.scene .bad{color:var(--bad);font-weight:600}.scene .warn{color:var(--warn);font-weight:600}
 .scene .mark{display:inline-block;padding:0 6px;border-radius:5px;background:var(--warn-soft);color:var(--warn);font-weight:600}
 .scene pre{margin:0;padding:10px 12px;background:var(--code-bg);color:var(--code-ink);border:1px solid var(--code-line);border-radius:9px;
