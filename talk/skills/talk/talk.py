@@ -3263,6 +3263,7 @@ class Call:
                 "live_held": ({"text": self.live_held["text"], "interrupted": self.live_held["interrupted"]}
                               if self.live_held else None),
                 "ended": self.ended, "ended_at": self.ended_at,
+                "narration": self.narration,   # a narration under way goes on under the next server (30 December 2026: a release ended it)
                 "stage_seen": {"last": self.stage_last, "told": self.stage_told, "answerer_told": self.answerer_told},
                 "note": {"dir": str(self.note_dir) if self.note_dir else None, "kind": self.kind, "field": self.field,
                          "prompt": self.prompt, "session": self.session_id, "account": self.account,
@@ -3295,6 +3296,8 @@ class Call:
         stage = state.get("stage") or {}
         call.stage_cwd, call.stage_slug, call.stage_sid = stage.get("cwd"), stage.get("slug"), stage.get("sid")
         call.stage_url = stage.get("url")
+        n = state.get("narration")
+        call.narration = n if isinstance(n, dict) and n.get("on") and isinstance(n.get("groups"), list) else None
         seen = state.get("stage_seen") or {}  # a phone-only call stays phone-only across a restart; an old state file has none
         call.stage_last = seen.get("last") or call.stage_last
         call.stage_told = seen.get("told") or call.stage_told

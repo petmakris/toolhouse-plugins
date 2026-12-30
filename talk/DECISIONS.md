@@ -65,3 +65,7 @@ The sentence being said is lit in the conversation; the strip that repeats it un
 ## D-010: the message field never leaves the row while an answer plays or is paused (30 December 2026)
 
 Play or Pause sits first inside the field, then the plus, and the field's placeholder says "Claude is speaking", "Paused" or "Ready to play". Until then a paused answer's line covered the field, and the only way to type was a tap on that line, which nobody could find ("When paused, how the heck I am supposed to type a prompt?").
+
+## D-011: nothing starts talking by itself when the person comes back (30 December 2026)
+
+An answer or narration part that arrives while the tab is hidden waits in the player with "Ready to play", as one does in a page just opened; Play starts it. Hands-free is the exception, since its screen may be off. Until then a tab seen again started talking at once ("why do you want to make it automatic?").

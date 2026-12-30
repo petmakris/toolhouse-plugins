@@ -220,10 +220,12 @@ async function pollOnce() {
       // A new view arrived (`before` is the one it replaces): each owner reads what changed, before anything is painted.
       waitOnView(before); callsOnView(before); announceOnView(before); shellOnView(before); dictateOnView(before); heardOnView(); pmOnView();
       maybeAutoplay();
-      if (opening && !current && view.narration) {
-        const waiting = view.entries.find(e => e.who === "claude" && e.narrate && e.narrate.id === view.narration.id &&
+      if (opening && !current) {
+        // the answer this tab was in before a reload, at its second; else a narration's part no page has heard yet
+        const spot = keptSpot(), kept = spot && view.entries.find(e => e.id === spot.id && e.who === "claude" && playable(e) && !narrationOver(e));
+        const waiting = !kept && view.narration && view.entries.find(e => e.who === "claude" && e.narrate && e.narrate.id === view.narration.id &&
           e.id > (view.heard_upto ?? -1) && playable(e));
-        if (waiting) load(waiting, false);
+        if (kept) loadAt(kept, spot.t); else if (waiting) load(waiting, false);
       }
       showFailedAnswer();
       render();

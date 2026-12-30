@@ -52,6 +52,26 @@ function wholeSrc() {
   audio.playbackRate = speed;
   if (playing) audio.play().catch(playFailed);
 }
+// Where this tab was in the answer it last played, kept in the tab's session storage, so a reload offers that answer paused at that
+// second (30 December 2026: a reload in the middle of a narration's part offered the next part instead).
+const SPOT_KEY = "talk.spot." + CFG.call;
+let spotAt = 0;
+function keepSpot() {
+  if (!current || audio.ended) return;
+  try { sessionStorage.setItem(SPOT_KEY, JSON.stringify({id: current.id, t: +(audio.currentTime || 0).toFixed(2)})); } catch {}
+}
+audio.addEventListener("timeupdate", () => { if (Date.now() - spotAt > 1000) { spotAt = Date.now(); keepSpot(); } });
+audio.addEventListener("pause", keepSpot);
+audio.addEventListener("ended", () => { try { sessionStorage.removeItem(SPOT_KEY); } catch {} });
+function keptSpot() { try { return JSON.parse(sessionStorage.getItem(SPOT_KEY) || "null"); } catch { return null; } }
+// Load an answer paused at second `t` (a stream is not sought: it starts from its start). A position set before the file has
+// loaded is the browser's start position for it.
+function loadAt(e, t) {
+  load(e, false);
+  if (!(t > 0) || e.speech !== "ready") return;
+  audio.currentTime = t;
+  paintAll();
+}
 function load(e, play) {
   current = e; cueSync = true;
   if (play) stopCue();   // an answer starts: an acknowledgement or a status line still sounding stops
@@ -177,8 +197,10 @@ if (typeof audio.pause === "function") {
   audio.pause = () => {
     tlPauseBy = (new Error().stack || "").split("\n").slice(2, 6).map(s => s.trim().replace(/^at /, "").replace(/https?:\/\/[^/]+\/static\//g, "")).join(" < ");
     tlPauseAt = performance.now();
+    // the position is read once the browser has paused: read before, it lags the voice by up to a quarter second (30 December 2026)
+    const r = nativePause();
     tl("pause()", {by: tlPauseBy, at: tlAt()});
-    return nativePause();
+    return r;
   };
 }
 if (typeof HTMLMediaElement !== "undefined") {
@@ -217,7 +239,8 @@ function maybeAutoplay() {
   if (!last) return;
   // The rest of an answer whose first sentence (reply --first) came in the same poll: the first sentence plays, the rest after it.
   // Or it came before and still waits to be said (the tab hidden, the user talking, another answer playing).
-  const waits = last.follows !== undefined && [queued && queued.id, deferred && deferred.id, hiddenHeld].includes(last.follows);
+  const unbegun = current && audio.paused && !audio.ended && !(audio.currentTime > 0) ? current.id : null;   // waiting in the player
+  const waits = last.follows !== undefined && [queued && queued.id, deferred && deferred.id, hiddenHeld, unbegun].includes(last.follows);
   const lead = last.follows !== undefined ? (waits ? view.entries : fresh).find(e => e.id === last.follows) || null : null;
   // An answer the user has already spoken or typed past (its voice was still being made) never starts by
   // itself: it would play the old board after they moved on, and hold the player from the newer answer.
@@ -233,10 +256,12 @@ function maybeAutoplay() {
   const away = document.visibilityState === "hidden" && !hf;
   const other = mine && autoplay && !recorder && playingElsewhere();
   elsewhere = other;
-  hiddenHeld = away && autoplay && !recorder && mine && !other ? (lead || last).id : null;
+  // A tab out of sight leaves a new answer waiting in the player, its line saying Ready to play: it never starts talking when the
+  // tab is seen again (30 December 2026: "why do you want to make it automatic?").
+  hiddenHeld = null;
   const go = autoplay && !recorder && mine && !away && !other;
   load(lead || last, go);
-  if (lead && (go || hiddenHeld !== null)) queued = last;
+  if (lead && (go || (away && autoplay && !recorder && mine && !other))) queued = last;   // its rest follows the first sentence
 }
 let restAfter = null;       // the rest of an answer queued behind its own first sentence, itself queued behind another answer
 audio.addEventListener("ended", () => { if (restAfter && !queued) { queued = restAfter; restAfter = null; } });
