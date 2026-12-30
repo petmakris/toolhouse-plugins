@@ -153,11 +153,13 @@ function paintDrawer() {
   // the only way on was the Tools menu). The line goes when the answer ends, or when the user starts typing or speaking.
   // The field holds the row once the person asks for it, playing or paused (30 December 2026: a tap on "Paused" focused the field,
   // the empty drawer shut, and the line stayed over the field, so nothing could be typed).
-  const paused = !!current && audio.paused && !audio.ended && (audio.currentTime || 0) > 0 && !typed;
+  // An answer waiting in the player and not begun (the browser would not start it, the tab was hidden) shows its line with Play too.
+  const paused = !!current && audio.paused && !audio.ended && !typed;
+  const begun = (audio.currentTime || 0) > 0;
   const writing = fieldAsked;
   const speaking = !writing && !$("player").hidden && (making || (!!current && !audio.paused) || paused) && !(typeof buildFront === "function" && buildFront());
   pill.toggleAttribute("data-speaking", speaking);
-  const line = making && audio.paused ? t("s.st.voice") : paused ? t("player.paused") : t("player.speaking");
+  const line = making && audio.paused ? t("s.st.voice") : paused ? t(begun ? "player.paused" : "player.ready") : t("player.speaking");
   if ($("ppt").textContent !== line) $("ppt").textContent = line;
   $("clear").hidden = !typed || rec;
   $("tools").hidden = ended;

@@ -11,6 +11,7 @@ The deck is one built with the slides skill (`pages:slides`, framework 3.10.0 or
 
 - A slide with captions (`.say`, the slides skill's "Captions") is read from its captions. A slide with none is read from its title and, at each step, the heading or first sentence of what the step adds; a step that adds no words is shown with the next one that speaks. A deck from before framework 3.10.0 has no step API: the stage shows it but does not move it, and the command reports nothing wrong, so refresh the deck with `framework/inline.py` first.
 - The call goes on when the session that started the narration ends: the server makes each part, and a question asked meanwhile stops the narration and is answered by Talk once no doorbell is armed (`references/server.md`, "A session that has gone").
+- A page opened after the narration began plays the first part no page has heard yet. When the browser will not start sound before a click, the slim row shows "Ready to play" with Play.
 - The command only starts the narration. The call page plays it as it plays any new answer, so a page that is hidden or has autoplay off waits until the user presses play.
 - Each slide is one answer in the conversation. The next slide's answer is made when the page begins to play the one before.
 - Content other than a deck is narrated the same way: the call takes `{slide, step, text}` items on `POST /api/narrate` (`references/server.md`).

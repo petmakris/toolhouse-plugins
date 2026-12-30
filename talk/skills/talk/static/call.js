@@ -210,7 +210,10 @@ async function pollOnce() {
         floorN = view.floor_n;
         if (view.floor_call && view.floor_call !== CFG.call) yieldFloor(view.floor_call);
       }
-      if (seen === null) seen = new Set(view.entries.filter(e => e.who === "claude").map(e => e.id));
+      // Answers already there when the page opens are not played by themselves, except a narration's part no page has heard
+      // yet (30 December 2026: a narration started before the page opened never began, since its next part waits for this one).
+      if (seen === null) seen = new Set(view.entries.filter(e => e.who === "claude" &&
+        !(e.narrate && view.narration && e.narrate.id === view.narration.id && e.id > (view.heard_upto ?? -1))).map(e => e.id));
       let n = 0; for (const e of view.entries) if (e.who === "claude") e.n = ++n;
       if (current) current = view.entries.find(e => e.id === current.id) || current;
       // A new view arrived (`before` is the one it replaces): each owner reads what changed, before anything is painted.
