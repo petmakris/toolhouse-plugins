@@ -62,6 +62,6 @@ While an answer plays, the slim row under the conversation is its line, with the
 
 The sentence being said is lit in the conversation; the strip that repeats it under a board ("Subtitles under the stage" in Settings) is off until the person switches it on, kept as `talk.subtitles.on`. An earlier saved choice under `talk.subtitles` no longer counts. Decided on 29 December 2026, in the owner's words: "the strip on the bottom of the stage, I mean, I don't think I need that. It's too much."
 
-## D-010: the field takes typing over an answer being said or paused (30 December 2026)
+## D-010: the message field never leaves the row while an answer plays or is paused (30 December 2026)
 
-A tap on the slim row's line ("Claude is speaking", "Paused") or a letter typed gives the row to the message field, and Play stays in the Tools menu and comes back to the row when the field is left empty. Until then the empty drawer shut the field again at once, so nothing could be typed while an answer was paused.
+Play or Pause sits first inside the field, then the plus, and the field's placeholder says "Claude is speaking", "Paused" or "Ready to play". Until then a paused answer's line covered the field, and the only way to type was a tap on that line, which nobody could find ("When paused, how the heck I am supposed to type a prompt?").

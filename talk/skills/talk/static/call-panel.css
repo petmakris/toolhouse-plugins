@@ -174,9 +174,12 @@
   .wb svg{width:20px;height:20px}
   .wb[data-walk="auto"] svg{width:17px;height:17px}
 }
-/* an answer under way: the slim row is its line, with its pause, and the mic stays beside it */
-.compose[data-speaking][data-h="rest"]>:is(#tools,.dfield,.draftb,textarea,#ring){display:none}
-.compose[data-speaking][data-h="rest"]>#player{grid-column:1/4;grid-row:1;display:flex}
+/* an answer under way or paused: Play or Pause sits first inside the field, the plus after it, which stays to type in; its placeholder
+   says what the voice is doing (call-drawer.js) */
+.compose[data-speaking][data-h="rest"]>:is(.draftb,#ring){display:none}
+.compose[data-speaking][data-h="rest"]>#tools{grid-area:draft;margin:0}
+.compose[data-speaking][data-h="rest"]>#player{grid-area:tools;grid-row:1;display:flex;position:relative;z-index:1;min-height:0;padding:0 0 0 3px;margin:0 2px 0 0;background:none}
+.compose[data-speaking][data-h="rest"]>#player .ppl{display:none}
 #player{align-items:center;gap:10px;min-height:calc(46px * var(--tv));padding:3px 14px 3px 3px;margin-right:6px;border-radius:24px;background:var(--acc-soft)}
 #player .pp{width:40px;height:40px;color:var(--on-acc);background:var(--acc)}
 #player .pp svg{width:16px;height:16px;margin:0}

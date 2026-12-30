@@ -60,19 +60,10 @@ function drawerTip() {
 // An empty field is the slim row, focused or not, as a phone's messages are. The first word opens the drawer, and the last one
 // deleted closes it again with the keyboard still up. A tap on a draft opens it with its words.
 $("text").addEventListener("focus", () => { if (drawerH === "rest" && $("text").value.trim()) setDrawer("half"); });
-// fieldAsked: the person asked to type over an answer being said or paused (a tap on its line, or a letter typed). It holds until
-// the field lets go of the focus with nothing in it.
-let fieldAsked = false;
-function askField() { fieldAsked = true; $("text").focus(); paintPill(); }
-document.addEventListener("keydown", e => {
-  if (e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey || fieldAsked) return;
-  if (!$("pill").hasAttribute("data-speaking") || document.activeElement !== $("text") && document.activeElement !== document.body) return;
-  askField();   // the letter itself lands in the field, which now has the focus
-});
 $("text").addEventListener("blur", () => setTimeout(() => { paintPill(); if (drawerH === "rest" && document.activeElement !== $("text")) backShut("drawer"); }, 300));
 // The draft in the slim row, and the line of an answer being said: a tap opens the field.
 $("draftb").onclick = () => { setDrawer("half"); $("text").focus(); };
-$("ppl").onclick = askField;
+$("ppl").onclick = () => $("text").focus();
 
 // ---- Clear -------------------------------------------------------------------------------------------------------------
 // The eraser empties the field; the line above it says so, with Undo, so a stray tap loses nothing.
@@ -136,7 +127,6 @@ function longTip(btn) {
 // ---- painted with the foot (paintPill) ----------------------------------------------------------------------------------
 function paintDrawer() {
   const pill = $("pill"), rec = !!recorder, typed = !!$("text").value.trim(), words = typed || hasImages(), ended = !!view.ended || !!CFG.readonly;
-  if (fieldAsked && document.activeElement !== $("text") && !typed) fieldAsked = false;   // left empty: the line comes back
   if (ended && drawerH !== "rest") setDrawer("rest");
   // A recording by hand opens the drawer so its words have room; when it ends with nothing in the field the drawer closes again.
   if (rec && drawerH === "rest") { drawerByRec = true; setDrawer("half"); return; }
@@ -149,18 +139,16 @@ function paintDrawer() {
   // An answer under way: the slim row is its line, with its pause, until it ends.
   const e = shownAnswer(), making = !!e && (e.speech === "pending" || e.speech === "making");
   // a build-up in front keeps the message field while its step is read: a question can be typed at any time (call-build.js)
-  // A paused answer keeps its line too, with Play to resume (29 December 2026: a pause gave the row back to the field and the mic, and
-  // the only way on was the Tools menu). The line goes when the answer ends, or when the user starts typing or speaking.
-  // The field holds the row once the person asks for it, playing or paused (30 December 2026: a tap on "Paused" focused the field,
-  // the empty drawer shut, and the line stayed over the field, so nothing could be typed).
-  // An answer waiting in the player and not begun (the browser would not start it, the tab was hidden) shows its line with Play too.
+  // An answer under way or paused keeps the message field in the row: Play or Pause sits at its left, and the field's placeholder
+  // says what the voice is doing (30 December 2026: a paused answer's line covered the field; "how am I supposed to type?").
+  // An answer waiting in the player and not begun (the browser would not start it, the tab was hidden) shows Play too.
   const paused = !!current && audio.paused && !audio.ended && !typed;
   const begun = (audio.currentTime || 0) > 0;
-  const writing = fieldAsked;
-  const speaking = !writing && !$("player").hidden && (making || (!!current && !audio.paused) || paused) && !(typeof buildFront === "function" && buildFront());
+  const speaking = !$("player").hidden && (making || (!!current && !audio.paused) || paused) && !(typeof buildFront === "function" && buildFront());
   pill.toggleAttribute("data-speaking", speaking);
   const line = making && audio.paused ? t("s.st.voice") : paused ? t(begun ? "player.paused" : "player.ready") : t("player.speaking");
   if ($("ppt").textContent !== line) $("ppt").textContent = line;
+  if (speaking && !answering && !rec && $("text").placeholder !== line) $("text").placeholder = line;
   $("clear").hidden = !typed || rec;
   $("tools").hidden = ended;
   $("imgrow").hidden = ended; if (ended && hasImages()) clearImages();   // call-attach.js
