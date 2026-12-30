@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["webcompanion>=1.21.0"]
+# dependencies = ["webcompanion>=1.22.0"]
 # ///
 """The stage: named live views on one webcompanion page per project.
 

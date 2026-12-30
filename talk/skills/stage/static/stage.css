@@ -25,10 +25,10 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--mark-bg:rgba(138,180,248,.12);--spot-bg:rgba(138,180,248,.20);--mark-bar:#8AB4F8}}
 :root[data-theme="dark"]{--mark-bg:rgba(138,180,248,.12);--spot-bg:rgba(138,180,248,.20);--mark-bar:#8AB4F8}
 /* All code is dark, on a light page too (house-style, 30 December 2026: "when it is dark theme it is always clear that it is code
-   and draws attention"): black with VS Code's Dark+ colours lifted to 7:1, from the code theme of @petmakris/backdrop
-   (vendor/backdrop-code.css, which webcompanion carries and entry.js loads before this file). Every code element takes its
+   and draws attention"): black with VS Code's Dark+ colours lifted to 7:1, from @petmakris/code-theme
+   (vendor/code-theme.css, which webcompanion carries and entry.js loads before this file). Every code element takes its
    ground, ink, edge, mark and word colours from it, so a code board reads the same in the light and the dark theme.
-   Gap in @petmakris/backdrop 0.4.0: the theme's ground and ink are --code-bg and --code-ink, the names the token block above
+   Gap in @petmakris/code-theme 0.1.0: the theme's ground and ink are --code-bg and --code-ink, the names the token block above
    gives the page's own code colours, and the token block's dark rules win over the theme's :root. Until the package gives
    them names of their own, its two values are set again here. It also has no colour for line numbers, for a line the voice
    points at (the strong spot) or for added and removed lines, so those stay here too. */

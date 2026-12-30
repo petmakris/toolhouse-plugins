@@ -55,8 +55,8 @@
 .a .at.md .mdl li{margin:.2em 0}
 .a .at.md .mdl.ol{list-style:none;padding-left:.4em}
 /* All code is dark (house-style, 30 December 2026): a short code in an answer is a black chip, a code block black, in the
-   code theme of @petmakris/backdrop (backdrop-code.css, which talk serves from webcompanion's copy).
-   Gap in @petmakris/backdrop 0.4.0: the theme's ground and ink are --code-bg and --code-ink, the names tokens.css gives the
+   @petmakris/code-theme (code-theme.css, which talk serves from webcompanion's copy).
+   Gap in @petmakris/code-theme 0.1.0: the theme's ground and ink are --code-bg and --code-ink, the names tokens.css gives the
    page's own code colours, and its dark rules win over the theme's :root. Until the package gives them names of their own,
    its two values are set again here. It also has no muted text on black, so the head of a block keeps its own grey. */
 .a .at.md code,.a .at.md .mdcode,.attach code{--code-bg:#000000;--code-ink:#d4d4d4}

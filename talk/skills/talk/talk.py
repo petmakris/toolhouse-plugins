@@ -5,7 +5,7 @@
 #   "azure-cognitiveservices-speech>=1.40,<2",
 #   "faster-whisper>=1.1,<2; sys_platform == 'linux'",
 #   "piper-tts>=1.3,<2; sys_platform == 'linux'",
-#   "webcompanion>=1.21.0",
+#   "webcompanion>=1.22.0",
 # ]
 # ///
 """talk: a spoken conversation with a Claude Code session, one turn at a time.
@@ -7830,9 +7830,9 @@ PAGE = (STATIC_DIR / "call.html").read_text()
 NOTES_PAGE = (STATIC_DIR / "notes.html").read_text()
 STATIC = {path.name: path.read_bytes() for path in STATIC_DIR.iterdir() if path.suffix in STATIC_TYPES}
 # Page files the package carries (webcompanion.shared), served here beside the call page's own: the backdrop looks, the
-# code theme of @petmakris/backdrop (all code on the call page is black in its colours) and the postmortem recorder.
+# code theme, @petmakris/code-theme (all code on the call page is black in its colours) and the postmortem recorder.
 STATIC["backdrop.min.css"] = webcompanion_shared.read_static("backdrop.min.css").encode("utf-8")
-STATIC["backdrop-code.css"] = webcompanion_shared.read_static("vendor/backdrop-code.css").encode("utf-8")
+STATIC["code-theme.css"] = webcompanion_shared.read_static("vendor/code-theme.css").encode("utf-8")
 STATIC["postmortem.global.js"] = webcompanion_shared.read_static("vendor/postmortem.global.js").encode("utf-8")
 
 

@@ -1228,7 +1228,7 @@ let sheetP = null;
 function stageSheet() {
   // the code theme first, as entry.js loads it: a scene's code takes its colours
   const text = (name) => fetch(new URL(name, import.meta.url)).then((r) => (r.ok ? r.text() : ""), () => "");
-  sheetP ||= Promise.all([text("vendor/backdrop-code.css"), text("stage.css")])
+  sheetP ||= Promise.all([text("vendor/code-theme.css"), text("stage.css")])
     .then(([code, stage]) => code + "\n" + stage.replace(/@font-face\{[^}]*\}/g, ""), () => "");
   return withTimeout(sheetP, 4000).catch(() => "");
 }
