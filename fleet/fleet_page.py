@@ -1,28 +1,26 @@
 """fleet page: this computer's page, served on loopback (`fleet ui`; `fleet ui url` prints the sign-in link).
 
-One page, four views (ui/index.html, app.js, app.css; skills.js, accounts.js, start.js and profiles.js): Clusters, the live Sessions
-list, Profiles and Skills (restored on 12 December 2026, for this computer only). Routes, exactly:
+One page, four views (ui/index.html, app.js, app.css; skills.js, accounts.js, start.js and profiles.js): the live Sessions
+list, Profiles, Compare logins and Skills, for this computer only. Routes, exactly:
   GET  /api/sessions          the live list (`fleet sessions --json` rows)
-  GET  /api/clusters          fleet_watch.show(name) for every cluster
   GET  /api/profiles          fleet_profiles.read_config: each folder's launch profile, what each profile keeps
   GET  /api/skills            fleet_skills.scan under one machine node, with the last undoable change
   GET  /api/accounts/last     the last /api/accounts answer, from disk at once ({"none": true} before the first)
   GET  /api/accounts          fleet_accounts.compare: plugins, MCP servers and skills of every account side by side
   GET  /api/start             fleet_start.build: what every start command and profile gives, joined (?refresh=1)
-  POST /api/open              {id} or {cluster, member}      -> fleet_tab.open(target)
-  POST /api/clusters/brief    {cluster, text}                -> one line to the manager (`fleet cluster brief`)
+  POST /api/open              {id}                           -> fleet_tab.open(id)
   POST /api/stop              {id}                           -> `fleet stop <id>`
   POST /api/profiles/folder   {folder, profile}              -> fleet_profiles.set_folder_profile
   POST /api/profiles/save     {name, ...}                    -> fleet_profiles.save_profile
   POST /api/skills/op         {op: preview|apply|undo|commit|file, ...} -> fleet_skills_ctl.run
   POST /api/accounts/save     {changes: [hide|show|remove|addback]} -> fleet_cleanup.save
   /, /login and the static files.
-No route names another computer, and no body carries a command: a write names a session or a cluster member and
+No route names another computer, and no body carries a command: a write names a session and
 the server builds the call itself (argument lists, never a shell). The token, cookie, Host, Origin and
 Sec-Fetch-Site guards are the ones the page always had. The page reads on open, on focus and after an action.
 
-Data comes from core's modules: fleet (sessions_rows, stop_target), fleet_cluster (names, brief), fleet_watch (show), fleet_tab (open). With
-FLEET_PAGE_FIXTURES=<folder> (tests and tools/fleet_ui_e2e.py) it reads sessions.json, clusters.json, profiles.json,
+Data comes from core's modules: fleet (sessions_rows, stop_target), fleet_tab (open). With
+FLEET_PAGE_FIXTURES=<folder> (tests and tools/fleet_ui_e2e.py) it reads sessions.json, profiles.json,
 start.json (the start commands a machine keeps in profiles.json), accounts.json and skills.json there and
 records each write in writes.json instead of acting. Stdlib only.
 """
@@ -44,13 +42,12 @@ UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",
          ".webp": "image/webp"}
-PAGE_POSTS = ("/api/open", "/api/clusters/brief", "/api/stop", "/api/profiles/folder", "/api/profiles/save",
+PAGE_POSTS = ("/api/open", "/api/stop", "/api/profiles/folder", "/api/profiles/save",
               "/api/skills/op", "/api/accounts/save")
 FIXTURES_ENV = "FLEET_PAGE_FIXTURES"
 START_TTL = 600  # seconds the logins' plugins and MCP servers are kept for /api/start
 START_LOCK = threading.Lock()
 ACCOUNTS_LAST = "accounts-last.json"  # the last reading of the logins, in the fleet home
-NAME_MAX, TEXT_MAX = 80, 2000
 
 
 def ui_settings(port=None, host=None):
@@ -238,21 +235,9 @@ class Backend:
     def sessions(self):
         return {"rows": fleet.sessions_rows()}
 
-    def clusters(self):
-        import fleet_cluster
-        import fleet_watch
-        return {"clusters": [fleet_watch.show(n) for n in fleet_cluster.names()]}
-
     def open(self, target):
         import fleet_tab
         return fleet_tab.open(target)
-
-    def brief(self, cluster, text):
-        import fleet_cluster
-        res = fleet_cluster.brief(cluster, text)
-        if not res.get("sent"):
-            raise FleetError(res.get("why") or "fleet: the line was not sent.")
-        return {"sent": res.get("state") or "idle", "at": time.time()}
 
     def stop(self, sid):
         return fleet.stop_target(sid)
@@ -409,7 +394,7 @@ class Backend:
 
 
 class FixtureBackend(Backend):
-    """Reads sessions.json and clusters.json from a folder and records every write in writes.json."""
+    """Reads sessions.json and the other fixture files from a folder and records every write in writes.json."""
 
     def __init__(self, folder):
         self.folder = folder
@@ -436,17 +421,9 @@ class FixtureBackend(Backend):
         rows = self._read("sessions.json")
         return {"rows": rows["rows"] if isinstance(rows, dict) else rows}
 
-    def clusters(self):
-        data = self._read("clusters.json")
-        return {"clusters": data["clusters"] if isinstance(data, dict) else data}
-
     def open(self, target):
         self._wrote({"open": target})
         return {"ok": True, "message": "opened %s" % target}
-
-    def brief(self, cluster, text):
-        self._wrote({"brief": {"cluster": cluster, "text": text}})
-        return {"sent": "idle", "at": time.time()}
 
     def stop(self, sid):
         self._wrote({"stop": sid})
@@ -558,17 +535,10 @@ def default_backend():
 
 
 def page_post(path, body, backend):
-    """The page's writes -> (status, json). A request names a session by id, or a member by cluster and short name,
-    or a cluster and a line of text. It never carries a command."""
+    """The page's writes -> (status, json). A request names a session by id. It never carries a command."""
     try:
         if path == "/api/open":
-            if "id" in body:
-                target = _text(body, "id", 16)
-            else:
-                target = "%s/%s" % (_text(body, "cluster", NAME_MAX), _text(body, "member", NAME_MAX))
-            return 200, backend.open(target)
-        if path == "/api/clusters/brief":
-            return 200, backend.brief(_text(body, "cluster", NAME_MAX), _text(body, "text", TEXT_MAX))
+            return 200, backend.open(_text(body, "id", 16))
         if path == "/api/stop":
             return 200, backend.stop(_text(body, "id", 16))
         if path in ("/api/profiles/folder", "/api/profiles/save"):
@@ -584,7 +554,7 @@ def page_post(path, body, backend):
 
 def make_handler(backend, token):
     writes = PAGE_POSTS
-    api = {"/api/sessions": backend.sessions, "/api/clusters": backend.clusters,  # loopback only, like the writes
+    api = {"/api/sessions": backend.sessions,  # loopback only, like the writes
            "/api/profiles": backend.profiles, "/api/skills": backend.skills,
            "/api/accounts": backend.accounts, "/api/accounts/last": backend.accounts_last,
            "/api/start": backend.start}

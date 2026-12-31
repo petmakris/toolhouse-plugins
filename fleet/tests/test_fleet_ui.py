@@ -89,20 +89,19 @@ def written(home):
 
 def test_the_page_and_its_files_are_served_and_nothing_else(server):
     code, body = server("/", raw=True)
-    assert code == 200 and b"<title>Fleet</title>" in body and b'id="view-clusters"' in body
+    assert code == 200 and b"<title>Fleet</title>" in body and b'id="view-sessions"' in body and b"cluster" not in body.lower()
     for name in ("/app.js", "/app.css", "/backdrop.css", "/code-theme.css"):
         assert server(name, raw=True)[0] == 200, name
     for gone in ("/../fleet.py", "/%2e%2e/fleet.py", "/nope.html", "/machine-main.webp", "/sessions-find.js",
-                 "/fixtures/clusters.json"):
+                 "/fixtures/sessions.json"):
         assert server(gone, raw=True)[0] == 404, gone
 
 
-def test_the_two_reads_answer_the_fixture_shapes(server):
+def test_the_sessions_read_answers_the_fixture_shape_and_the_cluster_routes_are_gone(server):
     code, data = server("/api/sessions")
-    assert code == 200 and {"id", "sessionId", "name", "kind", "state", "where", "cwd", "cluster", "member"} <= set(data["rows"][0])
-    code, data = server("/api/clusters")
-    c = data["clusters"][0]
-    assert code == 200 and c["name"] == "today-abc" and c["members"][0]["role"] == "manager" and c["overlaps"]
+    assert code == 200 and {"id", "sessionId", "name", "kind", "state", "where", "cwd"} <= set(data["rows"][0])
+    assert server("/api/clusters", raw=True)[0] == 404
+    assert server.post("/api/clusters/brief", {})[0] == 404
 
 
 def test_the_joined_answer_is_served_and_its_page_files_too(server):
@@ -123,7 +122,7 @@ def test_no_route_names_another_computer_or_a_service_and_the_old_ones_answer_40
         assert server(path, raw=True)[0] == 404, path
     for path in ("/api/session/take", "/api/session/journal", "/api/sessions/open", "/api/ask", "/api/sessions/rename"):
         assert server.post(path, {})[0] == 404, path
-    assert fleet_page.PAGE_POSTS == ("/api/open", "/api/clusters/brief", "/api/stop", "/api/profiles/folder",
+    assert fleet_page.PAGE_POSTS == ("/api/open", "/api/stop", "/api/profiles/folder",
                                      "/api/profiles/save", "/api/skills/op",  # Profiles and Skills, restored 12 Dec 2026
                                      "/api/accounts/save")  # login clean-ups, 12 Dec 2026
 
@@ -166,7 +165,7 @@ def test_the_page_has_no_native_select_and_four_cut_buttons_are_gone():
         assert "<select" not in text, name
     for gone in ("Message all", "Collect reports", "Add member"):
         assert gone not in html and gone not in open(os.path.join(UI, "app.js")).read()
-    assert html.index('id="view-clusters"') < html.index('id="view-sessions"')
+    assert html.index('id="view-sessions"') < html.index('id="view-profiles"')
 
 
 def test_the_page_sits_on_the_backdrop_and_stays_light():
@@ -187,14 +186,13 @@ def test_the_page_has_an_inline_svg_favicon_and_the_title_fleet():
 
 # ---------------------------------------------------------------- writes never carry a command
 
-def test_open_names_a_session_or_a_member_and_nothing_else(server, home):
+def test_open_names_a_session_and_nothing_else(server, home):
     assert server.post("/api/open", {"id": "1f3a9c02"})[0] == 200
-    assert server.post("/api/open", {"cluster": "today-abc", "member": "346"})[0] == 200
-    assert written(home) == [{"open": "1f3a9c02"}, {"open": "today-abc/346"}]
+    assert written(home) == [{"open": "1f3a9c02"}]
     for bad in ({}, {"id": ""}, {"id": 5}, {"id": "x" * 17}, {"cluster": "c"}, {"member": "m"}, {"id": None}):
         code, data = server.post("/api/open", bad)
         assert code == 400 and "error" in data, bad
-    assert len(written(home)) == 2
+    assert len(written(home)) == 1
 
 
 def test_a_command_in_a_body_is_ignored_and_never_run(server, home):
@@ -205,14 +203,10 @@ def test_a_command_in_a_body_is_ignored_and_never_run(server, home):
     assert "shell=True" not in src and "os.system" not in src and "subprocess" not in src
 
 
-def test_brief_and_stop_take_only_their_own_fields(server, home):
-    code, data = server.post("/api/clusters/brief", {"cluster": "today-abc", "text": "who is touching the price list?"})
-    assert code == 200 and data["sent"] in ("idle", "busy") and data["at"] > 0
-    assert server.post("/api/clusters/brief", {"cluster": "today-abc"})[0] == 400
-    assert server.post("/api/clusters/brief", {"cluster": "today-abc", "text": "x" * 2001})[0] == 400
+def test_stop_takes_only_its_own_field(server, home):
     assert server.post("/api/stop", {"id": "1f3a9c02"})[0] == 200
     assert server.post("/api/stop", {})[0] == 400
-    assert written(home) == [{"brief": {"cluster": "today-abc", "text": "who is touching the price list?"}}, {"stop": "1f3a9c02"}]
+    assert written(home) == [{"stop": "1f3a9c02"}]
 
 
 def test_a_write_must_come_from_the_page_itself(server, home):
@@ -229,16 +223,16 @@ def test_a_write_must_come_from_the_page_itself(server, home):
 
 
 def test_a_read_that_fails_is_a_json_error_not_a_crash(server, home):
-    os.remove(home.fix / "clusters.json")
-    code, data = server("/api/clusters")
-    assert code == 502 and b"clusters.json" in data
-    assert server("/api/sessions")[0] == 200
+    os.remove(home.fix / "sessions.json")
+    code, data = server("/api/sessions")
+    assert code == 502 and b"sessions.json" in data
+    assert server("/api/profiles")[0] == 200
 
 
 # ---------------------------------------------------------------- the page's token
 
 def test_nothing_is_served_without_the_token_and_the_401_says_what_to_run(server):
-    for path in ("/app.js", "/app.css", "/api/sessions", "/api/clusters", "/api/nope"):
+    for path in ("/app.js", "/app.css", "/api/sessions", "/api/profiles", "/api/nope"):
         code, body = server(path, raw=True, headers={"Authorization": None})
         assert code == 401 and b"fleet ui url" in body, path
         assert len(body.decode().strip().splitlines()) == 1
@@ -285,7 +279,7 @@ def test_login_with_a_wrong_or_missing_token_sets_nothing(server):
 
 
 def test_every_get_and_the_static_files_check_the_host_even_with_the_token(server):
-    for path in ("/", "/app.js", "/app.css", "/api/sessions", "/api/clusters", "/login?t=" + server.srv.fleet_token):
+    for path in ("/", "/app.js", "/app.css", "/api/sessions", "/api/profiles", "/login?t=" + server.srv.fleet_token):
         code, body = server(path, raw=True, headers={"Host": "evil.example"})
         assert code == 403 and b"unknown Host" in body, path
 
@@ -339,7 +333,7 @@ def test_the_shared_password_file_is_the_token_unless_ui_json_names_one(home):
 
 
 def test_serving_many_requests_leaves_the_open_descriptor_count_flat(server):
-    paths = ["/api/sessions", "/api/clusters", "/", "/app.js", "/app.css", "/nope"]
+    paths = ["/api/sessions", "/api/profiles", "/", "/app.js", "/app.css", "/nope"]
     fds = lambda: len(os.listdir("/dev/fd"))  # noqa: E731
     for p in paths:
         server(p, raw=True)

@@ -129,7 +129,7 @@ def check_plugin():
     data = data if isinstance(data, list) else data.get("plugins", [])
     mine = [p for p in data if isinstance(p, dict) and str(p.get("id", "")).split("@")[0] == "fleet"]
     if not mine:
-        return ("FAIL", "plugin", "not installed: in Claude Code run /plugin install fleet (its hook watches clusters)")
+        return ("FAIL", "plugin", "not installed: in Claude Code run /plugin install fleet (its prompt hook names sessions)")
     if not any(p.get("enabled", True) for p in mine):
         return ("FAIL", "plugin", "installed but disabled: claude plugin enable %s" % mine[0].get("id"))
     return ("ok", "plugin", "%s %s, enabled" % (mine[0].get("id"), mine[0].get("version", "")))

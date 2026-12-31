@@ -1,13 +1,12 @@
 """Step in: open a session of this computer in a Ghostty tab running `claude attach <exact id>`.
 
-1. Resolve. A target is `<cluster>/<short>` or an exact 8-hex id. The cluster record gives the session id, the
-   account folder and the folder; `claude agents --json` for that account gives the exact id and the kind. A name
-   is never passed to `attach` (it accepts a name prefix, which can pick the wrong session).
+1. Resolve. A target is an exact 8-hex id. `claude agents --json` gives the session id, the folder, the exact id and
+   the kind. A name is never passed to `attach` (it accepts a name prefix, which can pick the wrong session).
 2. Dedupe. One osascript lists every Ghostty terminal's tty; `ps -t <tty> -o command=` is searched for
    `claude attach <id>`. On a match that tab is selected and focused.
 3. Open. Otherwise a new tab (a new window when none is open) whose command is the absolute path of claude (a
-   scripted tab has no PATH) with `attach <id>`, started in the member's folder with CLAUDE_CONFIG_DIR set to its
-   account, then named `<cluster>/<short>`.
+   scripted tab has no PATH) with `attach <id>`, started in the session's folder with CLAUDE_CONFIG_DIR set to its
+   account, then named after the session.
 
 `attach` adds a viewer: the background process stays the only writer, and fleet never runs `--resume` on a listed
 session. Measured on Ghostty 1.4 (docs/fleet.md, gate G2).
@@ -22,11 +21,10 @@ import subprocess
 import sys
 
 import fleet
-import fleet_cluster as fc
+import fleet_live as fl
 from fleet import FleetError
 
 ID_RE = re.compile(r"^[0-9a-f]{8}$")
-TARGET_RE = re.compile(r"^([a-z0-9][a-z0-9-]{0,31})/([a-z0-9][a-z0-9-]{0,23})$")
 GHOSTTY_APP = "/Applications/Ghostty.app"
 
 # Every terminal of every Ghostty window: "<window index>\t<tab index>\t<tty>" per line. The separator is bound before
@@ -136,42 +134,23 @@ def ps(args):
 # ---------------------------------------------------------------- resolve
 
 def resolve(target):
-    """-> {id, sessionId, kind, pid, folder, account, label, cluster, member}. Raises FleetError (exit 1) with one
-    line when the session cannot be opened, and FleetError (exit 2) for a target that is neither form."""
-    if not isinstance(target, str):
-        raise FleetError("fleet: a target is <cluster>/<short> or an 8-hex id.", 2)
-    m = TARGET_RE.match(target)
-    rec = member = None
-    if m:
-        rec = fc.load(m.group(1))
-        member = fc.member_by_short(rec, m.group(2)) if rec else None
-        if member is None:
-            raise FleetError("fleet: no member %s." % target)
-    elif not ID_RE.match(target):
-        raise FleetError("fleet: %r is not a target: give <cluster>/<short> or an exact 8-hex id." % target, 2)
-    accounts = [fc.account_dir(member.get("account"))] if member else fc.accounts_in(fc.all_records())
-    agents, answered = fc.live(accounts)
+    """-> {id, sessionId, kind, pid, folder, account, default_account, label}. Raises FleetError (exit 1) with one
+    line when the session cannot be opened, and FleetError (exit 2) for a target that is not an 8-hex id."""
+    if not isinstance(target, str) or not ID_RE.match(target):
+        raise FleetError("fleet: %r is not a target: give an exact 8-hex id." % (target,), 2)
+    agents, answered = fl.live([fl.account_dir(None)])
     if not any(answered.values()):
         raise FleetError("fleet: cannot read the session list (`claude agents --json` did not answer).")
-    if member:
-        entry = agents.get(member.get("sessionId"))
-    else:
-        entry = next((e for e in agents.values() if e.get("id") == target
-                      or str(e.get("sessionId") or "").startswith(target)), None)
-        if entry:
-            rec, member = fc.member_of_session(entry.get("sessionId"))
+    entry = next((e for e in agents.values() if e.get("id") == target
+                  or str(e.get("sessionId") or "").startswith(target)), None)
     if entry is None or not entry.get("pid"):
-        if member:
-            raise FleetError("fleet: %s is not running. To run it by hand: cd %s && claude --resume %s"
-                             % (target, shlex.quote(member.get("folder") or "."), member.get("sessionId")))
         raise FleetError("fleet: no running session %s on this computer." % target)
-    account = member.get("account") if member else entry.get("account")
+    account = entry.get("account")
     return {"id": entry.get("id") or str(entry.get("sessionId") or "")[:8], "sessionId": entry.get("sessionId"),
             "kind": entry.get("kind"), "pid": entry.get("pid"),
-            "folder": (member or {}).get("folder") or entry.get("cwd") or os.path.expanduser("~"),
-            "account": fc.account_dir(account), "default_account": fc.is_default_account(account),
-            "label": "%s/%s" % (rec["name"], member["short"]) if member else (entry.get("name") or target),
-            "cluster": rec["name"] if rec else None, "member": member["short"] if member else None}
+            "folder": entry.get("cwd") or os.path.expanduser("~"),
+            "account": fl.account_dir(account), "default_account": fl.is_default_account(account),
+            "label": entry.get("name") or target}
 
 
 def command_line(s):

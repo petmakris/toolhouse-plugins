@@ -7,9 +7,7 @@
    "kind": "bg",
    "state": "working",
    "where": "bg",
-   "cwd": "/home/me/hub",
-   "cluster": "today-abc",
-   "member": "manager"
+   "cwd": "/home/me/hub"
   },
   {
    "id": "2b4c8d11",
@@ -18,9 +16,7 @@
    "kind": "bg",
    "state": "done",
    "where": "bg",
-   "cwd": "/home/me/work/abc-250",
-   "cluster": "today-abc",
-   "member": "250"
+   "cwd": "/home/me/work/abc-250"
   },
   {
    "id": "3c5d7e22",
@@ -29,9 +25,7 @@
    "kind": "bg",
    "state": "blocked",
    "where": "bg",
-   "cwd": "/home/me/work/abc-195",
-   "cluster": "today-abc",
-   "member": "195"
+   "cwd": "/home/me/work/abc-195"
   },
   {
    "id": "4d6e6f33",
@@ -40,9 +34,7 @@
    "kind": "bg",
    "state": "working",
    "where": "bg",
-   "cwd": "/home/me/work/abc-346",
-   "cluster": "today-abc",
-   "member": "346"
+   "cwd": "/home/me/work/abc-346"
   },
   {
    "id": "5e7f5a44",
@@ -51,9 +43,7 @@
    "kind": "bg",
    "state": "idle",
    "where": "bg",
-   "cwd": "/home/me/work/abc-380",
-   "cluster": "today-abc",
-   "member": "380"
+   "cwd": "/home/me/work/abc-380"
   },
   {
    "id": "9a8b7c66",
@@ -62,9 +52,7 @@
    "kind": "cli",
    "state": "idle",
    "where": "tmux",
-   "cwd": "/home/me/notes",
-   "cluster": null,
-   "member": null
+   "cwd": "/home/me/notes"
   }
  ]
 }

@@ -19,8 +19,7 @@
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true"></span><h1>Fleet</h1></div>
   <div class="tabs" role="tablist" aria-label="Views">
-    <button type="button" role="tab" id="tab-clusters" aria-selected="true" aria-controls="view-clusters">Clusters</button>
-    <button type="button" role="tab" id="tab-sessions" aria-selected="false" aria-controls="view-sessions">Sessions</button>
+    <button type="button" role="tab" id="tab-sessions" aria-selected="true" aria-controls="view-sessions">Sessions</button>
     <button type="button" role="tab" id="tab-profiles" aria-selected="false" aria-controls="view-profiles">Profiles</button>
     <button type="button" role="tab" id="tab-logins" aria-selected="false" aria-controls="view-logins">Compare logins</button>
     <button type="button" role="tab" id="tab-skills" aria-selected="false" aria-controls="view-skills">Skills</button>
@@ -29,11 +28,7 @@
 </header>
 <div id="notices" role="status"></div>
 <main id="views">
-  <section class="view" id="view-clusters" role="tabpanel" aria-labelledby="tab-clusters">
-    <div id="c-msg" role="status" class="toast"></div>
-    <div id="clusters"></div>
-  </section>
-  <section class="view" id="view-sessions" role="tabpanel" aria-labelledby="tab-sessions" hidden>
+  <section class="view" id="view-sessions" role="tabpanel" aria-labelledby="tab-sessions">
     <div id="s-msg" role="status" class="toast"></div>
     <section class="card">
       <div class="card-head"><h3>Sessions</h3><span class="count" id="n-sessions"></span>

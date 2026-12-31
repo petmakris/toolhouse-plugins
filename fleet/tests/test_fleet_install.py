@@ -8,7 +8,7 @@ def run(tmp_path, os_name, ghostty):
     b = tmp_path / "bin"; b.mkdir(); home = tmp_path / "home"; home.mkdir()
     log = tmp_path / "log"; log.write_text("")
     for name, body in {"fleet": f'echo "fleet $*" >> {log}', "@service": f'echo "@service $*" >> {log}', "lsof": "exit 1",
-                       "@devdomains": '[ "$1" = url ] && echo https://fleet.desk.example.com || true'}.items():
+                       "@devdomains": '[ "$1" = url ] && echo https://sessions.desk.example.com || true'}.items():
         (b / name).write_text(f"#!/bin/sh\n{body}\n"); (b / name).chmod(0o755)
     app = tmp_path / "Ghostty.app"
     if ghostty:
@@ -21,8 +21,8 @@ def run(tmp_path, os_name, ghostty):
 
 def test_with_ghostty_the_page_is_a_service_under_both_names(tmp_path):
     log, ui = run(tmp_path, "Darwin", True)
-    assert "@service install fleet-ui com.petros.fleet-ui" in log and "@service route fleet 8797" in log
-    assert json.loads(ui.read_text())["hosts"] == ["fleet.desk.example.com", "fleet.desk"]
+    assert "@service install fleet-ui com.petros.fleet-ui" in log and "@service route sessions 8797" in log
+    assert json.loads(ui.read_text())["hosts"] == ["sessions.desk.example.com", "sessions.desk"]
 
 
 def test_without_ghostty_only_the_command_is_installed(tmp_path):
@@ -47,7 +47,7 @@ def update(tmp_path, unit, running):
     args = f"python3 {folders[running]}/bin/../fleet.py ui --port 8797" if running else ""
     for name, body in {"claude": f"cat {tmp_path / 'listing.json'}", "@service": f'echo "@service $*" >> {log}',
                        "lsof": f'[ -n "{args}" ] && echo 4242 || exit 1', "ps": f'echo "{args}"',
-                       "@devdomains": '[ "$1" = url ] && echo https://fleet.desk.example.com || true'}.items():
+                       "@devdomains": '[ "$1" = url ] && echo https://sessions.desk.example.com || true'}.items():
         (b / name).write_text(f"#!/bin/sh\n{body}\n"); (b / name).chmod(0o755)
     (tmp_path / "Ghostty.app").mkdir()
     if unit:
