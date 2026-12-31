@@ -138,7 +138,7 @@ def resolve(target):
     line when the session cannot be opened, and FleetError (exit 2) for a target that is not an 8-hex id."""
     if not isinstance(target, str) or not ID_RE.match(target):
         raise FleetError("fleet: %r is not a target: give an exact 8-hex id." % (target,), 2)
-    agents, answered = fl.live([fl.account_dir(None)])
+    agents, answered = fl.live(fl.accounts())
     if not any(answered.values()):
         raise FleetError("fleet: cannot read the session list (`claude agents --json` did not answer).")
     entry = next((e for e in agents.values() if e.get("id") == target

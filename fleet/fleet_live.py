@@ -36,6 +36,19 @@ def account_env(account, base=None):
     return env
 
 
+def accounts(home=None):
+    """Every account folder of this computer: `~/.claude` first, then each `~/.claude-*` folder that holds a
+    `settings.json` or a `.claude.json`. Account folders that share one session list give the same sessions, which
+    `live` merges by sessionId."""
+    home = home or os.path.expanduser("~")
+    out = [os.path.join(home, ".claude")]
+    for n in sorted(n for n in os.listdir(home) if n.startswith(".claude-")):
+        d = os.path.join(home, n)
+        if os.path.isdir(d) and any(os.path.isfile(os.path.join(d, f)) for f in ("settings.json", ".claude.json")):
+            out.append(d)
+    return out
+
+
 def live(accounts):
     """`claude agents --json` run once per account folder and merged by sessionId -> ({sessionId: entry},
     {account: bool answered}). The list is shared only between account folders whose `jobs` and `sessions` are

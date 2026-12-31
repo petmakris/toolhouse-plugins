@@ -173,10 +173,10 @@ KIND_WORDS = {"background": "bg", "bg": "bg", "interactive": "cli"}
 
 
 def sessions_rows():
-    """The live sessions of this computer: `claude agents --json` for the default account. -> [{id, sessionId, name,
+    """The live sessions of this computer: `claude agents --json` for every account folder (fleet_live.accounts). -> [{id, sessionId, name,
     kind, state, where, cwd, pid, startedAt}], newest first. Raises FleetError when no list answered."""
     import fleet_live as fl
-    agents, answered = fl.live([fl.account_dir(None)])
+    agents, answered = fl.live(fl.accounts())
     if not any(answered.values()):
         raise FleetError("fleet: cannot read the session list (`claude agents --json` did not answer).")
     interactive = [e for e in agents.values() if e.get("pid") and e.get("kind") not in ("background", "bg")]

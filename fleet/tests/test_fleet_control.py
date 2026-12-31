@@ -255,3 +255,13 @@ def test_no_module_reads_claudes_jobs_daemon_or_sessions_folders():
     for name in os.listdir(ROOT):
         if name.endswith(".py") and name != "fleet_page.py":  # the page's /api/sessions is a route, not a folder
             assert not pat.search(open(os.path.join(ROOT, name)).read()), name
+
+
+def test_every_account_folder_is_asked_and_a_shared_session_is_listed_once(tmp_path):
+    import fleet_live
+    home = str(tmp_path)
+    for d, f in ((".claude", "settings.json"), (".claude-b", "settings.json"), (".claude-c", ".claude.json"),
+                 (".claude-tool", "notes.txt")):
+        os.makedirs(os.path.join(home, d), exist_ok=True)
+        open(os.path.join(home, d, f), "w").close()
+    assert fleet_live.accounts(home) == [os.path.join(home, n) for n in (".claude", ".claude-b", ".claude-c")]
