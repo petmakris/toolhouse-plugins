@@ -101,6 +101,15 @@ def test_a_start_command_adds_its_plugin_folders_in_every_folder_but_not_to_a_jo
     assert not cell(a, "@main", "job", "work-skills")["on"]
 
 
+def test_a_start_command_adds_its_servers_and_no_other_command_has_them():
+    conf = dict(CONF, commands=CONF["commands"] + [
+        {"name": "@ledger", "dir": "~/.claude", "about": "Ledger.", "servers": ["ledger-next"]}])
+    a = st.build(conf, PDATA, ACCOUNTS, SOURCES)
+    assert next(c for c in a["commands"] if c["name"] == "@ledger")["adds"] == ["ledger-next"]
+    assert cell(a, "@ledger", "", "ledger-next")["on"] and cell(a, "@ledger", "home", "ledger-next")["on"]
+    assert cell(a, "@main", "", "ledger-next")["forms"] == {"mcp:ledger-next": "not-added"}
+
+
 def test_a_profile_turns_tools_off_and_on_and_adds_servers():
     a = answer()
     assert cell(a, "@main", "home", "Calendar")["forms"] == {"mcp:claude_ai_Calendar": "off-profile"}

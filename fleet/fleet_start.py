@@ -16,7 +16,8 @@ The start commands live only in the machine's profiles.json, never in this repos
      "jobs": ["@work"], "job_profile": "job"}
 
 `dir` is the login's config folder, `about` one plain sentence, `adds` the plugin folders the command adds in every
-folder. `jobs` names the commands whose logins background jobs run on and `job_profile` the profile such a job
+folder. An optional `servers` names the MCP servers the command adds with `--mcp-config` (`{"name": "@notes",
+"dir": "~/.claude", "servers": ["notes-next"]}`); a session started another way has none of them. `jobs` names the commands whose logins background jobs run on and `job_profile` the profile such a job
 gets; a job takes nothing from a start command's `adds`. Two more optional keys:
 
     {"prefer": {"office": "@work"}, "hints": {"browser-a": "a browser with nothing signed in"}}
@@ -61,7 +62,8 @@ def commands_of(conf):
         if isinstance(c, dict) and isinstance(c.get("name"), str) and isinstance(c.get("dir"), str) \
                 and c["name"] and c["dir"] and not any(o["name"] == c["name"] for o in out):
             out.append({"name": c["name"], "dir": c["dir"].rstrip("/") or "/",
-                        "about": c["about"] if isinstance(c.get("about"), str) else "", "adds": _strings(c.get("adds"))})
+                        "about": c["about"] if isinstance(c.get("about"), str) else "", "adds": _strings(c.get("adds")),
+                        "servers": _strings(c.get("servers"))})
     return out
 
 
@@ -105,11 +107,11 @@ def forms_of(profile_data, accounts, sources, commands, default_dirs):
             forms.append({"id": "mcp:" + r["id"], "kind": "connector" if conn else "server", "key": r["id"],
                           "name": label[len("claude.ai "):] if conn else label,
                           "cells": r.get("cells") or {}, "skills": 0})
-    for p in profile_data.get("profiles") or []:
-        for name in p.get("mcpServers") or []:
-            key = re.sub(r"[^A-Za-z0-9_-]", "_", name.strip())
-            if not any(f["id"] == "mcp:" + key for f in forms):
-                forms.append({"id": "mcp:" + key, "kind": "server", "key": key, "name": name, "cells": {}, "skills": 0})
+    for name in [n for p in profile_data.get("profiles") or [] for n in p.get("mcpServers") or []] \
+            + [n for c in commands for n in c["servers"]]:
+        key = re.sub(r"[^A-Za-z0-9_-]", "_", name.strip())
+        if not any(f["id"] == "mcp:" + key for f in forms):
+            forms.append({"id": "mcp:" + key, "kind": "server", "key": key, "name": name, "cells": {}, "skills": 0})
     return forms
 
 
@@ -194,9 +196,10 @@ def _server_keys(names):
     return {re.sub(r"[^A-Za-z0-9_-]", "_", n.strip()) for n in names}
 
 
-def word(form, login, profile, adds, default_dirs):
+def word(form, login, profile, adds, default_dirs, servers=()):
     """The one word for a form: login is the config folder's name in the accounts answer, profile a profile dict or
-    None for a folder with no profile, adds the plugin folders the start command adds."""
+    None for a folder with no profile, adds the plugin folders the start command adds, servers the MCP servers it
+    adds."""
     kind, key = form["kind"], form["key"]
     if kind == "dir":
         dirs = profile.get("pluginDirs") or [] if profile else default_dirs
@@ -214,8 +217,10 @@ def word(form, login, profile, adds, default_dirs):
         return "on" if cell == "on" else "login-off"
     if profile and key in _server_keys(profile.get("mcpServers") or []):
         return "on"
+    if kind == "server" and key in _server_keys(servers):
+        return "on"
     if not form.get("cells"):
-        return "not-added"  # a server only a profile's --mcp-config brings
+        return "not-added"  # a server only a profile's or a start command's --mcp-config brings
     if cell == "absent":
         return "no-login"
     if cell == "denied":
@@ -263,9 +268,10 @@ def build(conf, profile_data, accounts, sources=None):
             if is_job and c["name"] not in jobs:
                 continue
             adds = [] if is_job else c["adds"]
+            servers = [] if is_job else c["servers"]
             cell = per.setdefault(name, {})
             for t in tools:
-                words = {f["id"]: word(f, login, p, adds, default_dirs) for f in t["forms"]}
+                words = {f["id"]: word(f, login, p, adds, default_dirs, servers) for f in t["forms"]}
                 on = [fid for fid, w in words.items() if w == "on"]
                 cell[t["id"]] = {"on": bool(on), "forms": words}
                 if on:
@@ -306,7 +312,7 @@ def build(conf, profile_data, accounts, sources=None):
         "configured": bool(profile_data.get("configured")), "home": home,
         "hasCommands": bool(commands),
         "commands": [{"name": c["name"], "dir": _tilde(c["dir"], home), "about": c["about"], "job": c["name"] in jobs,
-                      "adds": names({"dir:" + d for d in c["adds"]}), "known": _tilde(c["dir"], home) in logins}
+                      "adds": names({"dir:" + d for d in c["adds"]} | {"mcp:" + k for k in _server_keys(c["servers"])}), "known": _tilde(c["dir"], home) in logins}
                      for c in commands],
         "noCommand": [n for n in logins if not any(_tilde(c["dir"], home) == n for c in commands)],
         "jobProfile": job_profile,
