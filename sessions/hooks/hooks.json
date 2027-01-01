@@ -1,0 +1,16 @@
+{
+  "description": "Sessions: on each prompt, name.sh hands Claude Code a name set with `sessions name`, asks an unnamed interactive session to name itself, and points the `sessions` command at the plugin after an update. It exits at once when it has nothing to do.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/name.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

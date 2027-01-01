@@ -6,11 +6,6 @@
   },
   "plugins": [
     {
-      "name": "fleet",
-      "source": "./fleet",
-      "description": "This computer's Claude Code sessions: the live list, a name for every unnamed session, a Ghostty tab into any session, and which launch profile, login and skills each folder and account get, on a local page or from the CLI. Requires Python 3.9+."
-    },
-    {
       "name": "icons",
       "source": "./icons",
       "description": "Find, choose, draw and embed icons and pictures from one shared library: `icons find`, `icons embed`, `icons export`, and a picker page. Requires uv and Python 3.9+."
@@ -24,6 +19,11 @@
       "name": "pages",
       "source": "./pages",
       "description": "Read Claude's long answers in a browser and comment on any block; Claude rewrites that block in place (/annotate). Also explains a user interface part by part as one HTML page (/spotlight), builds and reviews slide decks (/slides), draws a feature's data flow (/dataflow), shows one Java object filled with real values (/specimen), shows a set of screenshots as one canvas that pans and zooms (/canvas, /journey) and gives you one drawing pad at a fixed link (/draw). Requires Python 3.9+ on PATH and uv; most skills also need the separately-installed webcompanion daemon (run /annotate-doctor to check or install it). /slides does not use the daemon."
+    },
+    {
+      "name": "sessions",
+      "source": "./sessions",
+      "description": "This computer's Claude Code sessions: the live list, a name for every unnamed session, a Ghostty tab into any session, and which launch profile, login and skills each folder and account get, on a local page or from the CLI. Requires Python 3.9+."
     },
     {
       "name": "talk",

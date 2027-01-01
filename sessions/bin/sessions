@@ -1,0 +1,5 @@
+#!/bin/sh
+# sessions: the sessions of this computer (sessions.py).
+# Follows a link (~/.local/bin/sessions) back to this folder.
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+exec python3 "$here/../sessions.py" "$@"
