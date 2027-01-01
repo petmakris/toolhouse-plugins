@@ -3,15 +3,15 @@
   "files": [
    {
     "bytes": 884,
-    "file": "<tmp>/fleet/machine-main.webp",
+    "file": "<tmp>/demo/machine-main.webp",
     "licence": "generated",
     "ref": "shared-clay/key",
     "sha256": "95af3882204522ac5fae6c7b0dbddb81ce820ff0e49f069c58f5816f37e00b95",
     "size": 128
    }
   ],
-  "licences": "<tmp>/fleet/LICENCES.txt",
-  "lock": "<tmp>/fleet/icons.lock.json"
+  "licences": "<tmp>/demo/LICENCES.txt",
+  "lock": "<tmp>/demo/icons.lock.json"
  },
  "exit": 0
 }

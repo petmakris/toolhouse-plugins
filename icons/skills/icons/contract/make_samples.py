@@ -3,7 +3,7 @@
 lomem's fake CLI and its zod schemas copy these files with a recorded sha256 (design 16.10), and
 `tests/test_contract.py` runs this generator again and fails when a verb's answer no longer matches its
 sample. Values that change from run to run (folders, request ids, commits, times) are written as
-placeholders: `<tmp>`, `r-0000`, `<commit>`, `<time>`.
+placeholders: `<tmp>`, `r-0000`, `<commit>`, `<time>`, `<month>`.
 
 Run: `uv run --with pillow==11.3.0 --with numpy==2.0.2 python -m skills.icons.contract.make_samples`
 """
@@ -31,6 +31,7 @@ def normalise(obj, tmp, times=True):
     text = re.sub(r'"(commit|library_commit)": "[0-9a-f]{6,}"', r'"\1": "<commit>"', text)
     if times:
         text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(Z|[+-]\d\d:\d\d)", "<time>", text)
+        text = re.sub(r'"month": "\d{4}-\d\d"', '"month": "<month>"', text)  # spend names the month it runs in
     text = re.sub(r'"(python)": "[0-9.]+"', r'"\1": "<python>"', text)
     return json.loads(text)
 
@@ -80,7 +81,7 @@ def collect(tmp):
         call("find-one-style", ["find", "camera", "wallet", "bank", "--one-style"])
         call("get-data-uri", ["get", "billpod-categories/dentist", "--size", "128", "--as", "data-uri"])
         call("get-out", ["get", "fluent/watch", "--built", "--out", os.path.join(tmp, "app", "movementSource.webp")])
-        call("export", ["export", "shared-clay/key", "--name", "machine-main", "--to", os.path.join(tmp, "fleet")])
+        call("export", ["export", "shared-clay/key", "--name", "machine-main", "--to", os.path.join(tmp, "demo")])
         page = os.path.join(tmp, "mock.html")
         open(page, "w").write('<!doctype html><img src="icon:billpod-categories/dentist?size=48">\n')
         call("embed-check-before", ["embed", page, "--check"])

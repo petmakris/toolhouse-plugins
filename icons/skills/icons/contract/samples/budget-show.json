@@ -87,7 +87,7 @@
     "images": 0,
     "kept": 0,
     "kept_usd": 0.0,
-    "month": "2026-12",
+    "month": "<month>",
     "not_kept_usd": 0.0,
     "per_kept": null,
     "retries_naming_usd": 0.0,

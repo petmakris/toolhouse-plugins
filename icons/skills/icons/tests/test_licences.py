@@ -90,7 +90,7 @@ def test_export_writes_licences_and_the_lock(env):
 
 
 def test_export_renames_one_picture_and_check_folder_catches_a_hand_edit(env):
-    to = env["tmp"] / "fleet"
+    to = env["tmp"] / "demo"
     run(["export", "shared-clay/key", "--name", "machine-main", "--to", str(to)])
     assert (to / "machine-main.webp").is_file()
     (to / "machine-main.webp").write_bytes(b"edited")

@@ -146,12 +146,12 @@ def test_uses_reads_the_consumers_locks(env):
     (app / "packages" / "used.json").write_text(json.dumps({"entries": {"mealy/movementSource": {
         "ref": "fluent/watch", "lib": "1.0", "sha256": "9c1e04aa", "size": 128, "family": "Fluent 3D", "licence": "mit"}}}))
     json.dump([{"app": "lomem", "repo": str(app), "lock": "packages/used.json"},
-               {"app": "fleet", "repo": str(env["tmp"] / "fleet"), "lock": "ui/icons.lock.json"}],
+               {"app": "demo", "repo": str(env["tmp"] / "demo"), "lock": "ui/icons.lock.json"}],
               open(os.path.join(env["lib"], "consumers.json"), "w"))
     code, data, _ = run_json(["uses", "fluent/watch"])
     assert data["uses"] == [{"app": "lomem", "key": "mealy/movementSource", "ref": "fluent/watch", "sha256": "9c1e04aa",
                              "lock": "packages/used.json"}]
-    assert data["none"] == ["fleet"]
+    assert data["none"] == ["demo"]
 
 
 def test_up_mounts_the_library_serves_the_page_and_says_the_worker_is_down(env):
