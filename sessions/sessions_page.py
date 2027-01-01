@@ -34,6 +34,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import sessions
+import sessions_gate
 from sessions import SessionsError, sessions_home, log_line
 
 
@@ -589,7 +590,7 @@ def make_handler(backend, token):
             if why:
                 self.send_json(403, {"error": why})
                 return True
-            if not request_token_ok(self.headers, token):
+            if not request_token_ok(self.headers, token) and not sessions_gate.admits(self.headers):
                 if urlparse(self.path).path == "/":
                     self.send_body(401, "text/html; charset=utf-8", sign_in_page(False))
                     return True

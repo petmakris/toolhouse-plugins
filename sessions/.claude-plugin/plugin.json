@@ -1,6 +1,6 @@
 {
   "name": "sessions",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "This computer's Claude Code sessions: the live list, a name for every unnamed session, a Ghostty tab into any session, and which launch profile, login and skills each folder and account get, on a local page or from the CLI. Requires Python 3.9+.",
   "author": {
     "name": "Petros Makris",
