@@ -217,6 +217,19 @@ def test_a_description_replaces_a_folded_block_and_quotes_what_yaml_would_misrea
         ctl.set_typed("no frontmatter\n", True)
 
 
+@pytest.mark.parametrize("desc", ['Use "house" style: pages', "A back\\slash: here", 'Say "hi"', "It's: fine", "'quoted'"])
+def test_a_description_reads_back_as_it_was_written_and_saving_it_again_changes_nothing(desc):
+    text = ctl.set_description("---\nname: n\ndescription: old\n---\nbody\n", desc)
+    read = sk.frontmatter(text)[0]["description"]
+    assert read == desc
+    assert ctl.set_description(text, read) == text
+
+
+def test_a_quoted_description_over_several_lines_reads_without_its_quotes():
+    fm = sk.frontmatter('---\nname: n\ndescription: "first line\n  second \\"line\\""\nnext: \'it\'\'s\'\n---\nbody\n')[0]
+    assert fm["description"] == 'first line second "line"' and fm["next"] == "it's"
+
+
 def test_a_file_edit_shows_a_diff_needs_the_text_it_was_read_from_and_changes_the_cost(acct):
     kit = "~/projects/kit/skills/kit-skill"
     got = op("file", path=kit + "/SKILL.md")
@@ -405,3 +418,15 @@ def test_a_plugin_from_a_marketplace_that_is_a_local_folder_is_your_own_and_a_gi
         "local": {"source": {"source": "directory", "path": os.path.join(acct, "projects", "kit")}}})
     by = sources(sk.scan(ctx()))
     assert by["alpha"]["own"] is False and by["kit"]["own"] is True
+
+
+def test_commit_refuses_a_file_edited_again_after_the_page_saved_it(acct):
+    kit_root = os.path.join(acct, "projects", "kit")
+    git_init(kit_root)
+    md = os.path.join(kit_root, "skills", "kit-skill", "SKILL.md")
+    r = do([{"kind": "description", "skill": "~/projects/kit/skills/kit-skill", "text": "Shorter"}])
+    with open(md, "a") as f:
+        f.write("another session's unfinished line\n")
+    assert "changed again" in op("commit", id=r["id"], message="skills: kit-skill description shorter")["error"]
+    head = subprocess.run(["git", "-C", kit_root, "log", "-1", "--format=%s"], capture_output=True, text=True).stdout.strip()
+    assert head == "init" and "unfinished line" in open(md).read()  # nothing new was committed

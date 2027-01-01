@@ -64,6 +64,7 @@ def test_rows_say_what_each_account_has_and_mark_the_ones_that_differ():
     assert rows[("mcp", "chat")]["cells"] == {"a": "absent", "b": "denied"}
     assert rows[("skill", "x|s")]["cells"] == {"a": "typed only", "b": "off"}
     assert d["accounts"][0] == {"name": "a", "shared": ["a2"], "bad": ""}
+    assert d["accounts"][1]["bad"] == "claude mcp list failed"  # the column head says which command failed
     assert d["differ"] == sum(r["differs"] for r in d["rows"]) == 4
     assert any("b: its MCP servers could not be read" in n for n in d["notes"])
 

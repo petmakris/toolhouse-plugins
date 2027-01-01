@@ -115,5 +115,6 @@
  "toolsError": null,
  "auditFindings": null,
  "auditHint": "",
- "home": "/home/me"
+ "home": "/home/me",
+ "jobProfile": "job"
 }

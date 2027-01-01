@@ -113,7 +113,7 @@ def test_the_joined_answer_is_served_and_its_page_files_too(server):
     assert data["results"]["@main"]["personal"][mail["id"]] == {"on": False, "forms": {"mcp:claude_ai_Mail": "off-profile"}}
     assert data["results"]["@second"][""][mail["id"]]["forms"] == {"mcp:claude_ai_Mail": "sign-in"}
     assert server("/api/start?refresh=1")[0] == 200
-    for name in ("/grid.js", "/grid.css"):
+    for name in ("/grid.js", "/grid.css", "/kit.css"):
         assert server(name, raw=True)[0] == 200, name
 
 
@@ -313,6 +313,20 @@ def test_the_page_without_the_cookie_is_a_sign_in_form(server):
     assert b'<form method="post" action="/login">' in body and b'name="password"' in body and b"not right" not in body
 
 
+def test_the_sign_in_form_stays_light_and_its_button_text_is_readable(server):
+    import re
+    _, _, body = raw(server.srv, "GET", "/")
+    css = body.decode()
+    assert 'name="color-scheme" content="light"' in css and "prefers-color-scheme" not in css
+
+    def lum(hex6):
+        c = [int(hex6[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    accent = re.search(r"--accent:#([0-9a-f]{6})", css).group(1)
+    assert 1.05 / (lum(accent) + 0.05) >= 4.5  # the button's text is white
+
+
 def test_typing_the_password_signs_in_and_a_wrong_one_says_so(server, monkeypatch):
     monkeypatch.setattr(sessions_page.time, "sleep", lambda s: None)
     form = {"Content-Type": "application/x-www-form-urlencoded"}
@@ -342,3 +356,109 @@ def test_serving_many_requests_leaves_the_open_descriptor_count_flat(server):
         for p in paths:
             server(p, raw=True)
     assert fds() <= before + 3, (before, fds())
+
+
+def test_a_wrong_sign_in_link_shows_the_sign_in_form_and_the_form_stays_light(server):
+    for path in ("/login", "/login?t=wrong"):
+        code, h, body = raw(server.srv, "GET", path)
+        assert code == 401 and "Set-Cookie" not in h and h["Content-Type"].startswith("text/html"), path
+        assert b'<form method="post" action="/login">' in body and b"sign-in link" in body, path
+    assert b"prefers-color-scheme" not in body and b"color-scheme:light" in body
+
+
+def test_the_shared_controls_have_a_stylesheet_the_page_links_and_serves(server):
+    html = open(os.path.join(UI, "index.html")).read()
+    assert '<link rel="stylesheet" href="/kit.css">' in html and server("/kit.css", raw=True)[0] == 200
+    css = open(os.path.join(UI, "kit.css")).read()
+    for cls in (".dd-menu", ".tgl-track", ".tgl-knob", ".s-seg button", ".dd-btn"):  # what kit.js builds
+        assert cls in css, cls
+
+
+def test_every_stylesheet_rule_the_page_builds_on_is_defined(server):
+    css = "".join(server("/" + f, raw=True)[1].decode() for f in ("kit.css", "app.css", "skills.css", "accounts.css", "grid.css"))
+    for sel in (".st-bar {", ".tgl {", ".tgl-knob {", ".dd-menu {", ".dd-btn {"):
+        assert sel in css, sel
+    assert "position: fixed" in css.split(".st-bar {")[1].split("}")[0]
+    assert "position: fixed" in css.split(".dd-menu {")[1].split("}")[0]
+
+
+# ---------------------------------------------------------------- the fixture copy walks a whole Skills save
+
+def skills_op(server, **op):
+    return server.post("/api/skills/op", dict(op, machine="this-computer"))
+
+
+def test_the_fixture_skills_ops_answer_as_the_real_control_does(server):
+    change = {"kind": "plugin", "cfg": "~/.claude", "id": "notes@market", "on": False}
+    code, prev = skills_op(server, op="preview", changes=[change])
+    assert code == 200 and {"token", "items", "files", "settings", "cost", "warnings"} <= set(prev), prev
+    assert prev["settings"] and prev["items"] and prev["files"] == []
+    assert skills_op(server, op="apply", changes=[change], token="stale")[0] == 400
+    code, done = skills_op(server, op="apply", changes=[change], token=prev["token"])
+    assert code == 200 and done["all_ok"] is True and [c["ok"] for c in done["confirmed"]] == [True]
+    last = server("/api/skills")[1]["machines"][0]["last"]
+    assert last["id"] == done["id"] and last["files"] == []
+    assert skills_op(server, op="undo", id="c0")[0] == 400
+    code, undone = skills_op(server, op="undo", id=done["id"])
+    assert code == 200 and undone["confirmed"] == []
+    assert server("/api/skills")[1]["machines"][0]["last"] is None
+
+
+def test_the_fixture_gives_a_skill_file_s_text_and_commits_a_saved_edit(server):
+    path = "~/projects/my-env/claude/skills/cleanup/SKILL.md"
+    code, got = skills_op(server, op="file", path=path)
+    assert code == 200 and got["text"].startswith("---\nname: cleanup\n") and got["base"] and got["repo"]
+    assert skills_op(server, op="file", path="~/nope.md")[0] == 400
+    change = {"kind": "file", "path": path, "text": got["text"] + "one more line\n", "base": got["base"]}
+    prev = skills_op(server, op="preview", changes=[change])[1]
+    assert prev["files"][0]["path"] == path and "+one more line" in prev["files"][0]["diff"]
+    done = skills_op(server, op="apply", changes=[change], token=prev["token"])[1]
+    last = server("/api/skills")[1]["machines"][0]["last"]
+    assert last["files"][0]["clean_before"] is True and last["files"][0]["committed"] == ""
+    assert skills_op(server, op="commit", id=done["id"], message="two\nlines")[0] == 400
+    code, com = skills_op(server, op="commit", id=done["id"], message="cleanup: one more line")
+    assert code == 200 and com["commits"][0]["repo"] == got["repo"]
+    assert server("/api/skills")[1]["machines"][0]["last"]["files"][0]["committed"]
+    assert skills_op(server, op="commit", id=done["id"], message="again")[0] == 400
+
+
+def test_the_fixture_has_a_plugin_setting_of_every_control_kind():
+    src = json.load(open(os.path.join(UI, "fixtures", "skills.json")))["machines"][0]["c"]
+    settings = [d for s in src for d in s.get("settings") or []]
+    assert any(d["type"] == "boolean" for d in settings)
+    assert any(2 <= len(d.get("options") or []) <= 4 for d in settings)
+    assert any(len(d.get("options") or []) > 4 for d in settings)
+    used = {k for s in src for sk in s["c"] for k in sk.get("uses") or []}
+    assert used & {d["key"] for d in settings}
+
+
+def test_every_shared_control_has_a_style_in_a_stylesheet_the_page_links():
+    import re
+    html = open(os.path.join(UI, "index.html")).read()
+    css = "".join(open(os.path.join(UI, h.lstrip("/"))).read() for h in re.findall(r'<link rel="stylesheet" href="([^"]+)"', html))
+    styled = set(re.findall(r"\.([A-Za-z][\w-]*)", css))
+    kit = {c for attr in re.findall(r'class: "([^"]*)"', open(os.path.join(UI, "kit.js")).read()) for c in attr.split()}
+    # the option buttons and icon buttons of the Skills and Logins tabs use the same shared classes
+    used = kit | {"s-seg", "ic-btn"}
+    assert used - styled == set()
+
+
+def test_the_fixture_skills_ops_refuse_what_the_real_control_refuses(server):
+    skill = "~/projects/my-env/claude/skills/cleanup"
+    for changes in ([], [{"kind": "nope"}], [{"kind": "plugin", "cfg": "~/.claude-none", "id": "notes@market", "on": False}],
+                    [{"kind": "file", "path": "~/nope.md", "text": "x"}],
+                    [{"kind": "file", "path": "~/projects/my-env/claude/skills/cleanup/SKILL.md"}]):
+        assert skills_op(server, op="preview", changes=changes)[0] == 400, changes
+    assert skills_op(server, op="nope")[0] == 400
+    changes = [{"kind": "description", "skill": skill, "text": "Prune this computer's skills."},
+               {"kind": "mode", "cfg": "~/.claude", "skill": skill, "mode": "typed"}]
+    prev = skills_op(server, op="preview", changes=changes)[1]
+    assert "+description: Prune this computer's skills." in prev["files"][0]["diff"] and len(prev["settings"]) == 1
+    done = skills_op(server, op="apply", changes=changes, token=prev["token"])[1]
+    for msg in ("", "x" * 201):
+        assert skills_op(server, op="commit", id=done["id"], message=msg)[0] == 400
+    code, com = skills_op(server, op="commit", id=done["id"], message="cleanup: a shorter description", push=True)
+    assert code == 200 and com["commits"][0]["pushed"] is True
+    plugin = [{"kind": "plugin", "cfg": "~/.claude", "id": "notes@market", "on": False}]
+    done = skills_op(server, op="apply", changes=plugin, token=skills_op(server, op="preview", changes=plugin)[1]["token"])[1]
+    assert skills_op(server, op="commit", id=done["id"], message="nothing to commit")[0] == 400

@@ -49,6 +49,9 @@ def test_doctor_on_a_fresh_computer_marks_the_fixes_and_changes_nothing(fresh, c
 
 def test_install_writes_the_command_and_the_path_line_once(fresh, capsys, monkeypatch):
     assert sessions_doctor.run(fix=True) == 0
+    statuses(capsys)
+    monkeypatch.setenv("SESSIONS_LOGIN_PATH", "/usr/bin:/bin:%s" % fresh["bin"])  # what a new terminal shows after the line
+    assert sessions_doctor.run(fix=False) == 0
     out, st = statuses(capsys)
     assert st["command"] == "ok" and st["path"] == "ok", out
     shim = fresh["bin"] / "sessions"
@@ -117,3 +120,83 @@ def test_the_bin_wrapper_runs_through_a_link(tmp_path):
     os.symlink(os.path.join(ROOT, "bin", "sessions"), str(link))
     r = subprocess.run([str(link), "--help"], capture_output=True, text=True)
     assert r.returncode == 0 and "install" in r.stdout
+
+
+def test_a_bash_user_gets_the_line_in_the_file_a_login_shell_reads_and_in_bashrc(fresh, monkeypatch, tmp_path):
+    home = tmp_path / "bashhome"
+    home.mkdir()
+    (home / ".profile").write_text("# mine\n")
+    monkeypatch.delenv("SESSIONS_RC")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    assert sessions_doctor.rc_files() == [str(home / ".profile"), str(home / ".bashrc")]
+    sessions_doctor.add_to_path()
+    for f in (".profile", ".bashrc"):
+        assert sessions_doctor.MARK in (home / f).read_text(), f
+    assert not (home / ".bash_profile").exists()  # a new one would hide .profile from a login shell
+
+
+def test_doctor_does_not_call_the_path_ok_on_the_word_of_the_rc_file_alone(fresh, capsys):
+    sessions_doctor.run(fix=True)
+    out, st = statuses(capsys)
+    assert st["path"] == "warn" and "does not have it" in out  # the login shell of the test still lacks the folder
+
+
+def test_doctor_fails_when_a_new_terminal_runs_another_program_called_sessions(fresh, capsys, monkeypatch, tmp_path):
+    sessions_doctor.run(fix=True)
+    capsys.readouterr()
+    other = tmp_path / "other" / "sessions"
+    other.parent.mkdir()
+    other.write_text("#!/bin/sh\necho another\n")
+    monkeypatch.setenv("SESSIONS_LOGIN_PATH", "/usr/bin:/bin:%s" % fresh["bin"])
+    monkeypatch.setenv("SESSIONS_LOGIN_FIRST", str(other))
+    assert sessions_doctor.run(fix=True) == 1
+    out, st = statuses(capsys)
+    assert st["path"] == "FAIL" and str(other) in out
+    monkeypatch.setenv("SESSIONS_LOGIN_FIRST", str(fresh["bin"] / "sessions"))
+    assert sessions_doctor.run(fix=False) == 0
+    assert statuses(capsys)[1]["path"] == "ok"
+
+
+def test_an_alias_or_function_named_sessions_is_not_another_program(fresh, capsys, monkeypatch):
+    sessions_doctor.run(fix=True)
+    capsys.readouterr()
+    monkeypatch.setenv("SESSIONS_LOGIN_PATH", "/usr/bin:/bin:%s" % fresh["bin"])
+    monkeypatch.setenv("SESSIONS_LOGIN_FIRST", "alias sessions='~/.local/bin/sessions'")
+    assert sessions_doctor.run(fix=False) == 0
+
+
+def _two_versions(tmp_path):
+    """A fake `claude plugin list --json` that lists an older sessions plugin before the newer one (project scope first,
+    as Claude Code lists them), each folder with a runnable bin/sessions."""
+    old = tmp_path / "cache" / "0.12.0"
+    (old / "bin").mkdir(parents=True)
+    (old / "bin" / "sessions").write_text("#!/bin/sh\necho old\n")
+    (old / "bin" / "sessions").chmod(0o755)
+    listed = [{"id": "sessions@market", "version": "0.12.0", "scope": "project", "enabled": True, "installPath": str(old)},
+              {"id": "sessions@market", "version": "0.13.0", "scope": "user", "enabled": True, "installPath": ROOT}]
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (tmp_path / "plugins.json").write_text(json.dumps(listed))
+    (fake / "claude").write_text("#!/bin/sh\ncat '%s'\n" % (tmp_path / "plugins.json"))
+    (fake / "claude").chmod(0o755)
+    return fake
+
+
+def test_doctor_names_the_newest_installed_plugin_version(world, monkeypatch, tmp_path):  # noqa: F811
+    fake = _two_versions(tmp_path)
+    monkeypatch.setenv("SESSIONS_CLAUDE_BIN", str(fake / "claude"))
+    status, _, detail = sessions_doctor.check_plugin()
+    assert status == "ok" and "0.13.0" in detail and "0.12.0" not in detail
+
+
+def test_the_command_finds_the_newest_plugin_after_an_update_moves_it(fresh, capsys, tmp_path):
+    sessions_doctor.run(fix=True)
+    capsys.readouterr()
+    shim = fresh["bin"] / "sessions"
+    shim.write_text(shim.read_text().replace("SESSIONS_PLUGIN='%s'" % sessions_doctor.PLUGIN, "SESSIONS_PLUGIN='%s'" % (tmp_path / "gone")))
+    fake = _two_versions(tmp_path)
+    env = {"PATH": "%s:/usr/bin:/bin:%s" % (fake, os.path.dirname(sys.executable)), "HOME": str(tmp_path)}
+    r = subprocess.run([str(shim), "--help"], capture_output=True, text=True, env=env)
+    assert r.returncode == 0 and "doctor" in r.stdout, (r.stdout, r.stderr)
+    assert "SESSIONS_PLUGIN='%s'" % ROOT in shim.read_text()

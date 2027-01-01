@@ -132,7 +132,9 @@ def hook_output(hook, environ):
         title = ""
     out = {}
     chosen = st.pop("chosen", None)
-    if chosen and chosen != title:
+    # A name the user gave (/rename, `claude -n`) is never changed: only an empty title, Claude Code's own cut-short
+    # one (title is "" above) or a name a hook gave is replaced.
+    if chosen and chosen != title and (not title or by == "hook"):
         out["sessionTitle"] = chosen
         title, by = chosen, "hook"
     interactive = environ.get("CLAUDE_CODE_ENTRYPOINT") == "cli"
@@ -191,6 +193,9 @@ def hook_main(stdin=None, environ=None):
 def name_session(text, environ=None):
     """`sessions name NAME`: this session's name from its next prompt on. Returns the line to print."""
     environ = os.environ if environ is None else environ
+    if environ.get("SESSIONS_NO_NAME"):
+        raise SessionNameError("sessions: naming is off (SESSIONS_NO_NAME is set), so the hook would never apply this name. "
+                               "Unset it, or use /rename in the session.")
     sid = environ.get("CLAUDE_CODE_SESSION_ID")
     if not sid:
         raise SessionNameError("sessions: cannot tell which Claude Code session this is (no CLAUDE_CODE_SESSION_ID). "

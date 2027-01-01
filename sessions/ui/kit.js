@@ -164,7 +164,7 @@ function dropdown(label, value, options, onPick, disabled, lead, more) {
     const li = el("li", { role: "option", tabindex: "-1", "aria-selected": o.value === value ? "true" : "false", "aria-disabled": o.disabled ? "true" : null, title: o.tip || null,
       class: (o.value === value ? "sel" : "") + (o.disabled ? " off" : "") },
       el("span", { class: "dd-check" }, o.value === value ? sicon("check") : null), el("span", { class: "dd-col" }, ...face(o)),
-      o.n !== undefined ? el("span", { class: "fx-n dd-n" }, String(o.n)) : null);
+      o.n !== undefined ? el("span", { class: "dd-n" }, String(o.n)) : null);
     li.addEventListener("click", () => { if (o.disabled) return; close(); if (o.value !== value) onPick(o.value); });
     menu.append(li);
     return li;

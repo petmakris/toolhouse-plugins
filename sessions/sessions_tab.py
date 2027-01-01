@@ -141,8 +141,11 @@ def resolve(target):
     agents, answered = fl.live(fl.accounts())
     if not any(answered.values()):
         raise SessionsError("sessions: cannot read the session list (`claude agents --json` did not answer).")
-    entry = next((e for e in agents.values() if e.get("id") == target
-                  or str(e.get("sessionId") or "").startswith(target)), None)
+    # the id `sessions sessions` shows: the row's own id, else the first 8 characters of its sessionId
+    shown = [e for e in agents.values() if e.get("pid") and (e.get("id") or str(e.get("sessionId") or "")[:8]) == target]
+    if len(shown) > 1:
+        raise SessionsError("sessions: more than one running session shows the id %s." % target)
+    entry = shown[0] if shown else None
     if entry is None or not entry.get("pid"):
         raise SessionsError("sessions: no running session %s on this computer." % target)
     account = entry.get("account")

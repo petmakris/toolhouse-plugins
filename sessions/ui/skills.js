@@ -35,7 +35,7 @@ const KIND = {  // node kind -> icon, word
 };
 const SOURCE_WORD = { "plugin": "Plugin", "profile plugin dir": "Profile dir", "user skills": "User skills", "project skills": "Project skills" };
 const SHOWN_MAX = 1500;
-const SK = { data: null, nodes: [], byId: new Map(), open: new Set(), sel: null, q: "", loading: false, from: null,
+const SK = { qOpen: new Set(), hit: null, data: null, nodes: [], byId: new Map(), open: new Set(), sel: null, q: "", loading: false, from: null,
   acct: "", launch: "default", pending: new Map(), prev: new Map(), prevBusy: false, said: null, edit: null };
 const stored = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 SK.acct = stored("sessions-skills-acct", "");
@@ -94,6 +94,7 @@ function tokensOf(n, cfgIn) {
   if (!cfg) return null;
   if (n.k === "skill") {
     const src = n.p;
+    if (!loadedBy(src, m)) return null;
     if (!sourceOn(src, cfg)) return 0;
     const md = modeOf(n, cfg);
     return md === "on" ? n.tl : md === "name" ? n.tn : 0;
@@ -135,9 +136,11 @@ function shareOf(n) {
 }
 
 // What Claude reads of a thing, and when.
+const notLoaded = () => ["Not in launch " + SK.launch, "off", "The launch profile " + SK.launch + " does not load this, so it is not in its sessions"];
 function readTag(n) {
-  const cfg = cfgOf(rootOf(n));
+  const m = rootOf(n), cfg = cfgOf(m);
   if (n.k === "skill") {
+    if (cfg && !loadedBy(n.p, m)) return notLoaded();
     if (cfg && !sourceOn(n.p, cfg)) return ["Plugin off", "off", "The plugin is off for this account, so the description is not in a session"];
     if (cfg) return MODE_TAG[modeOf(n, cfg)];
     return n.typed ? MODE_TAG.typed : MODE_TAG.on;
@@ -148,7 +151,8 @@ function readTag(n) {
     return ["Script or asset", "file", "Not read as instructions"];
   }
   if (n.k === "source") {
-    if (n.kind === "profile plugin dir") return ["Profile: " + (n.profiles || []).join(", "), "opened", "Loaded by the launch profile " + (n.profiles || []).join(", ")];
+    if (cfg && !loadedBy(n, m)) return notLoaded();
+    if (n.kind === "profile plugin dir") return ["Profile: " + (n.profiles || [])[0] + ((n.profiles || []).length > 1 ? " +" + (n.profiles.length - 1) : ""), "opened", "Loaded by the launch profile " + (n.profiles || []).join(", ")];
     if (n.kind === "project skills") return ["In that folder", "opened", "Listed only in sessions started in that folder"];
     if (n.kind === "user skills") return ["Your skills", "every", "Loaded in every session of the accounts that use this folder"];
     if (n.kind === "plugin") return cfg ? (sourceOn(n, cfg) ? ["Enabled", "every", "The plugin is enabled for this account"] : ["Disabled", "off", "The plugin is installed and disabled for this account"]) : null;
@@ -194,12 +198,15 @@ function stateCell(n) {
   const cfg = cfgOf(rootOf(n)), r = readTag(n);
   if (!cfg) return tag(r);
   if (n.k === "source" && isPlugin(n)) return el("span", { class: "sk-state" }, modeSelect(n, "sk-sw"), tag(r));
-  if (n.k === "skill" && sourceOn(n.p, cfg) && !modeOptions(n).locked) return modeSelect(n, "sk-mode");
+  if (n.k === "skill" && sourceOn(n.p, cfg) && loadedBy(n.p, rootOf(n)) && !modeOptions(n).locked) return modeSelect(n, "sk-mode");
   return tag(r);
 }
 
+// A row's children are shown when it is open. While searching, the children that match are always shown; the others
+// show when the row is opened, and opening lasts until the search text changes.
+const searchShows = (n) => n.c.some((c) => SK.hit && SK.hit.has(c)) || SK.qOpen.has(n.id);
 function rowEl(n, searching, words, stop) {
-  const kids = n.c.some((c) => !hiddenFile(c)), isOpen = searching ? kids : SK.open.has(n.id);
+  const kids = n.c.some((c) => !hiddenFile(c)), isOpen = searching ? kids && searchShows(n) : SK.open.has(n.id);
   const k = KIND[n.k];
   const tog = el("span", { class: "sk-chev" + (kids ? "" : " none"), "data-t": "1" }, kids ? sicon(isOpen ? "chevron-down" : "chevron-right") : null);
   const name = el("span", { class: "sk-t" }, ...hl(n.t, words));
@@ -225,7 +232,8 @@ function visibleRows() {
       if (words.every((w) => x.hay.includes(w))) { n++; for (let a = x; a; a = a.p) hit.add(a); }
     }
     const out = [];
-    const walk = (list) => { for (const x of filtered(list)) { if (!hit.has(x)) continue; out.push(x); if (out.length > SHOWN_MAX) return; walk(x.c); } };
+    SK.hit = hit;
+    const walk = (list) => { for (const x of filtered(list)) { if (!hit.has(x) && !(x.p && SK.qOpen.has(x.p.id) && !hiddenFile(x))) continue; out.push(x); if (out.length > SHOWN_MAX) return; walk(x.c); } };
     walk(SK.data.machines);
     return { rows: out, searching: true, matches: n, words };
   }
@@ -312,6 +320,7 @@ function unstage(n) {
   changed();
 }
 function changed() {
+  SK.refused = null;
   renderTree(); refreshPane(); renderPend();
   SK.prev = new Map();
   clearTimeout(changed.t);
@@ -365,6 +374,7 @@ function diffBlock(text) {
   return el("div", { class: "sk-diff", role: "group", "aria-label": "Changes" }, ...text.split("\n").map((ln) => el("span", { class: ln.startsWith("+++") || ln.startsWith("---") || ln.startsWith("@@") ? "hunk" : ln[0] === "+" ? "add" : ln[0] === "-" ? "del" : "" }, ln || " ")));
 }
 function openReview() {
+  SK.refused = null;
   const rv = document.getElementById("sk-review");
   renderReview();
   if (!rv.open) rv.showModal();
@@ -395,25 +405,28 @@ function renderReview() {
   cancel.addEventListener("click", () => rv.close());
   const go = el("button", { type: "button", class: "act primary ic-btn", disabled: !ready }, sicon("save"), el("span", {}, "Save"));
   go.addEventListener("click", () => applyAll(go, rv));
-  kids.push(el("div", { class: "sk-msgbox", id: "sk-rv-msg", role: "status" }), el("div", { class: "row" }, cancel, go));
+  kids.push(el("div", { class: "sk-msgbox", id: "sk-rv-msg", role: "status" }, ...(SK.refused ? [el("div", { class: "sk-warn" }, SK.refused)] : [])), el("div", { class: "row" }, cancel, go));
   rv.replaceChildren(...kids);
 }
 async function applyAll(btn, rv) {
   btn.disabled = true;
-  const msg = document.getElementById("sk-rv-msg"), by = groupPending(), said = [];
+  const by = groupPending(), said = [];
   for (const [m, changes] of by) {
     try {
       const r = await post("/api/skills/op", { machine: m, op: "apply", changes, token: SK.prev.get(m).d.token });
       said.push({ m, r });
       for (const k of [...SK.pending.keys()]) if (SK.pending.get(k).m === m) SK.pending.delete(k);
     } catch (e) {
-      msg.replaceChildren(el("div", { class: "sk-warn" }, m + ": " + e.message));
+      // The token of the preview is stale or refused: read a new preview at once, so Save sends a new token.
+      SK.refused = m + ": " + e.message;
       if (said.length) SK.said = said;
-      btn.disabled = false;
+      SK.prev = new Map();
+      renderReview();
+      runPreview();
       return;
     }
   }
-  SK.said = said; SK.prev = new Map(); SK.edit = null;
+  SK.said = said; SK.prev = new Map(); SK.edit = null; SK.refused = null;
   rv.close(); renderPend();
   await loadSkills(true);
 }
@@ -507,7 +520,7 @@ const skillOf = (n) => { for (let a = n; a; a = a.p) if (a.k === "skill") return
 function descHeading(n) {
   const r = readTag(n);
   if (r && r[1] === "typed") return "Description, not in a session: the skill runs only when typed";
-  if (r && r[1] === "off") return "Description, not in a session: the plugin is off or the skill is off";
+  if (r && r[1] === "off") return "Description, not in a session: " + (cfgOf(rootOf(n)) && !loadedBy(n.p, rootOf(n)) ? "the launch profile " + SK.launch + " does not load it" : "the plugin is off or the skill is off");
   if (r && r[1] === "name") return "Description, not in a session: only the name is";
   return "Description, the line every session sees";
 }
@@ -553,10 +566,14 @@ function compareFacts(n) {
 
 function fact(label, value) { return value ? [el("dt", {}, label), el("dd", {}, value)] : []; }
 
-function stagedText(n) {
-  const m = rootOf(n);
-  for (const v of SK.pending.values()) if (v.m === m.t && v.ch.kind === "description" && v.ch.skill === n.path) return v.ch.text;
+function stagedChange(n) {
+  const m = rootOf(n), desc = n.k === "skill";
+  for (const v of SK.pending.values()) if (v.m === m.t && v.ch.kind === (desc ? "description" : "file") && (desc ? v.ch.skill : v.ch.path) === n.path) return v.ch;
   return null;
+}
+function stagedText(n) {
+  const c = n.k === "skill" ? stagedChange(n) : null;
+  return c ? c.text : null;
 }
 
 // The controls of a row, for every account of its machine: this is where a switch is made on a phone.
@@ -581,7 +598,7 @@ function controlBlock(n) {
   }
   if (n.k === "skill") {
     const src = n.p, mo = modeOptions(n);
-    if (cfg) out.push(el("div", { class: "sk-list" }, listRow("When read", "For " + cfg.name, mo.locked || (cfg && !sourceOn(src, cfg)) ? tag(readTag(n)) : modeSelect(n, "sk-acct-sel", cfg), tokText(n)),
+    if (cfg) out.push(el("div", { class: "sk-list" }, listRow("When read", "For " + cfg.name, mo.locked || (cfg && (!sourceOn(src, cfg) || !loadedBy(src, m))) ? tag(readTag(n)) : modeSelect(n, "sk-acct-sel", cfg), tokText(n)),
       elsewhere(n, (c) => (MODE_WORD[modeOf(n, c)] || "").toLowerCase())));
     out.push(el("dl", { class: "tt-facts sk-facts sk-detail" }, ...fact("Every session", "~" + fmtTok(n.tl) + " tokens as loaded by itself, ~" + fmtTok(n.tn) + " as name only"),
       ...fact("When called", "~" + fmtTok(n.tc) + " tokens, the body of SKILL.md"), ...fact("Side files", "read only when the skill points to them")));
@@ -623,7 +640,8 @@ function settingControl(src, cfg, d) {
   if (opts.length && opts.length <= 4) {
     const seg = el("div", { class: "s-seg sk-optseg" + (now.staged ? " changed" : ""), role: "group", "aria-label": word });
     for (const o of opts) {
-      const b = el("button", { type: "button", "aria-pressed": String(o === cur) }, String(o) + (o === d.default ? " · default" : ""));
+      const word = String(o) + (o === d.default ? " · default" : "");
+      const b = el("button", { type: "button", "aria-pressed": String(o === cur), title: word }, word);
       b.addEventListener("click", (e) => { stop(e); stageSetting(src, cfg, d.key, o === d.default && !now.saved ? null : o); });
       seg.append(b);
     }
@@ -699,27 +717,31 @@ function editBlock(n) {
   return el("div", { class: "sk-edit" }, ...kids);
 }
 async function startEdit(n, src) {
-  const m = rootOf(n);
-  const mk = (text, base, note) => {
+  const m = rootOf(n), staged = stagedChange(n);
+  const mk = (text, base, note, disk) => {
     const ta = el("textarea", { class: n.k === "skill" ? "desc" : "", "aria-label": n.k === "skill" ? "Description" : "File text", spellcheck: "false" });
     ta.value = text;
     const stage = el("button", { type: "button", class: "act primary ic-btn" }, sicon("check"), el("span", {}, "Stage change"));
     const cancel = el("button", { type: "button", class: "act ic-btn" }, sicon("x"), el("span", {}, "Cancel"));
     cancel.addEventListener("click", () => { SK.edit = null; refreshPane(); });
     stage.addEventListener("click", () => {
-      if (ta.value === text) { SK.edit = null; refreshPane(); return; }
+      if (staged && ta.value === disk) { SK.edit = null; unstage(n); return; }  // back to what is saved: nothing to stage
+      if (ta.value === text && (!staged || n.k !== "file" || staged.base === base)) { SK.edit = null; refreshPane(); return; }
       stageText(n, n.k === "skill" ? { kind: "description", skill: n.path, text: ta.value } : { kind: "file", path: n.path, text: ta.value, base });
     });
     const box = el("div", { class: "sk-edit" }, el("h4", {}, n.k === "skill" ? "Edit the description (a line of every session)" : "Edit " + n.path), note ? el("div", { class: "sk-note" }, note) : null, ta, el("div", { class: "row" }, stage, cancel));
     SK.edit = { id: n.id, box };
     refreshPane();
     ta.focus();
+    ta.setSelectionRange(0, 0);
+    ta.scrollTop = 0;
   };
   const gitNote = (d) => (d.repo ? "In the git checkout " + d.repo + " (" + d.branch + "). " + (d.dirty ? "This file already has uncommitted changes. " : "This file is clean. ") + (d.others ? d.others + " other uncommitted change" + (d.others === 1 ? "" : "s") + " in the checkout stay untouched." : "") : "Not in a git checkout.");
   try {
     const path = n.k === "skill" ? n.c.find((f) => f.t === "SKILL.md").path : n.path;
     const d = await post("/api/skills/op", { machine: m.t, op: "file", path });
-    mk(n.k === "skill" ? stagedText(n) ?? n.x : d.text, d.base, gitNote(d));
+    const st = Logic.editStart(stagedChange(n), n.k === "skill" ? { text: n.x, base: d.base } : d);
+    mk(st.text, st.base, (st.moved ? "This file changed on disk. " : "") + gitNote(d), n.k === "skill" ? n.x : d.text);
   } catch (e) { skmsg(e.message, true); }
 }
 
@@ -826,8 +848,12 @@ function focusRowSoft(id) {
 }
 
 function toggle(n) {
-  if (SK.open.has(n.id)) SK.open.delete(n.id); else SK.open.add(n.id);
-  saveOpen();
+  if (SK.q) {
+    if (SK.qOpen.has(n.id)) SK.qOpen.delete(n.id); else SK.qOpen.add(n.id);  // all its children, not only the matching ones
+  } else {
+    if (SK.open.has(n.id)) SK.open.delete(n.id); else SK.open.add(n.id);
+    saveOpen();
+  }
   renderTree();
   focusRow(n.id);
 }
@@ -838,7 +864,7 @@ function onTreeClick(e) {
   const n = SK.byId.get(r.dataset.id);
   if (!n) return;
   const has = n.c.some((c) => !hiddenFile(c));
-  if (e.target.closest("[data-t]") && has && !SK.q) { toggle(n); return; }
+  if (e.target.closest("[data-t]") && has) { toggle(n); return; }
   SK.from = r;
   if (has && !SK.q && !narrow()) { if (SK.open.has(n.id) && SK.sel === n) SK.open.delete(n.id); else SK.open.add(n.id); saveOpen(); }
   select(n, false);
@@ -856,8 +882,8 @@ function onTreeKey(e) {
   else if (e.key === "ArrowUp") go(rows[at - 1]);
   else if (e.key === "Home") go(rows[0]);
   else if (e.key === "End") go(rows[rows.length - 1]);
-  else if (e.key === "ArrowRight" && n.c.length && !SK.q) { e.preventDefault(); if (!SK.open.has(n.id)) toggle(n); else go(rows[at + 1]); }
-  else if (e.key === "ArrowLeft" && !SK.q) { e.preventDefault(); if (SK.open.has(n.id)) toggle(n); else if (n.p) focusRow(n.p.id); }
+  else if (e.key === "ArrowRight" && n.c.length) { e.preventDefault(); if (SK.q ? !SK.qOpen.has(n.id) && !n.c.some((c) => SK.hit && SK.hit.has(c)) : !SK.open.has(n.id)) toggle(n); else go(rows[at + 1]); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); if (SK.q ? SK.qOpen.has(n.id) : SK.open.has(n.id)) toggle(n); else if (n.p) focusRow(n.p.id); }
   else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.click(); }
 }
 
@@ -944,7 +970,7 @@ function initSkills() {
   dlg.addEventListener("close", () => { if (SK.sel && SK.from && SK.from.isConnected) SK.from.focus(); });
   const q = document.getElementById("sk-q");
   let timer;
-  q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { SK.q = q.value.trim(); renderTree(); }, 150); });
+  q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { SK.q = q.value.trim(); SK.qOpen.clear(); renderTree(); }, 150); });
   document.getElementById("sk-bar").addEventListener("submit", (e) => e.preventDefault());
   const toggles = (box, field, key, items, after) => {
     box.replaceChildren(...items.map(([v, word, tip]) => {

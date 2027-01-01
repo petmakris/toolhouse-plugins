@@ -178,7 +178,10 @@ def build(cfgs, plugins, mcps, denied, sources):
                              src.get("t", "")))
     if any(r["group"] == "mcp" for r in rows):
         notes.append("Each label is what the login reported just now. A server that failed may only be down for a moment.")
-    accounts = [{"name": c["name"], "shared": list(c.get("shared") or []), "bad": c.get("bad") or ""} for c in cfgs]
+    def why_bad(c):  # a login whose command failed has unknown cells: its column says which command
+        failed = [w for w, got in (("claude plugin list", plugins), ("claude mcp list", mcps)) if got.get(c["name"]) is None]
+        return c.get("bad") or ("; ".join(failed) + " failed" if failed else "")
+    accounts = [{"name": c["name"], "shared": list(c.get("shared") or []), "bad": why_bad(c)} for c in cfgs]
     return {"accounts": accounts, "rows": rows, "notes": notes,
             "differ": sum(1 for r in rows if r["differs"])}
 

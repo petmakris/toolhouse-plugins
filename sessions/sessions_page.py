@@ -22,8 +22,11 @@ Sec-Fetch-Site guards are the ones the page always had. The page reads on open, 
 Data comes from core's modules: sessions (sessions_rows, stop_target), sessions_tab (open). With
 SESSIONS_PAGE_FIXTURES=<folder> (tests and tools/sessions_ui_e2e.py) it reads sessions.json, profiles.json,
 start.json (the start commands a machine keeps in profiles.json), accounts.json and skills.json there and
-records each write in writes.json instead of acting. Stdlib only.
+records each write in writes.json instead of acting. Its Skills ops answer in the shapes sessions_skills_ctl gives and
+keep the last saved change in skills_state.json, so a save, Undo and Commit can be walked. Stdlib only.
 """
+import difflib
+import hashlib
 import hmac
 import json
 import os
@@ -112,22 +115,26 @@ def ui_token():
 
 def sign_in_page(wrong):
     """The page's own sign-in form, shown at / until the browser holds the cookie. It posts the password
-    to /login, which sets the same cookie the `sessions ui url` link does."""
-    note = '<p class="bad">That password is not right.</p>' if wrong else ""
+    to /login, which sets the same cookie the `sessions ui url` link does. `wrong` is True after a wrong
+    password and "link" after a sign-in link that is wrong or has expired."""
+    note = ""
+    if wrong == "link":
+        note = '<p class="bad">That sign-in link is wrong or has expired. Sign in with the password, or run `sessions ui url` for a fresh link.</p>'
+    elif wrong:
+        note = '<p class="bad">That password is not right.</p>'
     return (SIGN_IN_HTML % note).encode()
 
 
 SIGN_IN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Sessions: sign in</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Sessions: sign in</title>
 <style>
-:root{--bg:#eef0f4;--card:#fff;--text:#1a1d2d;--dim:#5d6275;--line:#d5d8e0;--accent:#0c8299;--bad:#c2333a}
-@media (prefers-color-scheme: dark){:root{--bg:#14161d;--card:#1f222c;--text:#e8eaf0;--dim:#a2a7b8;--line:#343846;--accent:#3cc3da;--bad:#ff8087}}
+:root{--bg:#eef0f4;--card:#fff;--text:#1a1d2d;--dim:#5d6275;--line:#d5d8e0;--field:#7b8194;--accent:#0a7388;--bad:#c2333a;color-scheme:light}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);
 color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}
 form{width:100%%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;
 box-shadow:0 12px 32px rgba(0,0,0,.12)}h1{margin:0 0 4px;font-size:22px}p{margin:0 0 18px;color:var(--dim)}
 label{display:block;font-weight:600;margin-bottom:6px}input{width:100%%;font:inherit;padding:10px 12px;border-radius:9px;
-border:1px solid var(--line);background:var(--bg);color:var(--text)}input:focus{outline:none;border-color:var(--accent);
+border:1px solid var(--field);background:var(--bg);color:var(--text)}input:focus{outline:none;border-color:var(--accent);
 box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%%,transparent)}button{margin-top:16px;width:100%%;font:inherit;
 font-weight:650;padding:10px;border:0;border-radius:9px;background:var(--accent);color:#fff;cursor:pointer}
 .bad{color:var(--bad);font-weight:600;margin:12px 0 0}
@@ -281,7 +288,7 @@ class Backend:
         cfg = self._profile_config()
         data = prof.read_config(cfg, self._profile_tools(), self._usage(), refresh)
         if not cfg.configured:
-            data["notConfigured"] = NOT_CONFIGURED % os.path.join(sessions_home(), "profiles.json")
+            data["notConfigured"] = not_configured()
         return data
 
     def profiles_write(self, path, body):
@@ -289,7 +296,7 @@ class Backend:
         cfg = self._profile_config()
         try:
             if not cfg.configured:
-                raise prof.ProfileError(409, NOT_CONFIGURED % os.path.join(sessions_home(), "profiles.json"))
+                raise prof.ProfileError(409, not_configured())
             if path == "/api/profiles/folder":
                 profile = body.get("profile")
                 if profile is not None and not isinstance(profile, str):
@@ -380,7 +387,7 @@ class Backend:
                 kept = Backend._start = (time.time(), acc.compare(self._skills_ctx(), env), env.get("sources") or [])
         data = sessions_start.build(prof.settings(sessions_home()), self.profiles(refresh), kept[1], kept[2])
         if not data["configured"]:
-            data["notConfigured"] = NOT_CONFIGURED % os.path.join(sessions_home(), "profiles.json")
+            data["notConfigured"] = not_configured()
         return data
 
     def skills_op(self, op):
@@ -422,13 +429,18 @@ class FixtureBackend(Backend):
         rows = self._read("sessions.json")
         return {"rows": rows["rows"] if isinstance(rows, dict) else rows}
 
+    def _label(self, sid):
+        return next((r.get("name") or sid for r in self.sessions()["rows"] if r.get("id") == sid), sid)
+
     def open(self, target):
+        """The shape sessions_tab.open gives: what it did and the session's label."""
         self._wrote({"open": target})
-        return {"ok": True, "message": "opened %s" % target}
+        return {"action": "opened", "id": target, "label": self._label(target), "command": ""}
 
     def stop(self, sid):
+        """The shape sessions.stop_target gives."""
         self._wrote({"stop": sid})
-        return {"output": "stopped %s" % sid}
+        return {"stopped": True, "id": sid, "label": self._label(sid)}
 
     def profiles(self, refresh=False):
         return self._read("profiles.json")
@@ -443,7 +455,136 @@ class FixtureBackend(Backend):
                      "message": "profiles: %s" % body.get("name")}
 
     def skills(self):
-        return self._read("skills.json")
+        data = self._read("skills.json")
+        last = self._skills_state().get("last")
+        for m in data.get("machines") or []:
+            m["last"] = last if last and not last.get("undone") else m.get("last")
+        return data
+
+    # The Skills ops answer in the shapes sessions_skills_ctl gives (preview, apply, undo, commit, file), so the page
+    # walks its whole save on the fixtures. Nothing is written but writes.json and skills_state.json (the last change).
+
+    def _skills_state(self):
+        try:
+            return self._read("skills_state.json")
+        except SessionsError:
+            return {}
+
+    def _skill_files(self):
+        """{file path: (source, skill, file node)} of the fixture tree."""
+        out = {}
+        for m in self._read("skills.json").get("machines") or []:
+            for src in m.get("c") or []:
+                for sk in src.get("c") or []:
+                    for f in sk.get("c") or []:
+                        if f.get("k") == "file":
+                            out[f["path"]] = (src, sk, f)
+        return out
+
+    @staticmethod
+    def _file_text(sk, f):
+        """A fixture file's text: a SKILL.md gets its front matter from the skill, then each section and its rules."""
+        lines = ["---", "name: %s" % sk["t"], "description: %s" % sk.get("x", ""), "---"] if f["t"] == "SKILL.md" else []
+        for sec in f.get("c") or []:
+            lines += ["", "## %s" % sec["t"], ""] + [r.get("x") or r["t"] for r in sec.get("c") or []]
+        return "\n".join(lines) + "\n"
+
+    def _skills_plan(self, changes):
+        if not isinstance(changes, list) or not changes:
+            raise SessionsError("nothing would change")
+        files, items, settings, done = self._skill_files(), [], [], []
+        cfgs = {c["name"]: c for m in self._read("skills.json").get("machines") or [] for c in m.get("configs") or []}
+        for ch in changes:
+            kind = ch.get("kind") if isinstance(ch, dict) else None
+            if kind in ("file", "description"):
+                path = ch.get("path") if kind == "file" else next((p for p, (_, sk, f) in files.items()
+                                                                   if sk["path"] == ch.get("skill") and f["t"] == "SKILL.md"), None)
+                if path not in files:
+                    raise SessionsError("no file at %s in any skill" % (path or ch.get("skill")))
+                if not isinstance(ch.get("text"), str):
+                    raise SessionsError("a %s change needs its text" % kind)
+                src, sk, f = files[path]
+                before = self._file_text(sk, f)
+                after = ch.get("text") if kind == "file" else before.replace("description: %s" % sk.get("x", ""),
+                                                                              "description: %s" % ch.get("text"), 1)
+                diff = "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True), path, path))
+                done.append({"path": path, "diff": diff, "repo": src.get("repo") or "", "branch": "main" if src.get("repo") else "",
+                             "dirty": "", "others": 0})
+                items.append({"label": "%s of %s" % ("the file" if kind == "file" else "the description", sk["t"])})
+            elif kind in ("plugin", "mode", "setting"):
+                cfg = cfgs.get(ch.get("cfg"))
+                if not cfg:
+                    raise SessionsError("no account %s" % ch.get("cfg"))
+                what = {"plugin": lambda: "%s %s" % (ch.get("id"), "on" if ch.get("on") else "off"),
+                        "mode": lambda: "%s: %s" % (ch.get("skill"), ch.get("mode")),
+                        "setting": lambda: "%s.%s = %s" % (ch.get("id"), ch.get("key"), json.dumps(ch.get("value")))}[kind]()
+                settings.append({"path": cfg["settings"], "diff": "+ %s\n" % what})
+                items.append({"label": "%s in %s" % (what, cfg["name"])})
+            else:
+                raise SessionsError("unknown change %r" % kind)
+        token = hashlib.sha256(json.dumps(changes, sort_keys=True).encode()).hexdigest()[:16]
+        return {"token": token, "items": items, "files": done, "settings": settings, "cost": {}, "warnings": []}
+
+    def skills_op(self, op):
+        self._wrote({"skills_op": op})
+        name = op.get("op")
+        try:
+            if name == "preview":
+                return 200, dict(self._skills_plan(op.get("changes")), machine=op.get("machine"))
+            if name == "apply":
+                plan = self._skills_plan(op.get("changes"))
+                if plan["token"] != str(op.get("token")):
+                    raise SessionsError("something changed on disk since the preview: preview again")
+                now = time.time()
+                label = "; ".join(i["label"] for i in plan["items"])[:300]
+                last = {"id": "c%d" % int(now * 1000), "at": now, "label": label, "sets": len(plan["settings"]),
+                        "files": [{"shown": f["path"], "repo": f["repo"], "clean_before": bool(f["repo"]), "committed": ""}
+                                  for f in plan["files"]]}
+                self._save_state({"last": last})
+                confirmed = [{"what": f["path"], "ok": True} for f in plan["files"]] + \
+                            [{"what": s["path"], "ok": True} for s in plan["settings"]]
+                return 200, {"id": last["id"], "confirmed": confirmed, "all_ok": True, "read_at": now, "label": label}
+            last = self._skills_state().get("last")
+            live = last if last and not last.get("undone") else None
+            if name == "undo":
+                if not live or live["id"] != str(op.get("id")):
+                    raise SessionsError("only the newest change can be undone")
+                live["undone"] = time.time()
+                self._save_state({"last": live})
+                return 200, {"id": live["id"], "label": live["label"], "read_at": time.time(),
+                             "confirmed": [{"what": f["shown"], "ok": True} for f in live["files"]]}
+            if name == "commit":
+                if not live or live["id"] != str(op.get("id")):
+                    raise SessionsError("no such change to commit")
+                msg = op.get("message")
+                if not isinstance(msg, str) or not msg.strip() or "\n" in msg or "\r" in msg:
+                    raise SessionsError("the commit message is one line")
+                if len(msg.strip()) > 200:
+                    raise SessionsError("the commit message is longer than 200 characters")
+                todo = [f for f in live["files"] if f["repo"] and f["clean_before"] and not f["committed"]]
+                if not todo:
+                    raise SessionsError("nothing of this change can be committed by the page")
+                for f in todo:
+                    f["committed"] = "0000000"
+                self._save_state({"last": live})
+                return 200, {"commits": [{"repo": r, "commit": "0000000", "pushed": bool(op.get("push")), "push_error": ""}
+                                         for r in dict.fromkeys(f["repo"] for f in todo)]}
+            if name == "file":
+                path = str(op.get("path"))
+                files = self._skill_files()
+                if path not in files:
+                    raise SessionsError("no file at %s in any skill" % path)
+                src, sk, f = files[path]
+                text = self._file_text(sk, f)
+                return 200, {"path": path, "text": text, "base": hashlib.sha256(text.encode()).hexdigest(), "ro": src.get("ro") or "",
+                             "repo": src.get("repo") or "", "branch": "main" if src.get("repo") else "", "dirty": "", "others": 0}
+            raise SessionsError("unknown op")
+        except SessionsError as e:
+            return 400, {"error": str(e)}
+
+    def _save_state(self, data):
+        with open(os.path.join(self.folder, "skills_state.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
 
     def accounts_last(self):
         """accounts_last.json of the folder when it is there (the e2e check writes one), else no last reading."""
@@ -473,15 +614,16 @@ class FixtureBackend(Backend):
         return sessions_start.build(self._read("start.json"), self._read("profiles.json"), self._read("accounts.json"),
                                  machines[0].get("c") or [])
 
-    def skills_op(self, op):
-        self._wrote({"skills_op": op})
-        if op.get("op") == "preview":
-            return 200, {"token": "t", "items": [], "diffs": [], "cost": {}, "warnings": []}
-        return 200, {"ok": True}
-
 
 NOT_CONFIGURED = ("Profiles are not set up on this computer: write %s with at least \"roots\" "
                   "(the folders that hold claude/profiles/<name>.args; see sessions_profiles.py).")
+
+
+def not_configured():
+    """Why Profiles cannot run: profiles.json is missing, or is there and cannot be read."""
+    import sessions_profiles as prof
+    why = prof.read_settings(sessions_home())[1]
+    return why + "; fix it and read again" if why else NOT_CONFIGURED % os.path.join(sessions_home(), "profiles.json")
 
 
 def profile_cmd(cmd, folder=None, name=None, as_json=False):
@@ -490,7 +632,7 @@ def profile_cmd(cmd, folder=None, name=None, as_json=False):
     b = Backend()
     cfg = b._profile_config()
     if not cfg.configured:
-        raise SessionsError(NOT_CONFIGURED % os.path.join(sessions_home(), "profiles.json"))
+        raise SessionsError(not_configured())
     label = lambda s: (s["profile"] or "custom file") if s["kind"] in ("here", "inherited") else (  # noqa: E731
         "custom file" if s["kind"] == "custom" else "none (the launcher's defaults)")
     where = lambda s: {"here": "set here", "inherited": "from %s" % s["from"], "none": "",  # noqa: E731
@@ -610,7 +752,7 @@ def make_handler(backend, token):
                 if form:
                     time.sleep(1)  # a password typed from memory is short: make guessing slow
                     return self.send_body(401, "text/html; charset=utf-8", sign_in_page(True))
-                return self.send_json(401, {"error": "wrong or missing token: run `sessions ui url` for a fresh link"})
+                return self.send_body(401, "text/html; charset=utf-8", sign_in_page("link"))
             cookie = "%s=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000" % (COOKIE, token)
             if (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower() == "https":
                 cookie += "; Secure"  # only ever added, never trusted to loosen anything

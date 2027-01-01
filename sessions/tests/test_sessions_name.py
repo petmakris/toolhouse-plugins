@@ -166,3 +166,20 @@ def test_the_hook_repoints_a_sessions_command_whose_plugin_is_gone(world):  # no
     p = _shim(world, os.path.join(world.home, "cache", "sessions", "gone"))
     fn.hook_main(io.StringIO("{}"), dict(CLI))
     assert open(p).read() == fd.shim_text()
+
+
+def test_a_name_chosen_before_the_user_renamed_never_replaces_the_users_name(world, monkeypatch):  # noqa: F811
+    tp = transcript(world)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SID)
+    fn.name_session("claude-picked-name")
+    transcript(world, title="my own name", by="user")  # /rename between the verb and the next prompt
+    assert prompt(tp) == {}
+    fn.name_session("claude-picked-again")
+    assert prompt(tp, session_title="my own name") == {}  # the same when the title comes in the hook input
+
+
+def test_the_name_verb_says_so_when_naming_is_off(world, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SID)
+    with pytest.raises(fn.SessionNameError, match="naming is off"):
+        fn.name_session("manual-name-with-naming-off", {"SESSIONS_NO_NAME": "1", "CLAUDE_CODE_SESSION_ID": SID})
+    assert not os.path.exists(fn.state_path(SID))

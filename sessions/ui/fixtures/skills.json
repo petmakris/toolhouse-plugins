@@ -19,7 +19,51 @@
      "versions": 1,
      "profiles": [],
      "key": "/home/me/.claude/plugins/cache/market/notes/1.2.0",
-     "settings": [],
+     "settings": [
+      {
+       "key": "style",
+       "type": "string",
+       "title": "Style",
+       "description": "How a note is written.",
+       "default": "short",
+       "options": [
+        "short",
+        "long",
+        "bullets"
+       ],
+       "sensitive": false,
+       "required": false,
+       "multiple": false
+      },
+      {
+       "key": "sync",
+       "type": "boolean",
+       "title": "Sync",
+       "description": "Keep the notes folder in step with its remote.",
+       "default": false,
+       "sensitive": false,
+       "required": false,
+       "multiple": false
+      },
+      {
+       "key": "language",
+       "type": "string",
+       "title": "Language",
+       "description": "The language a new note is written in.",
+       "default": "en",
+       "options": [
+        "en",
+        "de",
+        "fr",
+        "el",
+        "es",
+        "it"
+       ],
+       "sensitive": false,
+       "required": false,
+       "multiple": false
+      }
+     ],
      "own": false,
      "c": [
       {
@@ -59,7 +103,10 @@
        "tc": 36,
        "kb": 0.2,
        "b": 187,
-       "uses": [],
+       "uses": [
+        "style",
+        "language"
+       ],
        "q": "notes:notes",
        "tl": 21,
        "tn": 5,
@@ -78,6 +125,11 @@
      ],
      "on": {
       "~/.claude": true
+     },
+     "vals": {
+      "~/.claude": {
+       "style": "short"
+      }
      }
     },
     {
@@ -244,7 +296,7 @@
       }
      ],
      "ro": "",
-     "repo": "",
+     "repo": "~/projects/my-env",
      "pinned": [],
      "on": {
       "~/.claude": true

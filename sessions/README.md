@@ -52,10 +52,12 @@ arguments.
 
 ### The page
 
-- **Sessions:** the live list, with Open and Stop for each session.
+- **Sessions:** the live list, with Open and Stop for each session. Stop asks for a second press within 5 s; Escape or
+  a press elsewhere takes it back.
 - **Profiles:** one grid, the tools down the side and the profiles across the top, each profile's folders under its
-  name. A cell is added (solid), from the login (pale) or off (ring); a click moves it on, Save commits and pushes. A
-  folder chip moves its folder; + adds a folder that has no profile.
+  name. A cell is added (solid), from the login (pale) or off (ring); a click moves it on, Save commits and pushes. Save
+  and every read (Read again, coming back to the page) keep the page's own cells on the newest lists, so a change saved
+  in another tab stays. A folder chip moves its folder; + adds a folder that has no profile.
 - **Compare logins:** the plugins, MCP servers and skills of every login side by side, as a grid of icons with
   filters. A cell that does not work opens its fixes: sign-in steps, hide in a profile, remove. Each change is saved
   only on Save.

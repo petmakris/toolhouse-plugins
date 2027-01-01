@@ -6,9 +6,9 @@ Stdlib only, Python 3.9+, no sessions imports. Read-only and pure: `build` joins
 - sessions_profiles.read_config (the folders with their profile, what each profile adds and turns off),
 - sessions_accounts.compare (what each login has installed and signed in),
 
-so the page shows the result and never works out the rules itself. The rule: a session's tools are what the login
-has, plus the plugin folders its start command adds, plus what the folder's profile adds, minus what the profile
-turns off. A folder with no profile gets the launcher's default plugin folders and nothing is turned off.
+so a reader of `/api/start` gets the result and never works out the rules itself. No screen of the page shows it.
+The rule: a session's tools are what the login has, plus the plugin folders its start command adds, plus what the
+folder's profile adds, minus what the profile turns off. A folder with no profile gets the launcher's default plugin folders and nothing is turned off.
 
 The start commands live only in the machine's profiles.json, never in this repository:
 
@@ -23,7 +23,7 @@ gets; a job takes nothing from a start command's `adds`. Two more optional keys:
     {"prefer": {"office": "@work"}, "hints": {"browser-a": "a browser with nothing signed in"}}
 
 `prefer` names the start command to recommend for a profile's folders (work belongs on the work login), and
-`hints` gives one plain line for a plugin, server or connector by its name, shown beside it.
+`hints` gives one plain line for a plugin, server or connector by its name.
 
 A folder without a profile gets a suggestion (`suggest`) when the listed folders below it that have a profile all use one,
 when the folders beside it whose name starts with the same word do, or when its name holds a profile's name.
@@ -240,7 +240,7 @@ def word(form, login, profile, adds, default_dirs, servers=()):
 
 
 def build(conf, profile_data, accounts, sources=None):
-    """The joined answer the page shows. conf: profiles.json as a dict; profile_data: sessions_profiles.read_config;
+    """The joined answer of `/api/start`. conf: profiles.json as a dict; profile_data: sessions_profiles.read_config;
     accounts: sessions_accounts.compare; sources: sessions_skills.scan's sources, for the skill counts."""
     home = profile_data.get("home") or ""
     commands = commands_of(conf)

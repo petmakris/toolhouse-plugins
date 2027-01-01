@@ -171,6 +171,24 @@ def test_stop_stops_a_background_session_and_refuses_an_interactive_one(world):
     assert len([c for c in world.calls() if c["argv"][0] == "stop"]) == 1
 
 
+def test_a_target_is_the_id_a_row_shows_not_the_start_of_another_rows_session_id(world):
+    world.agents({"id": "ffff0000", "sessionId": "abcd1234-0000-4000-8000-00000000000a", "name": "first bg", "pid": 11,
+                  "kind": "background"},
+                 {"id": "abcd1234", "sessionId": "abcd1234-1111-4000-8000-00000000000b", "name": "second bg", "pid": 12,
+                  "kind": "background"})
+    code, out, _ = world.run("stop", "abcd1234")
+    assert (code, out) == (0, "stopped second bg (abcd1234)\n")
+    assert [c["argv"] for c in world.calls() if c["argv"][0] == "stop"] == [["stop", "abcd1234"]]
+
+
+def test_two_rows_that_show_the_same_id_are_refused_not_picked_between(world):
+    world.agents({"sessionId": "abcd1234-0000-4000-8000-00000000000a", "name": "one", "pid": 11, "kind": "background"},
+                 {"sessionId": "abcd1234-1111-4000-8000-00000000000b", "name": "two", "pid": 12, "kind": "background"})
+    code, _, err = world.run("stop", "abcd1234")
+    assert code == 1 and "more than one" in err
+    assert [c for c in world.calls() if c["argv"][0] == "stop"] == []
+
+
 def test_sessions_lists_the_live_rows(world):
     world.agents({"id": "bbbb0002", "sessionId": SID, "name": "nightly", "pid": 1,
                   "kind": "background", "state": "working", "cwd": "/b", "startedAt": 2},

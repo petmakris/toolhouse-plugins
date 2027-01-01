@@ -9,7 +9,7 @@ What install does:
   `sessions` until this runs. The command remembers where the plugin is. After a plugin update, the plugin's prompt hook
   points it at the new version (follow_update); a command whose plugin folder is gone asks `claude plugin list --json`
   where it went and remembers that instead.
-- Adds that folder to the shell's PATH, in ~/.zshrc or ~/.bashrc (SESSIONS_RC), when a new login shell lacks it.
+- Adds that folder to the shell's PATH, in ~/.zshrc, or for bash in ~/.bashrc and the file a login shell reads (SESSIONS_RC), when a new login shell lacks it.
 - Makes $SESSIONS_HOME private (0700).
 Nothing else is changed: Claude Code, the plugin itself and Ghostty are installed by a person.
 """
@@ -45,19 +45,25 @@ try:
 except ValueError:
     sys.exit(0)
 d = d if isinstance(d, list) else d.get("plugins", [])
-for p in d:
+key = lambda v: tuple(int(x) if x.isdigit() else 0 for x in str(v).split("."))
+best = None
+for p in d:  # the newest version: an account can still list an older one, and Claude Code may list it first
     if str(p.get("id", "")).split("@")[0] != "sessions" or not p.get("enabled", True):
         continue
     for k in ("readFromFolder", "installPath"):
         f = p.get(k)
         if f and os.access(os.path.join(f, "bin/sessions"), os.X_OK):
-            s = open(sys.argv[1]).read()
-            t = sys.argv[1] + ".new"
-            open(t, "w").write(re.sub(r"(?m)^SESSIONS_PLUGIN=.*$", lambda m: "SESSIONS_PLUGIN=" + chr(39) + f + chr(39), s, count=1))
-            os.chmod(t, 0o755)
-            os.replace(t, sys.argv[1])  # a new file: the shell running the old one reads on undisturbed
-            print(f)
-            sys.exit(0)
+            if best is None or key(p.get("version")) > key(best[0]):
+                best = (p.get("version"), f)
+            break
+if best:
+    f = best[1]
+    s = open(sys.argv[1]).read()
+    t = sys.argv[1] + ".new"
+    open(t, "w").write(re.sub(r"(?m)^SESSIONS_PLUGIN=.*$", lambda m: "SESSIONS_PLUGIN=" + chr(39) + f + chr(39), s, count=1))
+    os.chmod(t, 0o755)
+    os.replace(t, sys.argv[1])  # a new file: the shell running the old one reads on undisturbed
+    print(f)
 """.strip()
 
 
@@ -69,31 +75,41 @@ def shim_text(plugin=PLUGIN):
     return SHIM % (plugin, RESOLVE)
 
 
-def rc_file():
+def rc_files():
+    """The startup files that put the folder on PATH for a new terminal, or [SESSIONS_RC]. zsh reads ~/.zshrc. bash
+    reads ~/.bashrc in a terminal that is not a login shell, and the first of ~/.bash_profile, ~/.bash_login and
+    ~/.profile in a login shell (macOS Terminal and Ghostty start one), so the line goes into both."""
     if os.environ.get("SESSIONS_RC"):
-        return os.environ["SESSIONS_RC"]
+        return [os.environ["SESSIONS_RC"]]
+    home = os.path.expanduser("~")
     shell = os.path.basename(os.environ.get("SHELL") or "")
-    name = ".bashrc" if shell == "bash" else ".zshrc" if shell == "zsh" else ".profile"
-    return os.path.join(os.path.expanduser("~"), name)
+    if shell == "bash":
+        login = next((n for n in (".bash_profile", ".bash_login", ".profile") if os.path.exists(os.path.join(home, n))), ".bash_profile")
+        return [os.path.join(home, login), os.path.join(home, ".bashrc")]
+    return [os.path.join(home, ".zshrc" if shell == "zsh" else ".profile")]
 
 
-def login_path():
-    """PATH as a new terminal sees it: the user's shell, as a login shell, with a clean environment, so this
-    session's PATH (which holds the plugin's bin) does not leak in. SESSIONS_LOGIN_PATH stands in for it (tests).
-    -> a list of folders, or None when the shell did not answer."""
+def login_shell():
+    """What a new terminal shows: the user's shell, as a login shell, with a clean environment, so this session's
+    PATH (which holds the plugin's bin) does not leak in. SESSIONS_LOGIN_PATH and SESSIONS_LOGIN_FIRST stand in for
+    it (tests). -> (the PATH as a list of folders, what `command -v sessions` prints), or (None, None) when the
+    shell did not answer."""
     if "SESSIONS_LOGIN_PATH" in os.environ:
-        return os.environ["SESSIONS_LOGIN_PATH"].split(os.pathsep)
+        return os.environ["SESSIONS_LOGIN_PATH"].split(os.pathsep), os.environ.get("SESSIONS_LOGIN_FIRST") or None
     shell = os.environ.get("SHELL") or "/bin/sh"
     env = {"HOME": os.path.expanduser("~"), "USER": os.environ.get("USER", ""), "TERM": "dumb", "SHELL": shell}
     try:
-        r = subprocess.run([shell, "-lic", 'printf "\\nSESSIONSPATH=%s\\n" "$PATH"'], capture_output=True, text=True,
-                           timeout=15, env=env, stdin=subprocess.DEVNULL)
+        r = subprocess.run([shell, "-lic", 'printf "\\nSESSIONSPATH=%s\\nSESSIONSFIRST=%s\\n" "$PATH" "$(command -v ' + COMMAND + ')"'],
+                           capture_output=True, text=True, timeout=15, env=env, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
-        return None
+        return None, None
+    path = first = None
     for line in r.stdout.splitlines():
         if line.startswith("SESSIONSPATH="):
-            return line[len("SESSIONSPATH="):].split(os.pathsep)
-    return None
+            path = line[len("SESSIONSPATH="):].split(os.pathsep)
+        elif line.startswith("SESSIONSFIRST="):
+            first = line[len("SESSIONSFIRST="):] or None
+    return path, first
 
 
 def same_dir(a, b):
@@ -131,9 +147,12 @@ def check_plugin():
     mine = [p for p in data if isinstance(p, dict) and str(p.get("id", "")).split("@")[0] == "sessions"]
     if not mine:
         return ("FAIL", "plugin", "not installed: in Claude Code run /plugin install sessions (its prompt hook names sessions)")
-    if not any(p.get("enabled", True) for p in mine):
+    on = [p for p in mine if p.get("enabled", True)]
+    if not on:
         return ("FAIL", "plugin", "installed but disabled: claude plugin enable %s" % mine[0].get("id"))
-    return ("ok", "plugin", "%s %s, enabled" % (mine[0].get("id"), mine[0].get("version", "")))
+    # the newest enabled version, the one the `sessions` command runs: an older one can still be listed, and first
+    best = max(on, key=lambda p: tuple(int(x) if x.isdigit() else 0 for x in str(p.get("version", "")).split(".")))
+    return ("ok", "plugin", "%s %s, enabled" % (best.get("id"), best.get("version", "")))
 
 
 def shim_state():
@@ -164,18 +183,25 @@ def check_command():
 
 def check_path():
     d = bin_dir()
-    seen = login_path()
+    seen, first = login_shell()
     if seen is None:
         return ("warn", "path", "could not start a login shell to read its PATH; make sure %s is on it" % d)
     if any(p and same_dir(p, d) for p in seen):
+        ours = os.path.join(d, COMMAND)
+        if first and os.path.isabs(first) and not (os.path.exists(first) and os.path.exists(ours) and os.path.samefile(first, ours)):
+            return ("FAIL", "path", "a new terminal runs %s, not %s; put %s first on PATH in your shell's startup file" % (first, ours, d))
         return ("ok", "path", "%s is on a new terminal's PATH" % d)
-    rc = rc_file()
-    try:
-        if MARK in open(rc).read():
-            return ("ok", "path", "%s added in %s; open a new terminal" % (d, rc))
-    except OSError:
-        pass
+    files = rc_files()
+    if all(_has_mark(f) for f in files):
+        return ("warn", "path", "%s is added in %s, but a new terminal's PATH does not have it; check what your shell reads at start" % (d, ", ".join(files)))
     return ("fix", "path", "%s is not on a new terminal's PATH" % d)
+
+
+def _has_mark(path):
+    try:
+        return MARK in open(path).read()
+    except OSError:
+        return False
 
 
 def check_home():
@@ -257,20 +283,24 @@ def follow_update():
 
 
 def add_to_path():
-    rc = rc_file()
     d = bin_dir()
     home = os.path.expanduser("~")
     shown = "$HOME" + d[len(home):] if d.startswith(home + os.sep) else d
     line = 'export PATH="%s:$PATH"  %s\n' % (shown, MARK)
-    try:
-        text = open(rc).read()
-    except OSError:
-        text = ""
-    if MARK in text:
-        return "%s already has the line" % rc
-    with open(rc, "a") as f:
-        f.write(("" if not text or text.endswith("\n") else "\n") + line)
-    return "added %s to PATH in %s" % (d, rc)
+    added = []
+    for rc in rc_files():
+        try:
+            text = open(rc).read()
+        except OSError:
+            text = ""
+        if MARK in text:
+            continue
+        with open(rc, "a") as f:
+            f.write(("" if not text or text.endswith("\n") else "\n") + line)
+        added.append(rc)
+    if not added:
+        return "%s already has the line" % " and ".join(rc_files())
+    return "added %s to PATH in %s" % (d, " and ".join(added))
 
 
 FIXES = {"command": write_shim, "path": add_to_path, "home": lambda: "made %s private" % sessions.private_home()}

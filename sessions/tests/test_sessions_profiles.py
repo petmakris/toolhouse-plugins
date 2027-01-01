@@ -335,6 +335,13 @@ def test_a_save_rewrites_the_two_files_keeps_what_the_page_does_not_manage_and_p
     assert git(pw.remote, "log", "-1", "--format=%s", "main") == res["message"]
 
 
+def test_a_profile_that_never_had_the_locked_folder_can_still_switch_another_tool(pw):
+    assert "~/projects/skills" not in open(os.path.join(pw.pdir, "bare.args")).read()
+    res = save(pw, name="bare", pluginDirs=[], denied=["mcp__github"], disabledPlugins=[])
+    assert res["committed"]
+    assert "mcp__github" in json.load(open(os.path.join(pw.pdir, "bare.json")))["permissions"]["deny"]
+
+
 def test_a_save_with_nothing_switched_commits_nothing(pw):
     head = git(pw.env, "rev-parse", "HEAD")
     assert save(pw)["committed"] is False and git(pw.env, "rev-parse", "HEAD") == head
@@ -557,3 +564,91 @@ def test_a_plugin_the_login_has_off_is_a_switch_once_a_profile_names_it(pw):
     assert pw.work_json()["enabledPlugins"] == {"gamma@mk": True, "other@mk": False}
     res = prof.save_profile(pw.cfg(), glue.PROFILE_TOOLS, dict(body, enabledPlugins=[]))
     assert res["message"] == "profiles: work — gamma off" and "gamma@mk" not in pw.work_json()["enabledPlugins"]
+
+
+ROOT_WRITES_ANYWHERE = pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root ignores 0o555")
+
+
+@ROOT_WRITES_ANYWHERE
+def test_profile_set_on_a_folder_it_cannot_write_is_refused_in_one_line(pw, world):
+    ro = os.path.join(pw.home, "projects", "ro")
+    os.makedirs(ro)
+    os.chmod(ro, 0o555)
+    try:
+        world.capsys.readouterr()
+        assert sessions.main(["profile", "set", ro, "work"]) == 1
+        err = world.capsys.readouterr().err.strip()
+        assert len(err.split("\n")) == 1 and "Traceback" not in err and ro.replace(pw.home, "~") in err
+        with pytest.raises(prof.ProfileError) as e:
+            prof.set_folder_profile(pw.cfg(), None, ro, "work", any_folder=True)
+        assert e.value.status == 409
+    finally:
+        os.chmod(ro, 0o755)
+
+
+@ROOT_WRITES_ANYWHERE
+def test_inherit_on_a_folder_it_cannot_write_is_refused(pw):
+    d = os.path.join(pw.home, "projects", "locked")
+    os.makedirs(d)
+    prof.set_folder_profile(pw.cfg(), None, d, "work", any_folder=True)
+    os.chmod(d, 0o555)
+    try:
+        with pytest.raises(prof.ProfileError) as e:
+            prof.set_folder_profile(pw.cfg(), None, d, None, any_folder=True)
+        assert e.value.status == 409 and os.path.exists(os.path.join(d, ".claude-launch"))
+    finally:
+        os.chmod(d, 0o755)
+
+
+def test_a_profiles_json_that_cannot_be_read_is_named_and_not_called_missing(pw, world):
+    path = os.path.join(os.environ["SESSIONS_HOME"], "profiles.json")
+    os.unlink(path)
+    missing = glue.ui_profiles()["notConfigured"]
+    for bad in ('{"roots": ["~/env"],}', "[]"):
+        with open(path, "w") as f:
+            f.write(bad)
+        conf, why = prof.read_settings(os.environ["SESSIONS_HOME"])
+        assert conf == {} and why
+        world.capsys.readouterr()
+        assert sessions.main(["profile", "ls"]) == 1
+        err = world.capsys.readouterr().err.strip()
+        told = glue.ui_profiles()["notConfigured"]
+        assert told and told != missing and err.endswith(told)
+        code, body = glue.ui_profiles_write("/api/profiles/folder", {"folder": pw.app, "profile": "work"})
+        assert code == 409 and body["error"] == told
+    os.unlink(path)
+    os.mkdir(path)  # there, and not a file
+    assert prof.read_settings(os.environ["SESSIONS_HOME"])[1]
+    assert prof.read_settings(os.path.join(pw.home, "nowhere")) == ({}, None)
+
+
+def test_the_page_is_told_which_profile_background_jobs_use(pw):
+    assert glue.ui_profiles()["jobProfile"] == ""  # no job_profile and no profile named job
+    pw.conf.pop("job_profile", None)
+    write(os.path.join(pw.pdir, "job.args"), "")
+    pw.save_conf()
+    assert glue.ui_profiles()["jobProfile"] == "job"
+    pw.conf["job_profile"] = "bare"
+    pw.save_conf()
+    assert glue.ui_profiles()["jobProfile"] == "bare"
+    pw.conf["job_profile"] = "nope"  # a name with no profile files names no column
+    pw.save_conf()
+    assert glue.ui_profiles()["jobProfile"] == ""
+
+
+@pytest.mark.parametrize("hand", ["profile bare\nroot ~/projects/top\n", "root ~/projects/top\nprofile bare\n",
+                                  "# mine\nprofile bare\n# start one level up\nroot ~/projects/top\n",
+                                  "profile bare\n# why\n\nroot ~/projects/top\n# trailing note\n"])
+def test_a_root_line_of_a_hand_written_launch_file_survives_a_profile_change_and_refuses_inherit(pw, hand):
+    cfg, usage = pw.cfg(), glue.profile_usage()
+    group = os.path.join(pw.home, "projects", "group")
+    f = os.path.join(group, ".claude-launch")
+    write(f, hand)
+    prof.set_folder_profile(cfg, usage, group, "work")
+    text = open(f).read()
+    assert prof.parse_standard_launch(text) == "work" and "root ~/projects/top\n" in text
+    assert all(l in text.split("\n") for l in hand.split("\n") if l.startswith("# "))  # the person's comments stay
+    write(f, hand)
+    with pytest.raises(prof.ProfileError) as e:
+        prof.set_folder_profile(cfg, usage, group, None)
+    assert e.value.status == 409 and open(f).read() == hand

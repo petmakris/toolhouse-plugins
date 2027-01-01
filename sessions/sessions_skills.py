@@ -54,6 +54,20 @@ def clip(text, n=TEXT_LIMIT):
     return text if len(text) <= n else text[:n] + "\n[... %d characters left out ...]" % (len(text) - n)
 
 
+def yaml_value(val):
+    """A one-line YAML scalar as YAML reads it: a double-quoted one with its escapes (what the page writes, as JSON),
+    a single-quoted one with '' as a quote, else the plain text as it stands."""
+    if len(val) >= 2 and val[0] == val[-1] == '"':
+        try:
+            out = json.loads(val)
+            return out if isinstance(out, str) else val[1:-1]
+        except ValueError:
+            return val[1:-1]
+    if len(val) >= 2 and val[0] == val[-1] == "'":
+        return val[1:-1].replace("''", "'")
+    return val
+
+
 def frontmatter(text):
     """(dict, rest). `key: value`, quoted values, and `>` or `|` blocks with indented lines."""
     fm = {}
@@ -62,14 +76,21 @@ def frontmatter(text):
     end = text.find("\n---", 3)
     if end < 0:
         return fm, text
-    key = None
+    key, block = None, set()
     for line in text[3:end].splitlines():
         m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
         if m:
             key, val = m.group(1), m.group(2).strip()
-            fm[key] = "" if val in (">", "|", ">-", "|-") else val.strip("\"'")
+            if val in (">", "|", ">-", "|-"):
+                fm[key] = ""
+                block.add(key)
+            else:
+                fm[key] = val
         elif key and line.strip() and line[:1] in " \t":
             fm[key] = (fm[key] + " " + line.strip()).strip()
+    for k in fm:  # a quoted value is read once it is whole: it may go on over several lines
+        if k not in block:
+            fm[k] = yaml_value(fm[k])
     return fm, text[end + 4:]
 
 

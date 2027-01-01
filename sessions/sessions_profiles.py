@@ -67,12 +67,23 @@ def untilde(p):
 
 def settings(sessions_home):
     """profiles.json as a dict ({} when missing or broken)."""
+    return read_settings(sessions_home)[0]
+
+
+def read_settings(sessions_home):
+    """(profiles.json as a dict, why it cannot be used or None). A missing file is {} with no reason; a file that is
+    there but is not a JSON object is {} with the reason, so a typo is not reported as "not set up"."""
+    path = os.path.join(sessions_home, "profiles.json")
     try:
-        with open(os.path.join(sessions_home, "profiles.json")) as f:
+        with open(path) as f:
             conf = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    return conf if isinstance(conf, dict) else {}
+    except FileNotFoundError:
+        return {}, None
+    except (OSError, ValueError) as e:
+        return {}, "%s cannot be read: %s" % (tilde(path), e)
+    if not isinstance(conf, dict):
+        return {}, "%s cannot be read: it is not a JSON object" % tilde(path)
+    return conf, None
 
 
 def _strings(v):
@@ -94,6 +105,7 @@ class Config:
         self.scan = _strings(conf.get("scan"))
         depth = conf.get("scan_depth")
         self.scan_depth = depth if isinstance(depth, int) and 0 < depth <= SCAN_DEPTH_MAX else SCAN_DEPTH
+        self.job_profile = conf.get("job_profile") if isinstance(conf.get("job_profile"), str) else ""
 
     @property
     def configured(self):
@@ -137,15 +149,21 @@ def format_launch(name, args_path):
 
 
 def split_root_block(text):
-    """(body, root). A `root <dir>` block (where a tree's sessions start) may sit under the standard two lines
-    with comments of its own; such a file is still standard. Else root is ''."""
-    lines = re.sub(r"\n+$", "", text).split("\n")
-    tail = lines[2:]
-    is_root = lambda l: re.match(r"^root\s+\S", l.strip()) is not None  # noqa: E731
-    if not any(is_root(l) for l in tail) or not all(is_root(l) or l.strip().startswith("#") or not l.strip()
-                                                    for l in tail):
+    """(body, root) of a standard `.claude-launch` with a `root <dir>` line (where a tree's sessions start). body is
+    the `profile` line and the comment format_launch writes; root is every other line, in order: the root lines
+    and the person's own comments, above, below or around the profile line, as parse_standard_launch allows. A file
+    that is not standard, or has no root line, gives (text, '')."""
+    if parse_standard_launch(text) is None:
         return text, ""
-    return "\n".join(lines[:2]) + "\n", "\n".join(tail) + "\n"
+    lines = re.sub(r"\n+$", "", text).split("\n")
+    if not any(re.match(r"^root\s+\S", l.strip()) for l in lines):
+        return text, ""
+    own = lambda l: re.match(r"^(profile\s|# Tools this tree gets: see )", l.strip()) is None  # noqa: E731
+    body = [l for l in lines if not own(l)]
+    root = [l for l in lines if own(l)]
+    while root and not root[0].strip():
+        root.pop(0)
+    return "\n".join(body) + "\n", "\n".join(root) + "\n"
 
 
 def parse_standard_launch(text):
@@ -594,11 +612,14 @@ def read_config(cfg, cache, usage, refresh=False):
     """Everything the page shows."""
     if not cfg.configured:
         return {"configured": False, "folders": [], "profiles": [], "tools": [], "toolsError": None,
-                "auditFindings": None, "auditHint": "", "home": home()}
+                "auditFindings": None, "auditHint": "", "home": home(), "jobProfile": ""}
     mcp, err = cache.mcp_list(refresh)
-    return {"configured": True, "folders": scan_folders(usage, cfg), "profiles": read_profiles(cfg),
+    profiles = read_profiles(cfg)
+    return {"configured": True, "folders": scan_folders(usage, cfg), "profiles": profiles,
             "tools": build_tools(cfg, mcp), "toolsError": err, "auditFindings": cache.audit_count(cfg, refresh),
-            "auditHint": cfg.audit_hint, "home": home()}
+            "auditHint": cfg.audit_hint, "home": home(),
+            # the profile background jobs run with (job_profile in profiles.json, else "job"), when it names a profile
+            "jobProfile": next((p["name"] for p in profiles if p["name"] == (cfg.job_profile or "job")), "")}
 
 
 # ---------------------------------------------------------------- writing
@@ -669,11 +690,17 @@ def set_folder_profile(cfg, usage, folder, profile, any_folder=False):
         if root:
             raise ProfileError(409, "%s also says where sessions start (a root line); edit it by hand" % f)
         if own is not None:
-            os.unlink(f)
+            try:
+                os.unlink(f)
+            except OSError as e:
+                raise ProfileError(409, "cannot remove %s: %s" % (tilde(f), e.strerror or e))
     else:
         if not _profile_exists(cfg, profile):
             raise ProfileError(400, "no profile named %s" % profile)
-        write_atomic(f, format_launch(profile, tilde(profile_files(cfg, profile)[0])) + root)
+        try:
+            write_atomic(f, format_launch(profile, tilde(profile_files(cfg, profile)[0])) + root)
+        except OSError as e:
+            raise ProfileError(409, "cannot write %s: %s" % (tilde(f), e.strerror or e))
         _exclude_from_git(folder)
     return {"folder": folder, "source": resolve_source(folder)}
 
@@ -763,7 +790,7 @@ def save_profile(cfg, cache, body):
         turned_on = before["enabledPlugins"]
     turned_on = [k for k in turned_on if k not in disabled]
     for d in cfg.locked:
-        if d not in plugin_dirs:
+        if d not in plugin_dirs and d in before["pluginDirs"]:  # a profile that never had it has nothing to switch off
             raise ProfileError(400, "%s cannot be switched off" % d)
     unknown = [d for d in plugin_dirs if d not in dirs and d not in before["pluginDirs"]] \
         + [d for d in denied if d not in servers and d not in before["denied"]] \

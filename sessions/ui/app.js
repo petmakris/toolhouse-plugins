@@ -39,38 +39,89 @@ async function call(path, body) {
   return data;
 }
 
-function toast(id, text, bad) {
+// whole: a text the person must read in full (an error, a command to run) wraps instead of being cut to one line.
+function toast(id, text, bad, whole) {
   const n = $(id);
   n.textContent = text || "";
-  n.className = text ? "toast on" + (bad ? " bad" : "") : "toast";
+  n.title = text || "";
+  n.className = text ? "toast on" + (bad ? " bad" : "") + (bad || whole ? " whole" : "") : "toast";
 }
 
 // ---------------------------------------------------------------- Sessions
 
 let allRows = [];
 let stateFilter = "all";
-const stopping = new Set(); // ids whose Stop button waits for its confirming second press
+// The one Stop button that waits for its confirming second press. It disarms on Escape, a press anywhere else, a
+// tab switch and after DISARM_MS.
+let armed = null, armTimer = 0;
+const DISARM_MS = 5000;
+const stopBusy = new Set(); // ids whose stop request is running
 
+// A session as its row shows it: its name, else the label the server gave, else its id.
+const nameOf = (id, label) => { const r = allRows.find((x) => x.id === id); return (r && r.name) || label || id; };
+// What Open did (sessions_tab.open): stepped into an open tab, opened a new one, or only printed the command.
+const OPEN_WORD = { focused: "switched to ", opened: "opened " };
+
+const openingIds = new Set(); // ids whose Open waits for the server: one open at a time, the button shows it
+// Repaint the rows and give the focus back to the button that had it, as a repaint replaces every button.
+const focusedOn = (attr, id) => !!(document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute(attr) === id);
+function paintKeepingFocus(attr, id, had = focusedOn(attr, id)) {
+  paintSessions();
+  const b = had && document.querySelector("[" + attr + '="' + CSS.escape(id) + '"]');
+  if (b && !b.disabled) b.focus();
+}
 async function openSession(id) {
+  if (openingIds.has(id)) return;
+  const had = focusedOn("data-open", id);
+  openingIds.add(id);
+  toast("s-msg", "");
+  paintSessions();
   try {
     const r = await call("/api/open", { id });
-    toast("s-msg", r.message || ("opened " + id));
+    const name = nameOf(id, r.label);
+    if (r.action === "printed") toast("s-msg", name + ": run " + (r.command || ""), false, true);
+    else toast("s-msg", (OPEN_WORD[r.action] || "opened ") + name);
   } catch (e) { toast("s-msg", e.message, true); }
+  finally { openingIds.delete(id); paintKeepingFocus("data-open", id, had); }
 }
 
+// The button is changed in place, not the list repainted, so the press that disarms still reaches the button it is on.
+function disarm() {
+  clearTimeout(armTimer);
+  if (armed === null) return;
+  const b = document.querySelector('[data-stop="' + CSS.escape(armed) + '"]');
+  armed = null;
+  if (b && !stopBusy.has(b.getAttribute("data-stop"))) { b.classList.remove("confirming"); b.textContent = "Stop"; }
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") disarm(); });
+document.addEventListener("pointerdown", (e) => { if (armed !== null && !e.target.closest('[data-stop="' + CSS.escape(armed) + '"]')) disarm(); }, true);
+
+// paintSessions puts the keyboard back on the row's Stop button.
 async function stopSession(id) {
-  if (!stopping.has(id)) { stopping.add(id); paintSessions(); return; }
-  stopping.delete(id);
+  if (stopBusy.has(id)) return;
+  if (armed !== id) {
+    disarm();
+    armed = id;
+    armTimer = setTimeout(disarm, DISARM_MS);
+    paintSessions();
+    return;
+  }
+  clearTimeout(armTimer);
+  armed = null;
+  stopBusy.add(id);
+  paintSessions();
+  const name = nameOf(id);
   try {
     await call("/api/stop", { id });
-    toast("s-msg", "stopped " + id);
-    await load();
-  } catch (e) { toast("s-msg", e.message, true); paintSessions(); }
+    toast("s-msg", "stopped " + name);
+  } catch (e) { toast("s-msg", e.message, true); }
+  stopBusy.delete(id);
+  await load(); // after a refusal too: the session may already be gone
 }
 
 function sessionRow(r) {
   const [cls, label] = stateOf(r.state);
-  const confirming = stopping.has(r.id);
+  const confirming = armed === r.id, busy = stopBusy.has(r.id);
   return el("div", { class: "s-grid s-row", "data-id": r.id },
     el("span", { class: "s-dot " + cls, title: label }),
     el("span", { class: "s-c s-name", title: r.name || r.id }, r.name || r.id),
@@ -78,11 +129,12 @@ function sessionRow(r) {
     el("span", { class: "s-c dim hide-n" }, r.where || "—"),
     el("span", { class: "s-c mono dim hide-n", title: r.cwd || "" }, r.cwd || "—"),
     el("span", { class: "s-acts" },
-      el("button", { class: "act", type: "button", "data-open": r.id, onclick: () => openSession(r.id) }, "Open"),
-      r.kind === "bg" || r.kind === "background" ? el("button", { class: "act danger" + (confirming ? " confirming" : ""), type: "button", "data-stop": r.id, onclick: () => stopSession(r.id) }, confirming ? "Confirm" : "Stop") : null));
+      el("button", { class: "act", type: "button", "data-open": r.id, disabled: openingIds.has(r.id), "aria-busy": openingIds.has(r.id) ? "true" : null, onclick: () => openSession(r.id) }, "Open"),
+      r.kind === "bg" || r.kind === "background" ? el("button", { class: "act danger" + (confirming || busy ? " confirming" : ""), type: "button", "data-stop": r.id, "aria-disabled": busy ? "true" : null, onclick: () => stopSession(r.id) }, busy ? "Stopping…" : confirming ? "Confirm" : "Stop") : null));
 }
 
 function paintSessions() {
+  const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.stop : null;
   const present = [...new Set(allRows.map((r) => stateOf(r.state)[1]))];
   if (stateFilter !== "all" && !present.includes(stateFilter)) stateFilter = "all";
   const choices = ["all", ...present];
@@ -94,6 +146,8 @@ function paintSessions() {
     el("div", { class: "s-grid s-head" }, el("span"), el("span", null, "Name"), el("span", null, "State"), el("span", { class: "hide-n" }, "Where"),
       el("span", { class: "hide-n" }, "Folder"), el("span")),
     ...(rows.length ? rows.map(sessionRow) : [el("div", { class: "empty" }, "No live sessions.")]));
+  const back = had && document.querySelector('[data-stop="' + had + '"]');  // the keyboard stays on the row's Stop button
+  if (back) back.focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- loading
@@ -132,6 +186,7 @@ const VIEWS = ["sessions", "profiles", "logins", "skills"];
 const VIEW_ALIASES = { accounts: "logins", compare: "logins" };
 // Profiles, Compare logins and Skills (grid.js, accounts.js, skills.js) read when their tab first opens and on their own Refresh.
 function showView(name) {
+  disarm();
   name = VIEW_ALIASES[name] || name;
   if (!VIEWS.includes(name)) name = "sessions";
   for (const v of VIEWS) {

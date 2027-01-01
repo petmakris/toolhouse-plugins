@@ -683,6 +683,8 @@ def commit(ctx, cid, message, push=False):
     todo = {}
     for f in e["files"]:
         if f["repo"] and f["clean_before"] and not f.get("committed"):
+            if sha(read_text_file(f["path"])) != f["after_sha"]:  # as undo: a later edit is not this change
+                raise CtlError("%s was changed again after the page saved it; it is not committed" % f["shown"])
             todo.setdefault(ctx_real(ctx, f["repo"]), []).append(f)
     if not todo:
         raise CtlError("nothing of this change can be committed by the page (its files are outside a git checkout, "
