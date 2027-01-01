@@ -1,7 +1,7 @@
 """The skills webcompanion wakes describe the wake as webcompanion sends it since 7 December 2026: a message whose
-first line is `WEBCOMPANION_EVENT skill=... sid=... event_id=...`, acked with `webcompanion ack` only. Fleet's
-messaging is gone, so no skill may tell a session to run `fleet ack`, `fleet join` or `fleet name`, or expect a
-`Fleet tell <n>` line."""
+first line is `WEBCOMPANION_EVENT skill=... sid=... event_id=...`, acked with `webcompanion ack` only. The
+messaging of the sessions tool is gone, so no skill may tell a session to run `sessions ack`, `sessions join` or
+`sessions message`, or expect a `Sessions tell <n>` line."""
 import os
 import re
 
@@ -16,10 +16,10 @@ def read(rel):
         return f.read()
 
 
-def test_no_woken_skill_names_a_removed_fleet_verb_or_the_old_first_line():
+def test_no_woken_skill_names_a_removed_messaging_verb_or_the_old_first_line():
     for rel in WOKEN:
         text = read(rel)
-        for gone in (r"fleet ack", r"fleet join", r"fleet name", r"Fleet tell", r"fleet message"):
+        for gone in (r"sessions ack", r"sessions join", r"Sessions tell", r"sessions message"):
             assert not re.search(gone, text), (rel, gone)
 
 
