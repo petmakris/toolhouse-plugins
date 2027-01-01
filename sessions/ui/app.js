@@ -1,5 +1,5 @@
 "use strict";
-// This computer's sessions page: the live Sessions list, and the Profiles, Compare logins and Skills views (profiles.js,
+// This computer's sessions page: the live Sessions list, and the Profiles, Compare logins and Skills views (grid.js,
 // accounts.js, skills.js, kit.js), served by `sessions ui` (sessions_page.py).
 // It reads on open, on focus and after an action, never on a timer, and writes only through POSTs that name a
 // session (never a command). Every value reaches the page through textContent.
@@ -130,7 +130,7 @@ async function load() {
 const VIEWS = ["sessions", "profiles", "logins", "skills"];
 // Older links to the comparison, from when it sat inside the Skills tab, open Compare logins.
 const VIEW_ALIASES = { accounts: "logins", compare: "logins" };
-// Profiles, Compare logins and Skills (start.js, accounts.js, skills.js) read when their tab first opens and on their own Refresh.
+// Profiles, Compare logins and Skills (grid.js, accounts.js, skills.js) read when their tab first opens and on their own Refresh.
 function showView(name) {
   name = VIEW_ALIASES[name] || name;
   if (!VIEWS.includes(name)) name = "sessions";
@@ -139,7 +139,7 @@ function showView(name) {
     $("tab-" + v).setAttribute("aria-selected", String(v === name));
   }
   $("tab-" + name).scrollIntoView({ block: "nearest", inline: "nearest" });  // on a phone the tab bar scrolls
-  if (name === "profiles" && typeof loadStart === "function" && !ST.data) loadStart();
+  if (name === "profiles" && typeof loadGrid === "function" && !G.data) loadGrid();
   if (name === "skills" && typeof window.loadSkills === "function") window.loadSkills();
   if (name === "logins" && typeof window.loadLogins === "function") window.loadLogins();
   if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);

@@ -113,7 +113,7 @@ def test_the_joined_answer_is_served_and_its_page_files_too(server):
     assert data["results"]["@main"]["personal"][mail["id"]] == {"on": False, "forms": {"mcp:claude_ai_Mail": "off-profile"}}
     assert data["results"]["@second"][""][mail["id"]]["forms"] == {"mcp:claude_ai_Mail": "sign-in"}
     assert server("/api/start?refresh=1")[0] == 200
-    for name in ("/start.js", "/start.css"):
+    for name in ("/grid.js", "/grid.css"):
         assert server(name, raw=True)[0] == 200, name
 
 

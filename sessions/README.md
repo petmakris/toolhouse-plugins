@@ -53,8 +53,9 @@ arguments.
 ### The page
 
 - **Sessions:** the live list, with Open and Stop for each session.
-- **Profiles:** tick the tools you need and get the folder and the start command; check what a folder gives with each
-  start command; move folders between launch profiles.
+- **Profiles:** one grid, the tools down the side and the profiles across the top, each profile's folders under its
+  name. A cell is added (solid), from the login (pale) or off (ring); a click moves it on, Save commits and pushes. A
+  folder chip moves its folder; + adds a folder that has no profile.
 - **Compare logins:** the plugins, MCP servers and skills of every login side by side, as a grid of icons with
   filters. A cell that does not work opens its fixes: sign-in steps, hide in a profile, remove. Each change is saved
   only on Save.

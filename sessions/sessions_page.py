@@ -1,6 +1,6 @@
 """sessions page: this computer's page, served on loopback (`sessions ui`; `sessions ui url` prints the sign-in link).
 
-One page, four views (ui/index.html, app.js, app.css; skills.js, accounts.js, start.js and profiles.js): the live Sessions
+One page, four views (ui/index.html, app.js, app.css; skills.js, accounts.js and grid.js): the live Sessions
 list, Profiles, Compare logins and Skills, for this computer only. Routes, exactly:
   GET  /api/sessions          the live list (`sessions sessions --json` rows)
   GET  /api/profiles          sessions_profiles.read_config: each folder's launch profile, what each profile keeps
