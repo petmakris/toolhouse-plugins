@@ -25,8 +25,7 @@ The skill's push names this Claude session to the daemon
 | a `note` about the daemon | The daemon is older than this | Run `webcompanion install-service`, then push again |
 
 The daemon writes the message into this session's inbox socket itself, found
-from Claude Code's own session files. Fleet plays no part (since 7 December
-2026). Each attempt is a line of `wake.log` in the session's state folder.
+from Claude Code's own session files. Each attempt is a line of `wake.log` in the session's state folder.
 
 ## What arrives
 
